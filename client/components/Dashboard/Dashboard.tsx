@@ -56,7 +56,7 @@ export default function Dashboard() {
 
 function DashboardContent() {
   //initialize state from local storage
-  const [classConfidenceThreshold, setClassConfidenceThreshold] = useState<number>(getLocalStorageItem("classConfidenceThreshold", 95))
+  const [classConfidenceThreshold, setClassConfidenceThreshold] = useState<number>(getLocalStorageItem("confidenceThreshold", 70))
   const [inDistributionThreshold, setInDistributionThreshold] = useState<number>(getLocalStorageItem("inDistributionThreshold", 95))
 
   const dispatch = useAppDispatch()
@@ -167,7 +167,7 @@ function DashboardContent() {
             inDistributionThreshold={inDistributionThreshold}
             modelType={modelType}
             changeClassConfidenceThreshold={(newThreshold: number) => {
-              setLocalStorageItem("classConfidenceThreshold", newThreshold)
+              setLocalStorageItem("confidenceThreshold", newThreshold)
               setClassConfidenceThreshold(newThreshold)
             }}
             changeInDistributionThreshold={(newThreshold: number) => {

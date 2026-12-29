@@ -91,3 +91,14 @@ test("the filters stay when a threshold changes", async () => {
   await vi.waitFor(() => expect(label(page, "Confident (2)")).toBeDefined())
   expect(page.textContent).toContain("Total Records: 1")
 })
+
+test("the thresholds start at 70% and 95%, and only a change by the user is stored", async () => {
+  localStorage.setItem("classConfidenceThreshold", "95") //stored by an earlier version without a change by the user
+  const page = await openDashboard()
+  expect([slider(page, "Class Confidence Threshold")?.value, slider(page, "Outlier Tolerance")?.value]).toStrictEqual(["70", "95"])
+  await wait(300)
+  expect([localStorage.getItem("confidenceThreshold"), localStorage.getItem("inDistributionThreshold")]).toStrictEqual([null, null])
+  await change(slider(page, "Class Confidence Threshold"), "80")
+  await vi.waitFor(() => expect(localStorage.getItem("confidenceThreshold")).toBe("80"))
+  expect(slider(await openDashboard(), "Class Confidence Threshold")?.value).toBe("80")
+})

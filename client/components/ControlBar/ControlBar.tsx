@@ -33,13 +33,13 @@ const ControlBar = (props: Props) => {
   
 
   useDebouncedEffect(
-    () => changeClassConfidenceThreshold(classConfidenceThreshold),
+    () => classConfidenceThreshold !== initialClassConfidenceThreshold && changeClassConfidenceThreshold(classConfidenceThreshold),
     250,
     [classConfidenceThreshold]
   )
 
   useDebouncedEffect(
-    () => changeInDistributionThreshold(inDistributionThreshold),
+    () => inDistributionThreshold !== initialInDistributionThreshold && changeInDistributionThreshold(inDistributionThreshold),
     250,
     [inDistributionThreshold]
   )
