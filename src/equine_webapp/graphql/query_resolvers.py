@@ -99,7 +99,7 @@ def resolve_dimensionality_reduction(_, info, method, data, n_neighbors, random_
     elif method == "tsne":
         technique = TSNE(n_components=2, perplexity=5, random_state=random_state)
     elif method == "mds":
-        technique = MDS(n_components=2, normalized_stress=True, metric=False, random_state=random_state)
+        technique = MDS(n_components=2, normalized_stress=True, metric_mds=False, random_state=random_state)
     else:
         technique = umap.UMAP(densmap=True, n_neighbors=min(high_dimensions, num_samples, n_neighbors), random_state=random_state, n_jobs=1) #densmap=True,
     data = np.array(data).astype(float)

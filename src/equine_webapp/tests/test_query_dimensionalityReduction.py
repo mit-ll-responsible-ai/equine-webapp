@@ -2,10 +2,14 @@
 # SPDX-License-Identifier: MIT
 
 import random
+
+import pytest
+
 from equine_webapp.tests.train_model_for_testing import TEST_MODEL_CONFIG
 from equine_webapp.tests.utils import assert_confidence_labels_are_valid
 
-def test_query_models(client):
+@pytest.mark.parametrize("method", ["pca", "tsne", "mds", "umap"])
+def test_query_dimensionalityReduction(client, method):
     # create a NUM_VECTORS x VECTOR_SIZE matrix of random floats
     NUM_VECTORS = 30
     VECTOR_SIZE = 10
@@ -31,7 +35,7 @@ def test_query_models(client):
           }
         """,
         "variables": {
-            "method": "pca",
+            "method": method,
             "data": data,
             "nNeighbors": 5,
         },
@@ -55,6 +59,9 @@ def test_query_models(client):
         assert len(embedding_2d) == 2 # correct embedding vector size
         all(isinstance(item, float) for item in embedding_2d) # all coordinates are floats
 
+    if method != "pca":
+        assert response_data["scree"] is None
+        return
     assert len(response_data["scree"]) == 5
     all(isinstance(item, float) for item in response_data["scree"])
     all(item >= 0 for item in response_data["scree"])
