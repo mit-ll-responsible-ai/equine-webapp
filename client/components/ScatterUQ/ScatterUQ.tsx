@@ -9,6 +9,7 @@ import { Sample, GetPrototypeSupportEmbeddingsQuery } from '@/graphql/generated'
 import InfoTooltip from '@/components/InfoTooltip/InfoTooltip'
 
 import RenderInput from './RenderInput'
+import getPlotSize, { PADDING } from './getPlotSize'
 import { Coordinate2DType, ScatterUQDataProps, StructuredDimRedOutputType, WeightedCoordinate2DType } from './types'
 
 import styles from "./ScatterUQ.module.scss"
@@ -17,8 +18,6 @@ type Props = ScatterUQDataProps & {
   height?: number,
   thresholds?: number,
 }
-
-const PADDING = {t:10,l:40,b:30,r:10}
 
 type FocusPointType = { msg:React.ReactNode, x: number, y: number }
 
@@ -48,10 +47,6 @@ export default function ScatterUQ({
   prototypeSupportEmbeddings,
 }:Props) {
   const [containerWidth, setContainerWidth] = useState<number>(500)
-
-  const sidebarWidth = containerWidth > 1000 ? 300 : 200
-
-  const svgWidth = containerWidth - 2*sidebarWidth
   const containerRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     if (!containerRef.current) return;
@@ -90,34 +85,19 @@ export default function ScatterUQ({
     return { domainX, domainY }
   }, [structuredEmbeddings])
 
-  //calculate the aspect-ratio preserved range of the data, ie the min and max values of the pixels for the x and y axes
-  //we want to preserve the aspect ratio of the data otherwise distances will be skewed
-  const { rangeX, rangeY, usedWidth } = useMemo(() => {
-    const aspectRatio = (domainX[1]-domainX[0]) / (domainY[1]-domainY[0]) //width/height of the data
-    const availableHeight = height - PADDING.b - PADDING.t //height minus padding
-    const availableWidth = svgWidth - PADDING.r - PADDING.l //width minus padding
-
-    //get the desired width based off the height and aspect ratio, and restrict to the available width
-    //then calculate the used height from the used width
-    const usedWidth = Math.min(availableWidth, availableHeight*aspectRatio) //the pixel width we will actually use
-    const usedHeight = usedWidth / aspectRatio //the pixel height we will actually use
-
-    return {
-      rangeX: [PADDING.l, PADDING.l + usedWidth] as [number,number],
-      rangeY: [PADDING.t + usedHeight, PADDING.t] as [number,number],
-      usedHeight,
-      usedWidth,
-    }
-  }, [domainX, domainY, height, svgWidth])
-
+  const { isStacked, sidebarWidth, svgHeight, svgWidth, usedHeight, usedTop, usedWidth } = getPlotSize(
+    containerWidth,
+    height,
+    (domainX[1]-domainX[0]) / (domainY[1]-domainY[0]),
+  )
 
   /* Scales, Axes, Contours */
   const scaleX = useMemo(() => {
-    return scaleLinear().domain(domainX).range(rangeX)
-  }, [domainX, rangeX])
+    return scaleLinear().domain(domainX).range([PADDING.l, PADDING.l + usedWidth])
+  }, [domainX, usedWidth])
   const scaleY = useMemo(() => {
-    return scaleLinear().domain(domainY).range(rangeY)
-  }, [domainY, rangeY])
+    return scaleLinear().domain(domainY).range([usedTop + usedHeight, usedTop])
+  }, [domainY, usedHeight, usedTop])
   const getColorFromLabel = useGetColorFromLabel()
   
   const xAxisRef = useRef<SVGGElement | null>(null)
@@ -130,18 +110,18 @@ export default function ScatterUQ({
 
   const yAxisRef = useRef<SVGGElement | null>(null)
   useEffect(() => {
-    const yAxis = axisLeft(scaleY).ticks(5)
+    const yAxis = axisLeft(scaleY).ticks(Math.min(5, usedHeight/20))
     //@ts-ignore
     yAxisRef.current?.replaceChildren()
     select(yAxisRef.current).append("g").call(yAxis)
-  }, [scaleY])
+  }, [scaleY, usedHeight])
 
   const contours = useMemo(() => {
     return structuredEmbeddings.labels.map((l,i) => ( //concat the prototype and training examples into one array
       [l.prototype].concat(l.trainingExamples)
     )).map((labelPoints,i) => { //for each label
       //initialize a contour function for this label
-      const contourFunction = contourDensity<WeightedCoordinate2DType>().size([svgWidth, height])
+      const contourFunction = contourDensity<WeightedCoordinate2DType>().size([svgWidth, svgHeight])
       .cellSize(4).thresholds(thresholds).bandwidth(40).weight(getWeight).x(getX).y(getY)
       
       return contourFunction( //calculate the contours for all the points for this label
@@ -154,7 +134,7 @@ export default function ScatterUQ({
         }))
       )
     })
-  }, [height, scaleX, scaleY, structuredEmbeddings, thresholds, svgWidth])
+  }, [scaleX, scaleY, structuredEmbeddings, thresholds, svgHeight, svgWidth])
   
   const opacityScales = contours.map((c,i) => (
     scaleLinear().domain([0, c.length]).range([0.08, 0.5])
@@ -273,18 +253,18 @@ export default function ScatterUQ({
 
 
   return (
-    <div className={styles["uq-viz-container"]} ref={containerRef}>
+    <div className={`${styles["uq-viz-container"]} ${isStacked ? styles.stacked : ""}`} ref={containerRef}>
       <div className={styles["uq-viz-sidebar"]} style={{width: sidebarWidth}}>
         {leftFocusPoint && leftFocusPoint.msg}
       </div>
 
-      <div>
+      <div className={styles["uq-viz-plot"]}>
         <div style={{position: "relative"}}>
           <svg
-            style={{ width: svgWidth, height }}
+            style={{ width: svgWidth, height: svgHeight }}
             // onClick={onClickInvertSvgPixelSpace}
           >
-            <g className="xAxis" ref={xAxisRef} transform={`translate(0,${height - 20})`}/>
+            <g className="xAxis" ref={xAxisRef} transform={`translate(0,${svgHeight - 20})`}/>
             <g className="yAxis" ref={yAxisRef} transform={`translate(30,0)`}/>
 
             {contours.map((contoursForLabel, labelIdx) => {
@@ -413,7 +393,7 @@ export default function ScatterUQ({
             </g>
           </svg>
 
-          {rightFocusPoint && <div style={{
+          {rightFocusPoint && !isStacked && <div style={{
             position: "absolute",
             top: rightFocusPoint.y - 2,
             left: rightFocusPoint.x + 7,
@@ -421,7 +401,7 @@ export default function ScatterUQ({
             border: "2px dashed gray",
           }}/>}
 
-          {leftFocusPoint && <div style={{
+          {leftFocusPoint && !isStacked && <div style={{
             position: "absolute",
             top: leftFocusPoint.y - 2,
             left: 0,
@@ -569,7 +549,7 @@ const LabelAndCircle = (props:{label:string}) => {
   const label = props.label
   const getColorFromLabel = useGetColorFromLabel()
   return (
-    <b style={{whiteSpace: "nowrap"}}>{label} <span className="circle" style={{backgroundColor:getColorFromLabel(label)}}></span></b>
+    <b>{label} <span className={styles.circle} style={{backgroundColor:getColorFromLabel(label)}}></span></b>
   )
 }
 

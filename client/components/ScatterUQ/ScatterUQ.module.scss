@@ -10,7 +10,15 @@
     width: 100%;
   }
 
-  span.circle {
+  &.stacked {
+    flex-wrap: wrap;
+
+    .uq-viz-plot {
+      order: -1;
+    }
+  }
+
+  .circle {
     margin-top: 2px;
     margin-bottom: -2px;
     height: 1rem;
@@ -43,17 +51,23 @@
     color: white;
     text-align: left;
     background-color: #333;
+    white-space: pre-wrap;
   }
 
   .uq-viz-sidebar {
     border: 1px solid gray;
     flex-shrink: 0;
+    overflow-wrap: anywhere;
 
     .uq-sidebar-table-container {
       height: 5rem;
       overflow-y: auto;
       table {
         width: 100%;
+
+        td:last-child {
+          white-space: nowrap;
+        }
       }
     }
   }
