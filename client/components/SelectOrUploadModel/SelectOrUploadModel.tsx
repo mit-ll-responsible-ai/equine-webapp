@@ -114,14 +114,14 @@ export default function SelectOrUploadModel({
     <div className={styles.selectOrUploadModel}>
       <Form.Group controlId="model">
         <Form.Label>{title}</Form.Label>
-        <Form.Control as="select" value={modelName} onChange={
+        <Form.Select value={modelName} onChange={
           (e) => setModelName(e.target.value)
         }>
           {availableModels?.models.map(modelData => 
             <option key={modelData.name} value={modelData.name}>{modelData.name}</option>
           )}
           <option value={CUSTOM_MODEL_VALUE}>Upload My Own EQUI(NE)² Model</option>
-        </Form.Control>
+        </Form.Select>
       </Form.Group>
       
       {showUploadModelButton()}

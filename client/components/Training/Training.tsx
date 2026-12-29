@@ -14,7 +14,7 @@ import { useMutation } from "@tanstack/react-query"
 import { closeModal, showModal } from "@/redux/modal"
 import { useAppDispatch } from "@/redux/reduxHooks"
 
-import InputError from "@/components/Input/InputError"
+import ValidatedInput from "@/components/Input/ValidatedInput"
 
 import useRefresh from "@/hooks/useRefresh"
 import setDocumentTitle from "@/utils/setDocumentTitle"
@@ -32,31 +32,36 @@ import TrainingSuccess from "./TrainingSuccess"
 import UploadSampleFiles from "@/components/UploadSampleFiles/UploadSampleFiles"
 
 import styles from "./Training.module.scss"
-import InfoTooltip from "../InfoTooltip/InfoTooltip"
 import { ButtonGroup } from "react-bootstrap"
 
+
+const MAX_INT = 2147483647 //the largest number that the server reads
 
 const Training = () => {
   /* State for GraphQL */
   const [activation, setActivation] = useState<string>("relu")
-  const [episodes, setEpisodes] = useState<number | undefined>() //undefined uses the server's default for the model type
+  const [episodes, setEpisodes] = useState<string>("") //empty uses the server's default for the model type
   const [embOutDimAutoDetect, setEmbOutDimAutoDetect] = useState<boolean>(true)
-  const [embOutDim, setNumInputFeatures] = useState<number>(0)
+  const [embOutDim, setEmbOutDim] = useState<string>("")
   const [hiddenSizesText, setHiddenSizesText] = useState<string>("64, 64")
   const [newModelName, setNewModelName] = useState<string>("My New Model")
   const [trainModelType, setTrainModelType] = useState<"EquineGP" | "EquineProtonet">("EquineGP")
   const [sampleFiles, setSampleFiles] = useState<File[]>([])
+  const [supportSize, setSupportSize] = useState<string>("") //empty uses the server's default for the model type
 
 
   /* State for UI */
   const newModelNameError = useMemo(() => {
     if(newModelName.trim()==="") return "Model Name must be meaningful"
-    if(["*","/","\\"].some(c => newModelName.indexOf(c)>=0)) return "Model Name name cannot contain * or slashes"
+    if(["*","/","\\"].some(c => newModelName.indexOf(c)>=0)) return "Model Name cannot contain * or slashes"
     return ""
   }, [newModelName])
-  const episodeNumberError = episodes!==undefined && episodes < 1 ? "Episodes must be at least 1" : ""
+  const episodesName = trainModelType==="EquineGP" ? "Epochs" : "Episodes"
+  const episodesError = episodes==="" ? "" : getWholeNumberError(episodesName, episodes, 1)
+  const supportSizeError = supportSize==="" ? "" : getWholeNumberError("Support Size", supportSize, trainModelType==="EquineGP" ? 1 : 2)
+  const embOutDimError = embOutDimAutoDetect ? "" : getWholeNumberError("Embedding Output Dimension", embOutDim, trainModelType==="EquineGP" ? 3 : 1)
   const hiddenSizes = hiddenSizesText.trim()==="" ? [] : hiddenSizesText.split(",").map(size => Number(size))
-  const hiddenSizesError = hiddenSizes.every(size => Number.isInteger(size) && size > 0) ? "" : "Hidden Layer Sizes must be whole numbers above 0, separated by commas"
+  const hiddenSizesError = hiddenSizes.length <= 64 && hiddenSizes.every(size => Number.isInteger(size) && size > 0 && size <= MAX_INT) ? "" : `Hidden Layer Sizes must be at most 64 whole numbers from 1 to ${MAX_INT}, separated by commas`
 
   /* Redux setup */
   const dispatch = useAppDispatch()
@@ -70,16 +75,10 @@ const Training = () => {
   //TODO model training progress
 
   const {canStartTraining, buttonText} = (() => {
-    if(newModelNameError) {
+    if(newModelNameError || episodesError || supportSizeError || embOutDimError || hiddenSizesError) {
       return {
         canStartTraining: false,
-        buttonText: "Model Name Error",
-      }
-    }
-    else if(hiddenSizesError) {
-      return {
-        canStartTraining: false,
-        buttonText: "Hidden Layer Sizes Error",
+        buttonText: "Correct the Errors Above",
       }
     }
     else if(sampleFiles.length === 0) {
@@ -95,7 +94,7 @@ const Training = () => {
   })()
 
   /* Training Mutation */
-  const {data:trainingResponse, mutate:startTraining, reset} = useMutation({
+  const {data:trainingResponse, isLoading:isTraining, mutate:startTraining, reset} = useMutation({
     mutationFn: async () => {
       if(!canStartTraining) { //if we cannot start training
         return false
@@ -104,11 +103,12 @@ const Training = () => {
   
       const variables:StartTrainingMutationVariables = {
         activation,
-        episodes,
+        episodes: episodes==="" ? undefined : Number(episodes),
         hiddenSizes,
         newModelName,
-        embOutDim: embOutDimAutoDetect ? 0 : embOutDim,
+        embOutDim: embOutDimAutoDetect ? 0 : Number(embOutDim),
         sampleFilenames: sampleFiles.map(s => s.name),
+        supportSize: supportSize==="" ? undefined : Number(supportSize),
         trainModelType,
       }
   
@@ -163,49 +163,34 @@ const Training = () => {
             <Col sm={12} lg={6}>
               <Form.Group controlId="newModelName">
                 <Form.Label>New Model Name</Form.Label>
-                <Form.Control
-                  isInvalid={newModelNameError.length > 0}
-                  onChange={e => setNewModelName(e.target.value)}
-                  placeholder="Model Name"
-                  type="text"
-                  value={newModelName}
-                />
-                <InputError error={newModelNameError}/>
+                <ValidatedInput error={newModelNameError} onChange={setNewModelName} placeholder="Model Name" value={newModelName}/>
               </Form.Group>
 
               <br/>
 
               <Form.Group controlId="trainModelType">
                 <Form.Label>Model Type</Form.Label>
-                <Form.Control as="select" value={trainModelType} onChange={(e:React.ChangeEvent<HTMLInputElement>) => setTrainModelType(e.target.value as "EquineProtonet" | "EquineGP")}>
+                <Form.Select value={trainModelType} onChange={e => setTrainModelType(e.target.value as "EquineProtonet" | "EquineGP")}>
                   <option value="EquineProtonet">Equine Protonet</option>
                   <option value="EquineGP">Equine Gaussian Processes</option>
-                </Form.Control>
+                </Form.Select>
               </Form.Group>
               <br/>
             </Col>
             <Col sm={12} lg={6}>
               <Form.Group controlId="episodes">
-                <Form.Label>Episodes</Form.Label>
-                <Form.Control
-                  isInvalid={episodeNumberError.length > 0}
-                  onChange={e => setEpisodes(e.target.value==="" ? undefined : parseInt(e.target.value))}
-                  placeholder="Default for the model type"
-                  step={1}
-                  type="number"
-                  value={episodes ?? ""}
-                />
-                <InputError error={episodeNumberError}/>
+                <Form.Label>{episodesName}</Form.Label>
+                <ValidatedInput error={episodesError} inputMode="numeric" onChange={setEpisodes} placeholder="Default for the model type" value={episodes}/>
+              </Form.Group>
+              <br/>
+              <Form.Group controlId="supportSize">
+                <Form.Label>Support Size (Examples per Class)</Form.Label>
+                <ValidatedInput error={supportSizeError} helpId="supportSizeHelp" inputMode="numeric" onChange={setSupportSize} placeholder="Default for the model type" value={supportSize}/>
+                <Form.Text id="supportSizeHelp">The model keeps this many training examples of each class. The plots show them, and their average is the prototype of the class.</Form.Text>
               </Form.Group>
               <br/>
               <Form.Group controlId="embOutDim">
-                <Form.Label>
-                  Embedding Output Dimension &nbsp;
-                  <InfoTooltip
-                    placement="top"
-                    tooltipContent={<p style={{paddingBottom: 0}}>This is the number of deep features from the feature embedding. You can let the server choose it from the number of classes or set a custom value. Documentation is <a href={trainModelType==="EquineGP"?"https://mit-ll-responsible-ai.github.io/equine/reference/equine/equine_gp/":"https://mit-ll-responsible-ai.github.io/equine/reference/equine/equine_protonet/"} target="_blank">here</a></p>}
-                  />
-                </Form.Label>
+                <Form.Label>Embedding Output Dimension</Form.Label>
                 <br/>
                 <div style={{display: "flex", justifyContent: "space-between", alignItems: "center"}}>
                   <ButtonGroup aria-label="Embedding Output Dimension">
@@ -217,22 +202,12 @@ const Training = () => {
                     }}>Custom</Button>
                   </ButtonGroup>
                   {!embOutDimAutoDetect && (
-                    <Form.Control
-                      isInvalid={isNaN(embOutDim)}
-                      onChange={e => setNumInputFeatures(parseInt(e.target.value))}
-                      placeholder="Episodes"
-                      step={1}
-                      min={0}
-                      type="number"
-                      value={embOutDim}
-                      style={{
-                        display: "inline-block",
-                        width: "calc(100% - 205px)",
-                      }}
-                    />
+                    <div style={{width: "calc(100% - 205px)"}}>
+                      <ValidatedInput error={embOutDimError} helpId="embOutDimHelp" inputMode="numeric" onChange={setEmbOutDim} value={embOutDim}/>
+                    </div>
                   )}
                 </div>
-                <InputError error={isNaN(embOutDim) ? "Number of Input Features must be a number" : ""}/>
+                <Form.Text id="embOutDimHelp">This is the number of deep features from the feature embedding. You can let the server choose it from the number of classes or set a custom value. Documentation is <a href={trainModelType==="EquineGP"?"https://mit-ll-responsible-ai.github.io/equine/reference/equine/equine_gp/":"https://mit-ll-responsible-ai.github.io/equine/reference/equine/equine_protonet/"} target="_blank">here</a>.</Form.Text>
               </Form.Group>
             </Col>
           </Row>
@@ -243,25 +218,18 @@ const Training = () => {
             <Col sm={12} lg={6}>
               <Form.Group controlId="hiddenSizes">
                 <Form.Label>Hidden Layer Sizes of the Embedding Network</Form.Label>
-                <Form.Control
-                  isInvalid={hiddenSizesError.length > 0}
-                  onChange={e => setHiddenSizesText(e.target.value)}
-                  placeholder="64, 64"
-                  type="text"
-                  value={hiddenSizesText}
-                />
-                <InputError error={hiddenSizesError}/>
+                <ValidatedInput error={hiddenSizesError} onChange={setHiddenSizesText} placeholder="64, 64" value={hiddenSizesText}/>
               </Form.Group>
             </Col>
             <Col sm={12} lg={6}>
               <Form.Group controlId="activation">
                 <Form.Label>Activation of the Hidden Layers</Form.Label>
-                <Form.Control as="select" value={activation} onChange={e => setActivation(e.target.value)}>
+                <Form.Select value={activation} onChange={e => setActivation(e.target.value)}>
                   <option value="relu">ReLU</option>
                   <option value="gelu">GELU</option>
                   <option value="tanh">Tanh</option>
                   <option value="sigmoid">Sigmoid</option>
-                </Form.Control>
+                </Form.Select>
               </Form.Group>
             </Col>
           </Row>
@@ -269,7 +237,7 @@ const Training = () => {
           <br/>
 
           <FormLabel>Upload Labeled Data Files</FormLabel>
-          <p>Note that if you upload a .csv file, your headings MUST contain a column with the heading &quot;label&quot;</p>
+          <p>A .csv file needs headings, and one column with the heading &quot;label&quot; or &quot;labels&quot; that holds the class of each row as a whole number. All other columns must hold numbers. Give them similar scales before you upload the file: the server does not rescale them, and a column with much larger numbers than the others can make the model much less accurate.</p>
           <UploadSampleFiles
             sampleFiles={sampleFiles}
             setSampleFiles={setSampleFiles}
@@ -281,8 +249,8 @@ const Training = () => {
 
 
         <div id={styles.submitButtonContainer}>
-          <Button variant="primary" disabled={!canStartTraining} onClick={() => startTraining()}>
-            {buttonText}
+          <Button variant="primary" disabled={!canStartTraining || isTraining} onClick={() => startTraining()}>
+            {isTraining ? "Training..." : buttonText}
           </Button>
         </div>
       </React.Fragment>
@@ -298,6 +266,16 @@ const Training = () => {
 
 export default Training
 
+/**
+ * @param name  name of the field
+ * @param text  text of the field
+ * @param min   smallest number that the field takes
+ * @returns     what to change if the text is not a whole number from min to MAX_INT, else an empty string
+ */
+function getWholeNumberError(name: string, text: string, min: number) {
+  const isValid = text.trim()!=="" && Number.isInteger(Number(text)) && Number(text) >= min && Number(text) <= MAX_INT
+  return isValid ? "" : `${name} must be a whole number from ${min} to ${MAX_INT}`
+}
 
 export function formatRemainingTime(milliseconds: number) {
   const seconds = Math.ceil(milliseconds / 1000)

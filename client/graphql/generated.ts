@@ -231,6 +231,7 @@ export type StartTrainingMutationVariables = Exact<{
   sampleFilenames: Array<Scalars['String']['input']> | Scalars['String']['input'];
   trainModelType: Scalars['String']['input'];
   embOutDim?: InputMaybe<Scalars['Int']['input']>;
+  supportSize?: InputMaybe<Scalars['Int']['input']>;
 }>;
 
 
@@ -326,7 +327,7 @@ export const useRunInferenceMutation = <
       options
     );
 export const StartTrainingDocument = `
-    mutation StartTraining($activation: String!, $episodes: Int, $hiddenSizes: [Int!]!, $newModelName: String!, $sampleFilenames: [String!]!, $trainModelType: String!, $embOutDim: Int) {
+    mutation StartTraining($activation: String!, $episodes: Int, $hiddenSizes: [Int!]!, $newModelName: String!, $sampleFilenames: [String!]!, $trainModelType: String!, $embOutDim: Int, $supportSize: Int) {
   startTraining(
     activation: $activation
     episodes: $episodes
@@ -335,6 +336,7 @@ export const StartTrainingDocument = `
     sampleFilenames: $sampleFilenames
     trainModelType: $trainModelType
     embOutDim: $embOutDim
+    supportSize: $supportSize
   ) {
     success
   }

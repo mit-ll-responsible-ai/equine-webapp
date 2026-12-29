@@ -1,19 +1,26 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
-import { createRoot } from "react-dom/client"
+import { Root, createRoot } from "react-dom/client"
 import { act } from "react-dom/test-utils"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { Provider } from "react-redux"
+import { afterEach } from "vitest"
 
 import store from "@/redux/store"
 
 // @ts-ignore
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
-/** Render an element in the page with the providers of _app.tsx */
+let root: Root | undefined
+
+afterEach(async () => act(async () => root?.unmount()))
+
+/** Render an element in the page with the providers of _app.tsx, in place of the element before */
 export async function render(element: JSX.Element, queryClient = new QueryClient()) {
+  await act(async () => root?.unmount())
   const container = document.body.appendChild(document.createElement("div"))
-  await act(async () => createRoot(container).render(
+  const newRoot = root = createRoot(container)
+  await act(async () => newRoot.render(
     <QueryClientProvider client={queryClient}>
       <Provider store={store}>{element}</Provider>
     </QueryClientProvider>
