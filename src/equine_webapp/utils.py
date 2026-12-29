@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 import os
+import pickle
 import uuid
 
 import pandas as pd
@@ -41,8 +42,14 @@ class SampleDataset:
         self.filenames = filenames
         self.column_headers = column_headers
 
+# The classes besides tensors that torch.load accepts, in data files and in the data of a run
+torch.serialization.add_safe_globals([SampleDataset, TensorDataset])
+
 
 def combine_data_files(filename_list, is_train=False):
+    if len(filename_list) == 0:
+        raise ValueError("There are no data files. Select at least one.")
+
     dataset_list = []
     dataset_filenames = []
     column_headers = []
@@ -54,38 +61,67 @@ def combine_data_files(filename_list, is_train=False):
         
         file_ext = os.path.splitext(filename)[1]
         if file_ext == ".csv":
-            dataframe = pd.read_csv(file_path)
+            try:
+                dataframe = pd.read_csv(file_path)
+            except ValueError as error:
+                raise ValueError(f"Data file '{filename}' is not a readable .csv file: {error}") from error
+            if len(dataframe) == 0:
+                raise ValueError(f"Data file '{filename}' has no rows below its headings. Add one row for each example.")
+            text_columns = [str(name) for name in dataframe if not pd.api.types.is_numeric_dtype(dataframe[name])]
+            if text_columns:
+                raise ValueError(f"Data file '{filename}' has columns that are not numbers: {', '.join(text_columns)}. Remove them or replace their values with numbers.")
+
             if is_train:
-                data_labels = dataframe["labels"].to_numpy()
-                dataframe = dataframe.drop(["labels"], axis=1)
-                torch_labels = torch.from_numpy(data_labels)
-            
-            data_array = dataframe.to_numpy()
-            torch_data = torch.from_numpy(data_array)
+                if "labels" not in dataframe:
+                    raise ValueError(f"Data file '{filename}' has no 'labels' column. Add one with the class of each row as a whole number.")
+                torch_labels = torch.from_numpy(dataframe.pop("labels").to_numpy())
+
+            torch_data = torch.from_numpy(dataframe.to_numpy(dtype=float))
             if is_train:
                 tensor_dataset = TensorDataset(torch_data, torch_labels)
             else:
                 tensor_dataset = TensorDataset(torch_data)
 
-            column_headers = dataframe.columns
-            
+            column_headers = list(dataframe.columns)
+
         elif file_ext == ".pt":
-            data = torch.load(file_path)
+            try:
+                data = torch.load(file_path, map_location="cpu", weights_only=True)
+            except (pickle.UnpicklingError, RuntimeError, OSError, EOFError) as error:
+                raise ValueError(f"Data file '{filename}' holds more than tensors, or is not a complete file from torch.save. Save your data again as a Tensor or TensorDataset.") from error
             if isinstance(data, TensorDataset):
-                tensor_dataset = data
+                tensors = data.tensors
             elif isinstance(data, torch.Tensor): # this is a Tensor
-                tensor_dataset = TensorDataset(data) # convert this to a TensorDataset
+                tensors = (data,)
             else:
-                raise ValueError(f"We do not support data type {type(data)}. Please package your data as a Tensor or TensorDataset")
+                raise ValueError(f"Data file '{filename}' has unsupported data type {type(data).__name__}. Please package your data as a Tensor or TensorDataset")
+
+            if is_train and len(tensors) < 2:
+                raise ValueError(f"Data file '{filename}' has no labels. Save a TensorDataset that holds the inputs and their labels.")
+            if any(tensor.layout != torch.strided or tensor.is_meta for tensor in tensors):
+                raise ValueError(f"Data file '{filename}' has a sparse or meta tensor. Save your data again as dense tensors.")
+            if tensors[0].dim() < 2:
+                raise ValueError(f"Data file '{filename}' has shape {tuple(tensors[0].shape)}. Save one row of features for each example.")
+            tensor_dataset = TensorDataset(*tensors)
         else:
-            raise ValueError(f"Given file '{filename} has unsupported file type '{file_ext}'")
+            raise ValueError(f"Data file '{filename}' has unsupported file type '{file_ext}'. Upload .csv or .pt files.")
+
+        if len(tensor_dataset.tensors[0]) == 0:
+            raise ValueError(f"Data file '{filename}' has no examples. Add at least one.")
+        if 0 in tensor_dataset.tensors[0].shape[1:]:
+            raise ValueError(f"Data file '{filename}' has no features. Add at least one column of numbers besides the labels.")
+        if not tensor_dataset.tensors[0].isfinite().all():
+            raise ValueError(f"Data file '{filename}' has missing or infinite values. Fill them in or remove their rows.")
         dataset_filenames += [filename]*len(tensor_dataset.tensors[0])
         dataset_list.append(tensor_dataset)
 
+    shapes = [tuple(data.tensors[0].shape[1:]) for data in dataset_list]
+    if len(set(shapes)) > 1:
+        raise ValueError(f"The examples in the data files have different shapes: {', '.join(f'{shape} in {name!r}' for name, shape in zip(filename_list, shapes))}. Upload files with the same features.")
     dataset = torch.concat([data.tensors[0] for data in dataset_list], dim=0)
     
     if is_train:
-        dataset_labels = torch.concat([data[1] for data in dataset_list], dim=0)
+        dataset_labels = torch.concat([data.tensors[1] for data in dataset_list], dim=0)
         tensor_dataset = TensorDataset(dataset, dataset_labels) #TODO Typechecking?
     else:
         tensor_dataset = TensorDataset(dataset) #TODO Typechecking?
@@ -134,7 +170,7 @@ def get_sample_from_data_index(run_id, data_index, model_name:Optional[str]=None
     run_path = get_run_path(run_id)
     if not os.path.isfile(run_path):
         raise ValueError(f"The data of run {run_id} is not on the server. Analyze the data files again.")
-    sample_dataset = torch.load(run_path)
+    sample_dataset = torch.load(run_path, weights_only=True)
     assert len(sample_dataset.dataset) > data_index
     
     return sample_dataset.dataset[data_index][0], sample_dataset, feature_names
