@@ -27,11 +27,11 @@ START_TRAINING = """
 """
 
 
-def upload_training_data(client, filename, X, Y):
+def upload_training_data(client, filename, X, Y, heading="label"):
     if filename.endswith(".pt"):
         upload_dataset(client, filename, X, Y)
     else:
-        content = pd.DataFrame(X.numpy()).assign(labels=Y.numpy()).to_csv(index=False).encode()
+        content = pd.DataFrame(X.numpy()).assign(**{heading: Y.numpy()}).to_csv(index=False).encode()
         assert upload(client, "uploadFile", filename, content)["data"]["uploadFile"]["success"]
 
 
@@ -72,6 +72,17 @@ def test_whole_number_features_train(client, model_type):
     X, Y = make_blobs([0, 1], [50, 50])
     upload_dataset(client, "train.pt", (10 * X).long(), Y)
     assert start_training(client, model_type, "train.pt", episodes=1)["data"]["startTraining"]["success"]
+
+
+@pytest.mark.parametrize("heading", ["label", "labels"])
+def test_both_headings_of_the_label_column_are_read(client, heading):
+    X, Y = make_blobs([4, 6], [40, 30])
+    upload_training_data(client, "train.csv", X, Y, heading)
+    assert start_training(client, "EquineGP", "train.csv", episodes=1)["data"]["startTraining"]["success"]
+    assert load_model("trained").embedding_model.net[0].in_features == 3
+    assert get_summary(client, "trained.eq")["numTrainExamples"] == [
+        {"label": "4", "numExamples": 40}, {"label": "6", "numExamples": 30}
+    ]
 
 
 def test_the_embedding_network_follows_the_request(client):
@@ -171,10 +182,11 @@ def test_arguments_are_checked_before_the_data_is_read(client, model_type, argum
 
 
 @pytest.mark.parametrize("content, reason", [
-    (b"0,1\n1.0,2.0\n", "has no 'labels' column"),
-    (b"0,1,labels\n1.0,2.0,0.5\n", "one is 0.5"),
-    (b"0,1,labels\n1.0,2.0,1\n1.0,2.0,\n", "one is nan"),
-    (b"0,1,labels\n1.0,2.0,4\n", "All the training data has the label 4"),
+    (b"0,1\n1.0,2.0\n", "has no 'label' column. Put the class of each row"),
+    (b"0,label,labels\n1.0,2,2\n", "has both a 'label' and a 'labels' column. Put the class of each row"),
+    (b"0,1,label\n1.0,2.0,0.5\n", "one is 0.5"),
+    (b"0,1,label\n1.0,2.0,1\n1.0,2.0,\n", "one is nan"),
+    (b"0,1,label\n1.0,2.0,4\n", "All the training data has the label 4"),
 ])
 def test_unusable_csv_files_are_explained(client, content, reason):
     upload(client, "uploadFile", "bad.csv", content)

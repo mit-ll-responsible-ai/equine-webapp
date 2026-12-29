@@ -73,9 +73,11 @@ def combine_data_files(filename_list, is_train=False):
                 raise ValueError(f"Data file '{filename}' has columns that are not numbers: {', '.join(text_columns)}. Remove them or replace their values with numbers.")
 
             if is_train:
-                if "labels" not in dataframe:
-                    raise ValueError(f"Data file '{filename}' has no 'labels' column. Add one with the class of each row as a whole number.")
-                torch_labels = torch.from_numpy(dataframe.pop("labels").to_numpy())
+                label_columns = [name for name in ("label", "labels") if name in dataframe]
+                if len(label_columns) != 1:
+                    problem = "has both a 'label' and a 'labels' column" if label_columns else "has no 'label' column"
+                    raise ValueError(f"Data file '{filename}' {problem}. Put the class of each row, as a whole number, in one column with the heading 'label'.")
+                torch_labels = torch.from_numpy(dataframe.pop(label_columns[0]).to_numpy())
 
             torch_data = torch.from_numpy(dataframe.to_numpy(dtype=float))
             if is_train:
