@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
+import { fetchFromServer } from "@/utils/graphqlFetcher"
 import handleFetchResponse from "@/utils/handleFetchResponse"
 
 /**
@@ -30,7 +31,7 @@ export function downloadUrlAsFile(
   nonFileUrl:string,
   fileName: string,
 ) {
-  return fetch(nonFileUrl).then(
+  return fetchFromServer(nonFileUrl).then(
     handleFetchResponse
   ).then(
     resp => resp.blob() //convert the response data into a blob
