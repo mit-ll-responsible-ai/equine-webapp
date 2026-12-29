@@ -15,7 +15,7 @@ const rows = (page: Element) => Array.from(page.querySelectorAll("table[class*=s
 )
 
 test("the demo counts each sample for its most likely class and its verdict", async () => {
-  const page = await render(<ScatterUQDemoDashboard/>)
+  const page = await render(<ScatterUQDemoDashboard files={[]}/>)
   expect(rows(page)).toStrictEqual([
     ["Most Likely Class", "Confident", "Between classes", "Unfamiliar"],
     ["T-shirt/top", "1", "0", "0"], ["Trouser", "3", "0", "1"], ["Pullover", "2", "1", "0"], ["Dress", "1", "0", "0"], ["Coat", "1", "1", "0"],

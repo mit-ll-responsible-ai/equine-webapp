@@ -150,7 +150,7 @@ function flattenVectors(
  * @param dashboardSamples            samples data from graphql runPipeline mutation
  * @returns                           structured 2D dimensionality reduction embedding vectors and class confidence weights for the labels and samples
  */
-function restructureVectors(
+export function restructureVectors(
   embeddings2D?: [number, number][],
   prototypeSupportEmbeddings?: GetPrototypeSupportEmbeddingsQuery["getPrototypeSupportEmbeddings"],
   dashboardSamples?: SampleType[],

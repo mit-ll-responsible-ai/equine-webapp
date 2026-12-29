@@ -73,6 +73,22 @@ python -c "import my_architectures, equine_webapp; equine_webapp.main()"
 
 You can reproduce the demo site by running the example EQUINE notebook https://github.com/mit-ll-responsible-ai/equine/blob/main/docs/example_notebooks/MNIST_OOD_detection.ipynb
 
+### Adding an example to the demo page
+
+The demo page has no server. It shows answers that `make_demo_data.py` recorded from the server's code, for a model and sample files of yours. Install the package locally and the client's node packages (see Local Development), then run from the root of the repo:
+```
+python make_demo_data.py model.eq samples.csv --name "My Example" --description "What the model knows and what the samples are."
+cd client
+npm run dev
+```
+
+The first command writes `client/demo-data/model.json`, which adds the button "My Example" to `localhost:3000/demo`. Run it again when the server's answers or the dashboard's requests change. Commit the file to publish it: everyone can then read the samples, the model's support examples and the names of the sample files.
+
+- Train an `EquineGP` with `vis_support=True`. The training page does this itself.
+- Samples that are not rows of a table are shown as images. Their pixel values must be 0 to 255.
+- For a model with your own architecture, add `--import my_architectures` with the name of your module.
+- Some tens of samples are enough, because every visitor downloads the whole file. 40 images of 8 x 8 pixels with an `EquineProtonet` of 5 classes and a support size of 10 take 0.14 MB. 50 table rows with an `EquineGP` of 3 classes and a support size of 12 take 2.1 MB, because its embeddings have 1024 dimensions.
+
 ## Local Development
 
 You can also develop the webapp locally in two ways:
