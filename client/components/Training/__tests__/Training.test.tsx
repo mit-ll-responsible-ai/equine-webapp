@@ -3,6 +3,7 @@
 import { act } from "react-dom/test-utils"
 import { beforeEach, expect, test, vi } from 'vitest'
 
+import getOutlierScoreText from "@/utils/getOutlierScoreText"
 import { change, render } from "@/utils/__tests__/render"
 
 import Training from "../Training"
@@ -36,20 +37,27 @@ test.each([
   expect(start().disabled).toBe(true)
 })
 
+test("the form explains the outlier score of the model type", async () => {
+  const help = () => document.getElementById(field("trainModelType")!.getAttribute("aria-describedby")!)?.textContent
+  expect(help()).toBe(getOutlierScoreText("EquineProtonet"))
+  await change(field("trainModelType"), "EquineGP")
+  expect(help()).toBe(getOutlierScoreText("EquineGP"))
+})
+
 test("a protonet needs a support size of 2", async () => {
   await change(field("supportSize"), "1")
-  expect(start().disabled).toBe(false)
-  await change(field("trainModelType"), "EquineProtonet")
   expect(start().disabled).toBe(true)
+  await change(field("trainModelType"), "EquineGP")
+  expect(start().disabled).toBe(false)
 })
 
 test("a custom embedding needs a dimension, of at least 3 for a Gaussian process", async () => {
   await act(async () => Array.from(page.querySelectorAll("button")).find(b => b.textContent==="Custom")?.click())
   expect(start().disabled).toBe(true)
   await change(field("embOutDim"), "2")
-  expect(start().disabled).toBe(true)
-  await change(field("trainModelType"), "EquineProtonet")
   expect(start().disabled).toBe(false)
+  await change(field("trainModelType"), "EquineGP")
+  expect(start().disabled).toBe(true)
 })
 
 test.each([
@@ -60,7 +68,7 @@ test.each([
   await change(field("supportSize"), text)
   await act(async () => start().click())
   await vi.waitFor(() => expect(sent.length).toBe(1))
-  expect(sent[0]).toMatchObject({embOutDim: 0, sampleFilenames: ["data.csv"]})
+  expect(sent[0]).toMatchObject({embOutDim: 0, sampleFilenames: ["data.csv"], trainModelType: "EquineProtonet"})
   expect([sent[0].episodes, sent[0].supportSize]).toStrictEqual([number, number])
   await vi.waitFor(() => expect(start().disabled).toBe(true))
 })
@@ -69,7 +77,7 @@ test("an error is announced and describes its field", async () => {
   const describedBy = () => field("supportSize")?.getAttribute("aria-describedby")?.split(" ").map(id => document.getElementById(id)?.textContent)
   expect([field("supportSize")?.getAttribute("aria-invalid"), describedBy()?.length]).toStrictEqual(["false", 1])
   await change(field("supportSize"), "0")
-  const error = "Support Size must be a whole number from 1 to 2147483647"
+  const error = "Support Size must be a whole number from 2 to 2147483647"
   expect(page.querySelector("[role=alert]")?.textContent).toBe(error)
   expect(field("supportSize")?.getAttribute("aria-invalid")).toBe("true")
   expect(describedBy()).toStrictEqual([expect.stringContaining("The model keeps"), error])

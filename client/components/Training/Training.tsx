@@ -17,6 +17,7 @@ import { useAppDispatch } from "@/redux/reduxHooks"
 import ValidatedInput from "@/components/Input/ValidatedInput"
 
 import useRefresh from "@/hooks/useRefresh"
+import getOutlierScoreText from "@/utils/getOutlierScoreText"
 import setDocumentTitle from "@/utils/setDocumentTitle"
 import uploadModelAndSampleFiles from "@/utils/uploadModelAndSampleFiles"
 
@@ -45,7 +46,7 @@ const Training = () => {
   const [embOutDim, setEmbOutDim] = useState<string>("")
   const [hiddenSizesText, setHiddenSizesText] = useState<string>("64, 64")
   const [newModelName, setNewModelName] = useState<string>("My New Model")
-  const [trainModelType, setTrainModelType] = useState<"EquineGP" | "EquineProtonet">("EquineGP")
+  const [trainModelType, setTrainModelType] = useState<"EquineGP" | "EquineProtonet">("EquineProtonet")
   const [sampleFiles, setSampleFiles] = useState<File[]>([])
   const [supportSize, setSupportSize] = useState<string>("") //empty uses the server's default for the model type
 
@@ -170,10 +171,11 @@ const Training = () => {
 
               <Form.Group controlId="trainModelType">
                 <Form.Label>Model Type</Form.Label>
-                <Form.Select value={trainModelType} onChange={e => setTrainModelType(e.target.value as "EquineProtonet" | "EquineGP")}>
+                <Form.Select aria-describedby="trainModelTypeHelp" value={trainModelType} onChange={e => setTrainModelType(e.target.value as "EquineProtonet" | "EquineGP")}>
                   <option value="EquineProtonet">Equine Protonet</option>
                   <option value="EquineGP">Equine Gaussian Processes</option>
                 </Form.Select>
+                <Form.Text id="trainModelTypeHelp">{getOutlierScoreText(trainModelType)}</Form.Text>
               </Form.Group>
               <br/>
             </Col>
