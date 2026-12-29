@@ -31,6 +31,7 @@ type Props = {
   classConfidenceThreshold: number,
   downloadFilteredData: () => void,
   inDistributionThreshold: number,
+  modelType?: string,
   plotDataForSamples: PlotDataForSample[],
 }
 
@@ -38,6 +39,7 @@ const FilteredTable = ({
   classConfidenceThreshold,
   downloadFilteredData,
   inDistributionThreshold,
+  modelType,
   plotDataForSamples,
 }: Props) => {
   // Define columns with custom renderers
@@ -48,6 +50,7 @@ const FilteredTable = ({
         <LocalPlot
           classConfidenceThreshold={classConfidenceThreshold}
           inDistributionThreshold={inDistributionThreshold}
+          modelType={modelType}
           plotDataForSample={info.row.original}
         />
       ),
@@ -126,6 +129,7 @@ export default FilteredTable
 function LocalPlot({
   classConfidenceThreshold,
   inDistributionThreshold,
+  modelType,
   plotDataForSample: {
     getPrototypeSupportEmbeddings,
     labelsSortedByProbability,
@@ -136,6 +140,7 @@ function LocalPlot({
 }:{
   classConfidenceThreshold: number,
   inDistributionThreshold: number,
+  modelType?: string,
   plotDataForSample: PlotDataForSample,
 }) {
   const {
@@ -155,6 +160,7 @@ function LocalPlot({
             classConfidenceThreshold={classConfidenceThreshold}
             condition={sampleCondition}
             inDistributionThreshold={inDistributionThreshold}
+            modelType={modelType}
             sample={sample}
             sortedLabels={labelsSortedByProbability}
           />
@@ -169,7 +175,7 @@ function LocalPlot({
               samples={[sample]}
               serverUrl={serverUrl}
             >
-              {props => <ScatterUQ height={800} {...props}/>}
+              {props => <ScatterUQ height={800} modelType={modelType} {...props}/>}
             </ScatterUQDataWrapper>
           ) : <p>There was an error getting the prototype support embeddings for this sample.</p>}
         </div>

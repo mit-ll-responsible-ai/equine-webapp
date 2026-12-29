@@ -28,6 +28,13 @@ test("a help button shows its tooltip on focus until Escape", async () => {
   expect(document.activeElement).toBe(button)
 })
 
+test("the help of the confidence threshold leaves out the samples beyond the outlier tolerance", async () => {
+  const noop = () => {}
+  const page = await render(<ControlBar classConfidenceThreshold={70} inDistributionThreshold={95} changeClassConfidenceThreshold={noop} changeInDistributionThreshold={noop}/>)
+  await act(async () => page.querySelectorAll<HTMLButtonElement>("button[aria-label=Help]")[1].focus())
+  await vi.waitFor(() => expect(document.querySelector("[role=tooltip]")?.textContent).toContain('Samples within your outlier tolerance are "Confident" if it is, and "Between classes" if not.'))
+})
+
 test("files are removed and labels are selected with buttons", async () => {
   const setSampleFiles = vi.fn(), setFilters = vi.fn()
   const page = await render(<>

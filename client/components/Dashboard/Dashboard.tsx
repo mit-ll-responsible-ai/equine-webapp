@@ -84,7 +84,8 @@ function DashboardContent() {
     error: uqVizError, 
     isLoading: uqVizIsLoading,
   } = useGetPrototypeSupportEmbeddingsQuery({modelName}, {staleTime: Infinity, retry: false})
-  const { data: summary } = useModelSummaryQuery({modelName}, {staleTime: Infinity})
+  const { data: summary, isLoading: summaryIsLoading } = useModelSummaryQuery({modelName}, {staleTime: Infinity, retry: false})
+  const modelType = summary?.modelSummary?.modelType
 
 
   const downloadData = (samples: SampleType[], runId: number, fileName: string) => {
@@ -108,7 +109,7 @@ function DashboardContent() {
     )
   }
 
-  if(uqVizIsLoading) {
+  if(uqVizIsLoading || summaryIsLoading) {
     return <div className="box"><p>Loading...</p></div>
   }
   else if(uqVizError) {
@@ -164,7 +165,7 @@ function DashboardContent() {
           <ControlBar
             classConfidenceThreshold={classConfidenceThreshold}
             inDistributionThreshold={inDistributionThreshold}
-            modelType={summary?.modelSummary?.modelType}
+            modelType={modelType}
             changeClassConfidenceThreshold={(newThreshold: number) => {
               setLocalStorageItem("classConfidenceThreshold", newThreshold)
               setClassConfidenceThreshold(newThreshold)
@@ -205,6 +206,7 @@ function DashboardContent() {
           )}
           plotDataForSamples={filteredPlotDataForSamples}
           inDistributionThreshold={inDistributionThreshold}
+          modelType={modelType}
         />
 
         <div className="box">
@@ -245,6 +247,7 @@ function DashboardContent() {
                   <ScatterUQ
                     {...props}
                     height={800}
+                    modelType={modelType}
                     thresholds={5}
                   />
                 )}

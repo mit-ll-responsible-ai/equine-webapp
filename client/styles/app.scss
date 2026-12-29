@@ -3,6 +3,9 @@
 @use "../utils/variables" as *;
 
 #app {
+  --box-background: white;
+  --sample: #7f3f98;
+
   height: 100vh;
   overflow-y: auto;
   width: 100vw;
@@ -33,6 +36,9 @@
   }
 }
 #app.dark {
+  --box-background: #{$box-dark-color};
+  --sample: #c06ad9;
+
   color: white;
   background-color: #222;
 }
@@ -41,10 +47,7 @@
   margin: 0.5rem;
   padding: 1rem;
   box-shadow: 0 0 10px rgba(0,0,0,0.2);
-  background: white;
-}
-.dark .box {
-  background: $box-dark-color;
+  background: var(--box-background);
 }
 
 .svg-inline--fa {

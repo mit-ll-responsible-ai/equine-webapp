@@ -1,0 +1,25 @@
+// Copyright (c) 2026 Massachusetts Institute of Technology
+// SPDX-License-Identifier: MIT
+.mark {
+  border: 2px solid var(--sample);
+  border-radius: 50%;
+  display: inline-block;
+  forced-color-adjust: none;
+  height: 1em;
+  print-color-adjust: exact;
+  vertical-align: -0.125em;
+  width: 1em;
+}
+
+/* THE FILL OF EACH VERDICT, named by SAMPLE_CONDITIONS */
+.IN_DISTRO_CONFIDENT {
+  background: var(--sample);
+}
+
+.CLASS_CONFUSION {
+  background: linear-gradient(to top, var(--sample) 50%, var(--box-background) 50%);
+}
+
+.OOD {
+  background: var(--box-background);
+}

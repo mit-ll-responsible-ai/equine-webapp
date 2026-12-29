@@ -6,7 +6,9 @@ import { useAppDispatch, useAppSelector } from "@/redux/reduxHooks"
 import { toggleOodColorMode } from "@/redux/uiSettings"
 
 import InfoTooltip from "@/components/InfoTooltip/InfoTooltip"
+import { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition"
 import getOutlierScoreText from "@/utils/getOutlierScoreText"
+import getVerdictName from "@/utils/getVerdictName"
 
 import styles from "./ControlBar.module.scss"
 
@@ -59,10 +61,8 @@ const ControlBar = (props: Props) => {
               placement="bottom"
               tooltipContent={
                 <>
-                  <p>Screen out predictions for data that the model may not have seen before.</p>
                   <p>{getOutlierScoreText(modelType)}</p>
-                  <p>{inDistributionThreshold===100 ? "At a tolerance of 100%, no sample is moved" : `Samples with a score of ${inDistributionThreshold}% or more are moved`} to &quot;out of distribution&quot; (OOD).
-                  A high tolerance lets the model make its best guess from its known classes; a low tolerance filters out more outliers to OOD.</p>
+                  <p>{inDistributionThreshold===100 ? "At a tolerance of 100%, no sample is" : `Samples with a score of ${inDistributionThreshold}% or more are`} marked as &quot;{getVerdictName(SAMPLE_CONDITIONS.OOD, modelType)}&quot;. A lower tolerance marks more samples.</p>
                 </>
               }
             />
@@ -99,7 +99,7 @@ const ControlBar = (props: Props) => {
             Class Confidence Threshold: &nbsp;
             <InfoTooltip
               placement="bottom"
-              tooltipContent={`"I want the model to be at least ${classConfidenceThreshold}% confident that the label is correct."`}
+              tooltipContent={`"I want the model to be at least ${classConfidenceThreshold}% confident that the label is correct." Samples within your outlier tolerance are "Confident" if it is, and "Between classes" if not.`}
             />
           </b>
           <span>

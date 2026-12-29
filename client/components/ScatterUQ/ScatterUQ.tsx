@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { axisBottom, axisLeft, contourDensity, geoPath, ScaleLinear, scaleLinear, select } from 'd3'
 
 import { ClassProbabilitiesType, InputDataType, SampleType } from '@/redux/inferenceSettings'
@@ -7,6 +7,9 @@ import useGetColorFromLabel from '@/hooks/useGetColorFromLabel'
 import { Sample, GetPrototypeSupportEmbeddingsQuery } from '@/graphql/generated'
 
 import InfoTooltip from '@/components/InfoTooltip/InfoTooltip'
+import Verdict from '@/components/Verdict/Verdict'
+import determineSampleCondition, { SAMPLE_CONDITIONS } from '@/utils/determineSampleCondition'
+import getMostLikelyClass from '@/utils/getMostLikelyClass'
 
 import RenderInput from './RenderInput'
 import getPlotSize, { PADDING } from './getPlotSize'
@@ -16,6 +19,7 @@ import styles from "./ScatterUQ.module.scss"
 
 type Props = ScatterUQDataProps & {
   height?: number,
+  modelType?: string,
   thresholds?: number,
 }
 
@@ -36,6 +40,7 @@ export default function ScatterUQ({
   height=400,
   inDistributionThreshold,
   inputDataType,
+  modelType,
   stress,
   processedClassesProbabilities,
   samples,
@@ -46,6 +51,13 @@ export default function ScatterUQ({
   trustworthiness,
   prototypeSupportEmbeddings,
 }:Props) {
+  const halfFilledId = useId()
+  const sampleFills = { //the same fills as in Verdict.module.scss
+    [SAMPLE_CONDITIONS.IN_DISTRO_CONFIDENT]: "var(--sample)",
+    [SAMPLE_CONDITIONS.CLASS_CONFUSION]: `url(#${halfFilledId})`,
+    [SAMPLE_CONDITIONS.OOD]: "var(--box-background)",
+  }
+
   const [containerWidth, setContainerWidth] = useState<number>(500)
   const containerRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
@@ -166,7 +178,7 @@ export default function ScatterUQ({
         setLeftFocusPoint(
           getSampleFocusPointDetails({
             sampleIndex: 0, //use the first sample
-            getInferenceSampleImageSrc, getInferenceSampleTabularData, inputDataType,
+            getInferenceSampleImageSrc, getInferenceSampleTabularData, inputDataType, modelType,
             processedClassesProbabilities, samples, scaleX, scaleY, structuredEmbeddings,
           })
         )
@@ -175,7 +187,7 @@ export default function ScatterUQ({
           setRightFocusPoint(
             getSampleFocusPointDetails({
               sampleIndex: 1, //use the second sample
-              getInferenceSampleImageSrc, getInferenceSampleTabularData, inputDataType,
+              getInferenceSampleImageSrc, getInferenceSampleTabularData, inputDataType, modelType,
               processedClassesProbabilities, samples, scaleX, scaleY, structuredEmbeddings,
             })
           )
@@ -246,7 +258,7 @@ export default function ScatterUQ({
   }, [
     getInferenceSampleImageSrc, getInferenceSampleTabularData,
     getSupportExampleImageSrc, getSupportExampleTabularData,
-    inDistributionThreshold, inputDataType, processedClassesProbabilities, samples,
+    inDistributionThreshold, inputDataType, modelType, processedClassesProbabilities, samples,
     scaleX, scaleY, structuredEmbeddings, prototypeSupportEmbeddings
   ])
 
@@ -266,6 +278,13 @@ export default function ScatterUQ({
             style={{ width: svgWidth, height: svgHeight }}
             // onClick={onClickInvertSvgPixelSpace}
           >
+            <defs>
+              <linearGradient id={halfFilledId} x1="0" x2="0" y1="1" y2="0">
+                <stop offset="50%" stopColor="var(--sample)"/>
+                <stop offset="50%" stopColor="var(--box-background)"/>
+              </linearGradient>
+            </defs>
+
             <g className="xAxis" ref={xAxisRef} transform={`translate(0,${svgHeight - 20})`}/>
             <g className="yAxis" ref={yAxisRef} transform={`translate(30,0)`}/>
 
@@ -372,6 +391,7 @@ export default function ScatterUQ({
                   getInferenceSampleImageSrc={getInferenceSampleImageSrc}
                   getInferenceSampleTabularData={getInferenceSampleTabularData}
                   inputDataType={inputDataType}
+                  modelType={modelType}
                   processedClassProbabilities={processedClassProbabilities}
                   sample={s}
                 />
@@ -383,12 +403,12 @@ export default function ScatterUQ({
                     className={`point ${styles["inference-sample-point"]}`}
                     cx={cx}
                     cy={cy}
-                    fill={getColorFromLabel(getMaxLabel(processedClassProbabilities))}
+                    fill={sampleFills[determineSampleCondition(processedClassProbabilities)]}
                     onClick={() => onClickPoint(cx, cy, msg)}
                     onMouseEnter={() => onMouseEnterPoint(cx, cy, msg)}
                     // r={7}
-                    stroke="black"
-                    strokeWidth="2"
+                    stroke="var(--sample)"
+                    strokeWidth="3"
                   />
                 )
               })}
@@ -488,12 +508,14 @@ const InferenceExampleMessage = ({
   getInferenceSampleImageSrc,
   getInferenceSampleTabularData,
   inputDataType,
+  modelType,
   processedClassProbabilities,
   sample,
 }:{
   getInferenceSampleImageSrc: ScatterUQDataProps["getInferenceSampleImageSrc"],
   getInferenceSampleTabularData: ScatterUQDataProps["getInferenceSampleTabularData"],
   inputDataType: InputDataType,
+  modelType?: string,
   processedClassProbabilities: ClassProbabilitiesType,
   sample:SampleType,
 }) => {
@@ -507,13 +529,8 @@ const InferenceExampleMessage = ({
       />
       
       <div style={{padding: "0.5em"}}>
-        <div>
-          {Object.entries(processedClassProbabilities).filter(
-            ([label,confidence]) => confidence === 1
-          ).map(([label,confidence]) => (
-            <p key={label}>This is an inference sample with prediction <LabelAndCircle label={label}/></p>
-          ))}
-        </div>
+        <p>This is an inference sample, marked as <b><Verdict condition={determineSampleCondition(processedClassProbabilities)} modelType={modelType}/></b></p>
+        <p>Its most likely class is <LabelAndCircle label={getMostLikelyClass(sample)}/></p>
         <p><b>Class Confidence Scores</b></p>
         <div className={styles["uq-sidebar-table-container"]}>
           <table>
@@ -577,20 +594,6 @@ function updateDomains(
   domainY[1] = force ? y : Math.max(domainY[1],y)
 }
 
-function getMaxLabel(classProbabilities: ClassProbabilitiesType) {
-  let maxLabel = ""
-  let maxValue = 0
-
-  Object.keys(classProbabilities).forEach((label) => {
-    if(classProbabilities[label] > maxValue) {
-      maxLabel = label
-      maxValue = classProbabilities[label]
-    }
-  })
-
-  return maxLabel
-}
-
 function formatConfidence(n:number, toFixedValue:number=2) {
   const toFixed = n.toFixed(toFixedValue)
   if(toFixed === "0.00") {
@@ -613,6 +616,7 @@ function getSampleFocusPointDetails({
   getInferenceSampleImageSrc,
   getInferenceSampleTabularData,
   inputDataType,
+  modelType,
   processedClassesProbabilities,
   sampleIndex,
   samples,
@@ -624,6 +628,7 @@ function getSampleFocusPointDetails({
   getInferenceSampleImageSrc: ScatterUQDataProps["getInferenceSampleImageSrc"],
   getInferenceSampleTabularData: ScatterUQDataProps["getInferenceSampleTabularData"],
   inputDataType: InputDataType,
+  modelType?: string,
   processedClassesProbabilities: ClassProbabilitiesType[],
   sampleIndex: number,
   samples: SampleType[],
@@ -642,6 +647,7 @@ function getSampleFocusPointDetails({
       getInferenceSampleImageSrc={getInferenceSampleImageSrc}
       getInferenceSampleTabularData={getInferenceSampleTabularData}
       inputDataType={inputDataType}
+      modelType={modelType}
       processedClassProbabilities={processedClassProbabilities}
       sample={samples[sampleIndex]}
     />

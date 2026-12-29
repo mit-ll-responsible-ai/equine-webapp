@@ -47,6 +47,7 @@ import { ColumnDef, flexRender, getCoreRowModel, getPaginationRowModel, useReact
 //these values are hard coded since having them be truly dynamic would require a live server to recalculate DR and metrics
 const CLASS_CONFIDENCE_THRESHOLD = 70
 const IN_DISTRO_THRESHOLD = 95
+const MODEL_TYPE = "EquineProtonet"
 
 
 //these unpopulated data types have placeholders for the samples and prototypeSupportEmbeddings
@@ -121,7 +122,7 @@ const NO_FEATURE_DATA: FeatureDataQuery = { //for the images, this doesn't do an
 const DATA_OPTIONS = [
   {
     name: "Fashion-MNIST Example",
-    description: "This model is trained on Fashion-MNIST, small gray images of clothes in 10 classes. The samples are more of these images, which are in distribution, and handwritten digits from MNIST, which are out of distribution: the model knows only clothes.",
+    description: "This model is trained on Fashion-MNIST, small gray images of clothes in 10 classes. The samples are more of these images, and handwritten digits from MNIST, which are unfamiliar (out of distribution): the model knows only clothes.",
     inputDataType: "Image" as InputDataType,
     globalUmapData: mnistGlobalUmap,
     scatterUqData: mnistTableData,
@@ -213,12 +214,12 @@ export default function ScatterUQDemoDashboard() {
       </div>
 
       <div className="box">
-        <Alert variant="warning">Normally the user can use the sliders below to adjust the outlier tolerance and class confidence threshold. When the sliders are changed, the use case that each inference sample falls under may change. However, since this is a static demo without a model and running server, these values are fixed in place.</Alert>
+        <Alert variant="warning">Normally the user can use the sliders below to adjust the outlier tolerance and class confidence threshold. When the sliders are changed, the verdict on each inference sample may change. However, since this is a static demo without a model and running server, these values are fixed in place.</Alert>
         <ControlBar
           classConfidenceThreshold={CLASS_CONFIDENCE_THRESHOLD}
           disabled
           inDistributionThreshold={IN_DISTRO_THRESHOLD}
-          modelType="EquineProtonet"
+          modelType={MODEL_TYPE}
           changeClassConfidenceThreshold={() => {}}
           changeInDistributionThreshold={() => {}}
         />
@@ -330,12 +331,14 @@ const FilteredTable = ({
               classConfidenceThreshold={CLASS_CONFIDENCE_THRESHOLD}
               condition={sampleCondition}
               inDistributionThreshold={IN_DISTRO_THRESHOLD}
+              modelType={MODEL_TYPE}
               sample={d.samples[0]}
               sortedLabels={labelsSortedByProbability}
             />
             <ScatterUQ
               {...d}
               inputDataType={inputDataType}
+              modelType={MODEL_TYPE}
               getInferenceSampleImageSrc={getInferenceSampleImageSrc}
               getInferenceSampleTabularData={getInferenceSampleTabularData}
               getSupportExampleImageSrc={getSupportExampleImageSrc}
