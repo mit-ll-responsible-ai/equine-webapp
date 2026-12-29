@@ -91,8 +91,8 @@ def resolve_dimensionality_reduction(_, info, method, data, n_neighbors, random_
 
     if method == "pca":
         # ideally we want to get up to 5 scree values
-        # but that is not possible if the number of dimensions is less than 5
-        technique = PCA(n_components=min(high_dimensions, 5)) # we have more than 2 components so we can get the scree values
+        # but that is not possible if the number of dimensions or samples is less than 5
+        technique = PCA(n_components=min(high_dimensions, num_samples, 5)) # we have more than 2 components so we can get the scree values
     elif method == "tsne":
         technique = TSNE(n_components=2, perplexity=5, random_state=random_state)
     elif method == "mds":
@@ -104,20 +104,25 @@ def resolve_dimensionality_reduction(_, info, method, data, n_neighbors, random_
 
     scree = None
     if isinstance(technique, PCA):
-        scree = technique.explained_variance_ratio_.tolist()
+        scree = np.nan_to_num(technique.explained_variance_ratio_).tolist() # equal points have no variance to share
         embeddings = embeddings[:,0:2] # slice off dimensions 3+ that we don't need
 
-    zadu_obj = zadu.ZADU([
-        { "id": "tnc", "params": {"k": n_neighbors} },
-        { "id": "stress" },
-        { "id": "srho" }
-    ], data)
-    scores = zadu_obj.measure(embeddings)
+    distinct = np.unique(data, axis=0, return_index=True)[1] # one of each group of equal points: the metrics expect a point to be its own nearest neighbor
+    num_compared = min(n_neighbors, (len(distinct) - 1) // 2) # the metrics are defined for fewer neighbors than half of the points
+    if num_compared == 0: # up to two distinct points have no order of neighbors that a plot can change
+        continuity, trustworthiness, stress, srho = 1, 1, 0, 1
+    else:
+        zadu_obj = zadu.ZADU([
+            { "id": "tnc", "params": {"k": num_compared} },
+            { "id": "stress" },
+            { "id": "srho" }
+        ], data[distinct])
+        scores = zadu_obj.measure(embeddings[distinct])
 
-    trustworthiness = scores[0]["trustworthiness"]
-    continuity = scores[0]["continuity"]
-    stress = scores[1]["stress"]
-    srho = scores[2]["spearman_rho"]
+        trustworthiness = scores[0]["trustworthiness"]
+        continuity = scores[0]["continuity"]
+        stress = scores[1]["stress"]
+        srho = scores[2]["spearman_rho"]
 
     return {
         "continuity": continuity,
