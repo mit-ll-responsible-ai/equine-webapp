@@ -20,7 +20,7 @@ test("empty oodThresholds and samples", () => {
 
 test("1 threshold, empty samples", () => {
   expect(processStackData([0], [], [])).toStrictEqual([
-    {data: [], name: "These samples are similar to up to 100% of the training data"}
+    {data: [], name: "Outlier score 0% to 100%"}
   ])
 })
 
@@ -52,11 +52,11 @@ test("4 thresholds, no overlapping samples", () => {
     )
   ).toStrictEqual([
     {
-      name: "These samples are similar to up to 25% of the training data",
+      name: "Outlier score 0% to 25%",
       data: []
     },
     {
-      name: "These samples are within 25 - 50% of the bounds of the training data",
+      name: "Outlier score 25% to 50%",
       data: [
         ["C2", 0],
         ["C1", 1],
@@ -64,11 +64,11 @@ test("4 thresholds, no overlapping samples", () => {
       ]
     },
     {
-      name: "These samples are within 50 - 75% of the bounds of the training data",
+      name: "Outlier score 50% to 75%",
       data: []
     },
     {
-      name: "These samples are more extreme than 75% of the training data",
+      name: "Outlier score 75% to 100%",
       data: [
         ["C2", 1],
         ["C1", 0],
@@ -99,11 +99,11 @@ test("4 thresholds, some overlapping samples", () => {
     )
   ).toStrictEqual([
     {
-      name: "These samples are similar to up to 25% of the training data",
+      name: "Outlier score 0% to 25%",
       data: []
     },
     {
-      name: "These samples are within 25 - 50% of the bounds of the training data",
+      name: "Outlier score 25% to 50%",
       data: [
         ["C2", 0],
         ["C1", 1],
@@ -111,11 +111,11 @@ test("4 thresholds, some overlapping samples", () => {
       ]
     },
     {
-      name: "These samples are within 50 - 75% of the bounds of the training data",
+      name: "Outlier score 50% to 75%",
       data: []
     },
     {
-      name: "These samples are more extreme than 75% of the training data",
+      name: "Outlier score 75% to 100%",
       data: [
         ["C2", 2],
         ["C1", 1],
@@ -142,7 +142,7 @@ test("1 threshold, some samples", () => {
     )
   ).toStrictEqual([
     {
-      name: "These samples are similar to up to 100% of the training data",
+      name: "Outlier score 0% to 100%",
       data: [
         ["C2", 1],
         ["C1", 1],

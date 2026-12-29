@@ -15,6 +15,7 @@ import ScatterUQDataWrapper from "@/components/ScatterUQ/ScatterUQDataWrapper";
 
 import styles from "./FilteredTable.module.scss"
 import { PlotDataForSample } from "@/utils/getPlotDataForSample";
+import HowToReadPlots from "../ScatterUQ/HowToReadPlots";
 import { SampleConditionText } from "../ScatterUQ/SampleConditionText";
 
 import {
@@ -27,12 +28,14 @@ import {
 import { PaginationControls } from "../PaginationControls/PaginationControls";
 
 type Props = {
+  classConfidenceThreshold: number,
   downloadFilteredData: () => void,
   inDistributionThreshold: number,
   plotDataForSamples: PlotDataForSample[],
 }
 
 const FilteredTable = ({
+  classConfidenceThreshold,
   downloadFilteredData,
   inDistributionThreshold,
   plotDataForSamples,
@@ -43,6 +46,7 @@ const FilteredTable = ({
       accessorKey: 'id',
       cell: (info) => (
         <LocalPlot
+          classConfidenceThreshold={classConfidenceThreshold}
           inDistributionThreshold={inDistributionThreshold}
           plotDataForSample={info.row.original}
         />
@@ -83,6 +87,7 @@ const FilteredTable = ({
             </span>
 
             <h3>Scatter UQ Inference Samples</h3>
+            <HowToReadPlots/>
           </div>
 
           {plotDataForSamples.length===0 && <NoDataMessage/>}
@@ -119,6 +124,7 @@ export default FilteredTable
 
 
 function LocalPlot({
+  classConfidenceThreshold,
   inDistributionThreshold,
   plotDataForSample: {
     getPrototypeSupportEmbeddings,
@@ -128,6 +134,7 @@ function LocalPlot({
     sampleCondition,
   },
 }:{
+  classConfidenceThreshold: number,
   inDistributionThreshold: number,
   plotDataForSample: PlotDataForSample,
 }) {
@@ -144,7 +151,13 @@ function LocalPlot({
       <br/>
       {(
         <div>
-          <SampleConditionText condition={sampleCondition} sortedLabels={labelsSortedByProbability}/>
+          <SampleConditionText
+            classConfidenceThreshold={classConfidenceThreshold}
+            condition={sampleCondition}
+            inDistributionThreshold={inDistributionThreshold}
+            sample={sample}
+            sortedLabels={labelsSortedByProbability}
+          />
           {getPrototypeSupportEmbeddings ? (
             <ScatterUQDataWrapper
               inDistributionThreshold={inDistributionThreshold}

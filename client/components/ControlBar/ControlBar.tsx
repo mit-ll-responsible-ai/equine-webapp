@@ -6,6 +6,7 @@ import { useAppDispatch, useAppSelector } from "@/redux/reduxHooks"
 import { toggleOodColorMode } from "@/redux/uiSettings"
 
 import InfoTooltip from "@/components/InfoTooltip/InfoTooltip"
+import getOutlierScoreText from "@/utils/getOutlierScoreText"
 
 import styles from "./ControlBar.module.scss"
 
@@ -15,6 +16,7 @@ interface Props {
   classConfidenceThreshold: number,
   disabled?: boolean, //whether the sliders are fixed
   inDistributionThreshold: number,
+  modelType?: string,
 }
 
 const ControlBar = (props: Props) => {
@@ -24,6 +26,7 @@ const ControlBar = (props: Props) => {
     classConfidenceThreshold: initialClassConfidenceThreshold,
     disabled,
     inDistributionThreshold: initialInDistributionThreshold,
+    modelType,
   } = props
 
   const dispatch = useAppDispatch()
@@ -56,9 +59,10 @@ const ControlBar = (props: Props) => {
               placement="bottom"
               tooltipContent={
                 <>
-                   <p>Screen out predictions for data that the model may not have seen before.</p>
-                   <p>Moves to &quot;out of distribution&quot; (OOD) those examples that are farther from the mean of the predicted class than {Math.min(inDistributionThreshold, 99)}% of the training data. 
-                   A high tolerance lets the model make its best guess from its known classes; a low tolerance filters out more outliers to OOD.</p>
+                  <p>Screen out predictions for data that the model may not have seen before.</p>
+                  <p>{getOutlierScoreText(modelType)}</p>
+                  <p>{inDistributionThreshold===100 ? "At a tolerance of 100%, no sample is moved" : `Samples with a score of ${inDistributionThreshold}% or more are moved`} to &quot;out of distribution&quot; (OOD).
+                  A high tolerance lets the model make its best guess from its known classes; a low tolerance filters out more outliers to OOD.</p>
                 </>
               }
             />

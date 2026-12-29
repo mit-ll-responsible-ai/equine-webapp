@@ -415,6 +415,7 @@ export default function ScatterUQ({
             <InfoTooltip placement='left' tooltipContent={(
               <div style={{textAlign: "left"}}>
                 <p><b>Dimensionality Reduction Metrics</b></p>
+                <p>Continuity, Spearman&apos;s rank and trustworthiness are best at 1, stress at 0.{scree && " The scree values are the share of the variance along each main direction of the data."}</p>
                 <div style={{width: "100%"}}>
                   <p style={{marginBottom: "0"}}><b>Continuity:</b> <span style={{float: "right"}}>{formatConfidence(continuity, 5)}</span></p>
                   <p style={{marginBottom: "0"}}><b>Stress: &nbsp;</b> <span style={{float: "right"}}>{formatConfidence(stress, 5)}</span></p>

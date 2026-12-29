@@ -11,7 +11,7 @@ import { useAppDispatch, useAppSelector } from "@/redux/reduxHooks"
 import type { SampleType } from "@/redux/inferenceSettings"
 import { showModal } from "@/redux/modal"
 
-import { GetPrototypeSupportEmbeddingsQuery, useGetPrototypeSupportEmbeddingsQuery } from "@/graphql/generated"
+import { GetPrototypeSupportEmbeddingsQuery, useGetPrototypeSupportEmbeddingsQuery, useModelSummaryQuery } from "@/graphql/generated"
 
 import ControlBar from "@/components/ControlBar/ControlBar"
 import EmptyDashboard, { DashboardDataType } from "./EmptyDashboard"
@@ -84,6 +84,7 @@ function DashboardContent() {
     error: uqVizError, 
     isLoading: uqVizIsLoading,
   } = useGetPrototypeSupportEmbeddingsQuery({modelName}, {staleTime: Infinity, retry: false})
+  const { data: summary } = useModelSummaryQuery({modelName}, {staleTime: Infinity})
 
 
   const downloadData = (samples: SampleType[], runId: number, fileName: string) => {
@@ -163,6 +164,7 @@ function DashboardContent() {
           <ControlBar
             classConfidenceThreshold={classConfidenceThreshold}
             inDistributionThreshold={inDistributionThreshold}
+            modelType={summary?.modelSummary?.modelType}
             changeClassConfidenceThreshold={(newThreshold: number) => {
               setLocalStorageItem("classConfidenceThreshold", newThreshold)
               setClassConfidenceThreshold(newThreshold)
@@ -195,6 +197,7 @@ function DashboardContent() {
         />
 
         <FilteredTable
+          classConfidenceThreshold={classConfidenceThreshold}
           downloadFilteredData={() => downloadData(
             filteredSamples,
             runId,

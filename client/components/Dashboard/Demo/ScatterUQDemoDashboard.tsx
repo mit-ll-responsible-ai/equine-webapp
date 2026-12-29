@@ -38,6 +38,7 @@ import vnatSupportExamplesInput from "./vnat-support-examples-input.json"
 import vnatGlobalUmapUnpopulated from "./vnat-global-umap.json"
 
 import styles from "./ScatterUQDemoDashboard.module.scss"
+import HowToReadPlots from "@/components/ScatterUQ/HowToReadPlots"
 import { SampleConditionText } from "@/components/ScatterUQ/SampleConditionText"
 import { PaginationControls } from "@/components/PaginationControls/PaginationControls"
 import { ColumnDef, flexRender, getCoreRowModel, getPaginationRowModel, useReactTable } from "@tanstack/react-table"
@@ -119,6 +120,8 @@ const NO_FEATURE_DATA: FeatureDataQuery = { //for the images, this doesn't do an
 
 const DATA_OPTIONS = [
   {
+    name: "Fashion-MNIST Example",
+    description: "This model is trained on Fashion-MNIST, small gray images of clothes in 10 classes. The samples are more of these images, which are in distribution, and handwritten digits from MNIST, which are out of distribution: the model knows only clothes.",
     inputDataType: "Image" as InputDataType,
     globalUmapData: mnistGlobalUmap,
     scatterUqData: mnistTableData,
@@ -133,6 +136,8 @@ const DATA_OPTIONS = [
     getSupportExampleTabularData: () => NO_FEATURE_DATA,
   },
   {
+    name: "VNAT Example",
+    description: "This model is trained on VNAT, the VPN/Non-VPN Network Application Traffic dataset. Each sample is a connection between computers, given as a table of 16 measurements instead of an image, for example its duration and the bytes in each direction. The model knows the classes streaming, chat and C2 (command and control).",
     inputDataType: "Tabular" as InputDataType,
     globalUmapData: vnatGlobalUmap,
     scatterUqData: vnatTableData,
@@ -156,6 +161,7 @@ export default function ScatterUQDemoDashboard() {
 
   const [index, setIndex] = useState<number>(0)
   const {
+    description,
     inputDataType,
     globalUmapData,
     scatterUqData,
@@ -195,14 +201,15 @@ export default function ScatterUQDemoDashboard() {
     <div id="isData">
       <div className="box">
         <h2>ScatterUQ Demo</h2>
-        <p>This page is a demo for the paper <a href="https://www.computer.org/csdl/proceedings-article/vis/2023/255700a246/1T3cOAGFXbi" target="_blank"><i>ScatterUQ: Interactive Uncertainty Visualizations for Multiclass Deep Learning Problems</i></a>.</p> 
+        <p>This page is a demo for the paper <a href="https://www.computer.org/csdl/proceedings-article/vis/2023/255700a246/1T3cOAGFXbi" target="_blank"><i>ScatterUQ: Interactive Uncertainty Visualizations for Multiclass Deep Learning Problems</i></a> by Harry X. Li, Steven Jorgensen, John Holodnak and Allan B. Wollaber (IEEE VIS 2023). The paper presents plots that compare a sample with training examples, to explain why a model is confident about its class, unsure between classes, or marks it as out of distribution.</p>
 
-        {["MNIST Example", "VNAT Example"].map((text, i) => 
+        {DATA_OPTIONS.map(({name}, i) => 
           <span key={i}>
-            <Button variant={index===i?"primary":"outline-primary"} onClick={() => setIndex(i)}>{text}</Button>
+            <Button aria-pressed={index===i} variant={index===i?"primary":"outline-primary"} onClick={() => setIndex(i)}>{name}</Button>
             &nbsp;
           </span>
         )}
+        <p className="mt-3 mb-0">{description}</p>
       </div>
 
       <div className="box">
@@ -211,6 +218,7 @@ export default function ScatterUQDemoDashboard() {
           classConfidenceThreshold={CLASS_CONFIDENCE_THRESHOLD}
           disabled
           inDistributionThreshold={IN_DISTRO_THRESHOLD}
+          modelType="EquineProtonet"
           changeClassConfidenceThreshold={() => {}}
           changeInDistributionThreshold={() => {}}
         />
@@ -318,7 +326,13 @@ const FilteredTable = ({
           <div className="test">
             <br/>
             <br/>
-            <SampleConditionText condition={sampleCondition} sortedLabels={labelsSortedByProbability}/>
+            <SampleConditionText
+              classConfidenceThreshold={CLASS_CONFIDENCE_THRESHOLD}
+              condition={sampleCondition}
+              inDistributionThreshold={IN_DISTRO_THRESHOLD}
+              sample={d.samples[0]}
+              sortedLabels={labelsSortedByProbability}
+            />
             <ScatterUQ
               {...d}
               inputDataType={inputDataType}
@@ -358,6 +372,7 @@ const FilteredTable = ({
           <h3>Scatter UQ Inference Samples</h3>
 
           <p>Local Dimensionality Reduction Plots using PCA</p>
+          <HowToReadPlots/>
 
           <div>
             <div style={{marginLeft:"-1rem",marginRight:"-1rem",marginBottom:"1rem"}}>
