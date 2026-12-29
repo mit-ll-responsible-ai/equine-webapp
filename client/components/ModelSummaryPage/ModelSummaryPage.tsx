@@ -6,7 +6,7 @@ import { ColumnChart } from 'react-chartkick';
 import Button from 'react-bootstrap/Button'
 import { timeFormat } from 'd3'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faChartBar, faHome, faUndo, faAngleDoubleRight } from '@fortawesome/free-solid-svg-icons'
+import { faChartBar, faHome, faUndo } from '@fortawesome/free-solid-svg-icons'
 
 
 import { useAppDispatch, useAppSelector } from '@/redux/reduxHooks';
@@ -111,10 +111,6 @@ const ModelSummaryPage = () => {
           </div>
 
           <div className="box">
-            <p>Eventually we want to add a way to test the model to evaluate accuracy, brier score, micro F1 score, and a confusion matrix.</p>
-          </div>
-
-          <div className="box">
             <h4>Uncertainty Quantification Visualization</h4>
             {(() => {
               if(prototypeSupportEmbeddingsIsLoading) {
@@ -196,10 +192,6 @@ const ModelSummaryPage = () => {
 
           {data && (
             <React.Fragment>
-              <Link href={ROUTES.RETRAINING+modelName}>
-                <Button variant="secondary">Retrain Model <FontAwesomeIcon icon={faAngleDoubleRight}/></Button>
-              </Link>&nbsp;
-    
               <span>
                 {
                   samples.length > 0 //if there are samples

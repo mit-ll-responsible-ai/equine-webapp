@@ -9,5 +9,4 @@ export const ROUTES = {
   MODEL_SUMMARY_PAGE: "/model-summary-page",
   SETTINGS: "/settings",
   TRAINING: "/training",
-  RETRAINING: "/training?retrainModelName="
 }

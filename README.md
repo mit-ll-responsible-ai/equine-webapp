@@ -6,7 +6,7 @@
 
 ![TypeScript](https://badgen.net/badge/-/TypeScript/blue?icon=typescript&label)
 <p align="center">
-  This is a web application utilizing EQUINE for neural network uncertainty quantification through a visual user interface. The webapp allows you to upload your own model and data, and let the server retrain the model with EQUINE. The visualization dashboard also allows you to analyze your samples and view uncertainty quantification visualizations to explain model uncertainty.
+  This is a web application utilizing EQUINE for neural network uncertainty quantification through a visual user interface. The webapp lets you upload your own data and train a new EQUINE model on it, or upload an EQUINE model that you already trained. The visualization dashboard also allows you to analyze your samples and view uncertainty quantification visualizations to explain model uncertainty.
 </p>
 
 <p align="center">

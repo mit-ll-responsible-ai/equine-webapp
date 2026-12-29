@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import React, { useEffect, useMemo, useRef, useState } from "react"
 
 import Button from 'react-bootstrap/Button'
 import Col from 'react-bootstrap/Col'
@@ -11,13 +11,12 @@ import Row from 'react-bootstrap/Row'
 
 import { useMutation } from "@tanstack/react-query"
 
-import { ShowModalArgsType, closeModal, showModal } from "@/redux/modal"
-import { useAppDispatch, useAppSelector } from "@/redux/reduxHooks"
+import { closeModal, showModal } from "@/redux/modal"
+import { useAppDispatch } from "@/redux/reduxHooks"
 
 import InputError from "@/components/Input/InputError"
 
 import setDocumentTitle from "@/utils/setDocumentTitle"
-import stripFileExtension from "@/utils/stripFileExtension"
 import uploadModelAndSampleFiles from "@/utils/uploadModelAndSampleFiles"
 
 
@@ -32,7 +31,6 @@ import TrainingSuccess from "./TrainingSuccess"
 import UploadSampleFiles from "@/components/UploadSampleFiles/UploadSampleFiles"
 
 import styles from "./Training.module.scss"
-import { useRouter } from "next/router"
 import InfoTooltip from "../InfoTooltip/InfoTooltip"
 import { ButtonGroup } from "react-bootstrap"
 
@@ -44,14 +42,12 @@ const Training = () => {
   const [embOutDimAutoDetect, setEmbOutDimAutoDetect] = useState<boolean>(true)
   const [embOutDim, setNumInputFeatures] = useState<number>(0)
   const [hiddenSizesText, setHiddenSizesText] = useState<string>("64, 64")
-  const [newModelName, setNewModelName] = useState<string>("")
+  const [newModelName, setNewModelName] = useState<string>("My New Model")
   const [trainModelType, setTrainModelType] = useState<"EquineGP" | "EquineProtonet">("EquineGP")
   const [sampleFiles, setSampleFiles] = useState<File[]>([])
 
 
   /* State for UI */
-  // const [retrainMode, setRetrainMode] = useState<string>("continue_training")
-
   const newModelNameError = useMemo(() => {
     if(newModelName.trim()==="") return "Model Name must be meaningful"
     if(["*","/","\\"].some(c => newModelName.indexOf(c)>=0)) return "Model Name name cannot contain * or slashes"
@@ -62,27 +58,8 @@ const Training = () => {
   const hiddenSizesError = hiddenSizes.every(size => Number.isInteger(size) && size > 0) ? "" : "Hidden Layer Sizes must be whole numbers above 0, separated by commas"
 
   /* Redux setup */
-  const serverUrl = useAppSelector(state => state.uiSettings.serverUrl)
   const dispatch = useAppDispatch()
-  const dispatchShowModal = useCallback(
-    (options: ShowModalArgsType) => dispatch(showModal(options)),
-    [dispatch]
-  )
 
-  /* Retraining */
-  const router = useRouter() //use the location to get the retrain model name
-  const retrainModelName = useMemo( //get the retrain model name from the location
-    () => typeof router.query.retrainModelName==="string"? router.query.retrainModelName : "", 
-    [router.query.retrainModelName]
-  )
-  useEffect(() => {
-    (async function() { //create an async function
-      if(retrainModelName) { //if we are retraining
-        //TODO request data about the model being retrained
-      }
-    })() //self invoking
-  }, [dispatch, dispatchShowModal, newModelName, retrainModelName, serverUrl])
-  
   /* Misc */
   const initTrainTime = useRef<number>(new Date().getTime()) //used to estimate how much time is remaining
   useEffect(() => setDocumentTitle("Training"), []) //set the document title
@@ -110,7 +87,7 @@ const Training = () => {
     }
     return {
       canStartTraining: true,
-      buttonText: retrainModelName ? "Retrain!" : "Start Training!",
+      buttonText: "Start Training!",
     }
   })()
 
@@ -134,24 +111,18 @@ const Training = () => {
   
       initTrainTime.current = new Date().getTime() //mark the time in case the server doesn't send a 0% progress update
       
-      if(retrainModelName) { //if we are retraining a modal
-        //TODO
-        return false
+      dispatch(showModal({
+        canClose: false,
+        header: "Training...",
+      }))
+      const data = await graphqlMultipartFormFetcher<StartTrainingMutation, StartTrainingMutationVariables>(
+        StartTrainingDocument, variables
+      )()
+      dispatch(closeModal()) //close the modal
+      if(!data.startTraining.success) {
+        throw new Error("Training was not successful")
       }
-      else {
-        dispatchShowModal({
-          canClose: false,
-          header: "Training...",
-        })
-        const data = await graphqlMultipartFormFetcher<StartTrainingMutation, StartTrainingMutationVariables>(
-          StartTrainingDocument, variables
-        )()
-        dispatch(closeModal()) //close the modal
-        if(!data.startTraining.success) {
-          throw new Error("Training was not successful")
-        }
-        return data.startTraining.success
-      }
+      return data.startTraining.success
     },
     onError: (error) => {
       dispatch(showModal({
@@ -162,18 +133,11 @@ const Training = () => {
     }
   })
 
-  /* Initialize state dynamically */
-  const initState = useCallback(() => { //this is passed to the training success component
-    setNewModelName(
-      retrainModelName //if we are retraining
-      //strip the file extension then add some post text
-      ? `${stripFileExtension(retrainModelName)} - Retrained ${formatDate(new Date())}`
-      : "My New Model" //else default text
-    )
+  const initState = () => { //this is passed to the training success component
+    setNewModelName("My New Model")
     reset()
     setSampleFiles([])
-  }, [reset, retrainModelName])
-  useEffect(initState, [initState]) //initialize the state dynamically
+  }
 
 
   const renderContent = () => {
@@ -186,27 +150,9 @@ const Training = () => {
       )
     }
 
-
-    // const getRetrainFormOptions = () => {
-    //   if(retrainModelName) { //if we are retraining a modal
-    //     return (
-    //       <Form.Group controlId="retrainMode">
-    //         <Form.Label>Retraining Mode</Form.Label>
-    //         <Form.Control as="select" value={retrainMode}>
-    //           <option value="extend_model">Extend Model</option>
-    //           <option value="continue_training">Continue Training</option>
-    //           <option value="transfer_model">Transfer Model</option>
-    //         </Form.Control>
-    //       </Form.Group>
-    //     )
-    //   }
-    //   return null
-    // }
-
-
     return (
       <React.Fragment>
-        <h3>{retrainModelName ? `Retrain "${retrainModelName}"` : "Train an EQUI(NE)² Model"}</h3>
+        <h3>Train an EQUI(NE)² Model</h3>
         <br/>
         <Container>
           <Row>
@@ -233,8 +179,6 @@ const Training = () => {
                 </Form.Control>
               </Form.Group>
               <br/>
-
-              {/* {getRetrainFormOptions()} */}
             </Col>
             <Col sm={12} lg={6}>
               <Form.Group controlId="episodes">
@@ -358,8 +302,4 @@ export function formatRemainingTime(milliseconds: number) {
   }
 
   return `${Math.floor(seconds/60)}m ${seconds%60}s`
-}
-
-export function formatDate(date: Date) {
-  return `${date.getMonth() + 1}-${date.getDate()}-${date.getFullYear()}`
 }
