@@ -23,7 +23,8 @@
     margin-bottom: -2px;
     height: 1rem;
     width: 1rem;
-    border: 1.5px solid black;
+    background: var(--panel-class);
+    border: 1.5px solid;
     border-radius: 50%;
     display: inline-block;
   }
@@ -73,6 +74,15 @@
   }
 
 
+
+  .className {
+    fill: currentColor;
+    font-weight: bold;
+    paint-order: stroke;
+    pointer-events: none;
+    stroke: var(--box-background);
+    stroke-width: 4px;
+  }
 
   /* SCATTERPLOT POINT STYLING */
   .prototype-point, .training-example-point, .inference-sample-point {

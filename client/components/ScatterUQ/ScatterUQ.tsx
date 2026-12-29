@@ -3,7 +3,6 @@ import { axisBottom, axisLeft, contourDensity, geoPath, ScaleLinear, scaleLinear
 
 import { ClassProbabilitiesType, InputDataType, SampleType } from '@/redux/inferenceSettings'
 
-import useGetColorFromLabel from '@/hooks/useGetColorFromLabel'
 import { Sample, GetPrototypeSupportEmbeddingsQuery } from '@/graphql/generated'
 
 import InfoTooltip from '@/components/InfoTooltip/InfoTooltip'
@@ -23,7 +22,7 @@ type Props = ScatterUQDataProps & {
   thresholds?: number,
 }
 
-type FocusPointType = { msg:React.ReactNode, x: number, y: number }
+type FocusPointType = { label: string, msg:React.ReactNode, x: number, y: number } //label is the class that the panel shows
 
 const contourToPath = geoPath()
 const getX = (d:Coordinate2DType | WeightedCoordinate2DType) => d.x
@@ -110,7 +109,6 @@ export default function ScatterUQ({
   const scaleY = useMemo(() => {
     return scaleLinear().domain(domainY).range([usedTop + usedHeight, usedTop])
   }, [domainY, usedHeight, usedTop])
-  const getColorFromLabel = useGetColorFromLabel()
   
   const xAxisRef = useRef<SVGGElement | null>(null)
   useEffect(() => {
@@ -157,15 +155,26 @@ export default function ScatterUQ({
   /* Focus Interactions */
   const [leftFocusPoint, setLeftFocusPoint] = useState<FocusPointType | null>(null)
   const [rightFocusPoint, setRightFocusPoint] = useState<FocusPointType | null>(null)
-  const onMouseEnterPoint = useCallback((x: number, y: number, msg: React.ReactNode) => {
-    setRightFocusPoint({ msg, x, y }) //only update the right focus point
+  const onMouseEnterPoint = useCallback((x: number, y: number, label: string, msg: React.ReactNode) => {
+    setRightFocusPoint({ label, msg, x, y }) //only update the right focus point
   }, [samples])
-  const onClickPoint = useCallback((x: number, y: number, msg: React.ReactNode) => {
+  const onClickPoint = useCallback((x: number, y: number, label: string, msg: React.ReactNode) => {
     if(!samples || samples.length > 1) { //if there are multiple samples (ex dashboard global view) or no samples (ex model summary page)
-      setLeftFocusPoint({ msg, x, y }) //update the left hover point
+      setLeftFocusPoint({ label, msg, x, y }) //update the left hover point
     }
     //else there is only one sample, don't do anything
   }, [samples])
+
+
+
+  /* Class Colors */
+  const isOneSample = samples?.length === 1 //such a plot shows the most likely class of the sample and, if it is between classes, the runner-up
+  const firstClass = isOneSample ? getMostLikelyClass(samples[0]) : leftFocusPoint?.label
+  const getClassColor = (label?: string) => {
+    if(label === firstClass) return "var(--likeliest-class)"
+    if(isOneSample || label === rightFocusPoint?.label) return "var(--runner-up-class)"
+    return "var(--other-class)"
+  }
 
 
 
@@ -266,7 +275,7 @@ export default function ScatterUQ({
 
   return (
     <div className={`${styles["uq-viz-container"]} ${isStacked ? styles.stacked : ""}`} ref={containerRef}>
-      <div className={styles["uq-viz-sidebar"]} style={{width: sidebarWidth}}>
+      <div className={styles["uq-viz-sidebar"]} style={{width: sidebarWidth, "--panel-class": getClassColor(leftFocusPoint?.label)} as React.CSSProperties}>
         {leftFocusPoint && leftFocusPoint.msg}
       </div>
 
@@ -289,7 +298,7 @@ export default function ScatterUQ({
             <g className="yAxis" ref={yAxisRef} transform={`translate(30,0)`}/>
 
             {contours.map((contoursForLabel, labelIdx) => {
-              const color = getColorFromLabel(prototypeSupportEmbeddings?.getPrototypeSupportEmbeddings[labelIdx].label)
+              const color = getClassColor(prototypeSupportEmbeddings?.getPrototypeSupportEmbeddings[labelIdx].label)
               const opacityScale = opacityScales[labelIdx]
               return contoursForLabel.map((c,i) => {
                 const d = contourToPath(c) || ""
@@ -307,6 +316,7 @@ export default function ScatterUQ({
                       d={d}
                       opacity={opacityScale(i)}
                       stroke={color}
+                      strokeDasharray={color==="var(--runner-up-class)" ? "5 3" : undefined}
                       strokeWidth={1}
                     />
                   </g>
@@ -320,8 +330,6 @@ export default function ScatterUQ({
               return (
                 <g key={labelIdx}>
                   {label.trainingExamples.map((point, pointIdx) => {
-                    //get the confidence associated with this label
-                    const confidence = point.labels.find((l) => l.label === label.label)?.confidence || 1
                     const dimRedPoint = dimRedLabel.trainingExamples[pointIdx]
 
                     const cx = scaleX(getX(dimRedPoint))
@@ -342,10 +350,9 @@ export default function ScatterUQ({
                         className={`point ${styles["training-example-point"]}`}
                         cx={cx}
                         cy={cy}
-                        fill={getColorFromLabel(label.label)}
-                        onClick={() => onClickPoint(cx, cy, msg)}
-                        onMouseEnter={() => onMouseEnterPoint(cx, cy, msg)}
-                        opacity={samples ? confidence/2 + 0.5 : 1}
+                        fill={getClassColor(label.label)}
+                        onClick={() => onClickPoint(cx, cy, label.label, msg)}
+                        onMouseEnter={() => onMouseEnterPoint(cx, cy, label.label, msg)}
                         // r={5}
                         stroke="white"
                         strokeWidth="2"
@@ -370,8 +377,8 @@ export default function ScatterUQ({
                     cx={cx}
                     cy={cy}
                     fill="black"
-                    onClick={() => onClickPoint(cx, cy, msg)}
-                    onMouseEnter={() => onMouseEnterPoint(cx, cy, msg)}
+                    onClick={() => onClickPoint(cx, cy, label.label, msg)}
+                    onMouseEnter={() => onMouseEnterPoint(cx, cy, label.label, msg)}
                     // r={5}
                     stroke="white"
                     strokeWidth="2"
@@ -386,6 +393,8 @@ export default function ScatterUQ({
                 const dimRedSample = structuredEmbeddings.samples[sIdx]
                 const cx = scaleX(getX(dimRedSample))
                 const cy = scaleY(getY(dimRedSample))
+
+                const mostLikelyClass = getMostLikelyClass(s)
 
                 const msg = <InferenceExampleMessage
                   getInferenceSampleImageSrc={getInferenceSampleImageSrc}
@@ -404,8 +413,8 @@ export default function ScatterUQ({
                     cx={cx}
                     cy={cy}
                     fill={sampleFills[determineSampleCondition(processedClassProbabilities)]}
-                    onClick={() => onClickPoint(cx, cy, msg)}
-                    onMouseEnter={() => onMouseEnterPoint(cx, cy, msg)}
+                    onClick={() => onClickPoint(cx, cy, mostLikelyClass, msg)}
+                    onMouseEnter={() => onMouseEnterPoint(cx, cy, mostLikelyClass, msg)}
                     // r={7}
                     stroke="var(--sample)"
                     strokeWidth="3"
@@ -413,6 +422,25 @@ export default function ScatterUQ({
                 )
               })}
             </g>
+
+            {prototypeSupportEmbeddings?.getPrototypeSupportEmbeddings.map(({label}, labelIdx) => {
+              const { prototype } = structuredEmbeddings.labels[labelIdx]
+              const cx = scaleX(getX(prototype))
+              const cy = scaleY(getY(prototype))
+              const isBelowSample = isOneSample && scaleY(getY(structuredEmbeddings.samples[0])) < cy
+
+              return (
+                <text //the name of the class next to its prototype, on the side away from a single sample
+                  key={labelIdx}
+                  className={styles.className}
+                  textAnchor={cx < svgWidth/4 ? "start" : cx > svgWidth*3/4 ? "end" : "middle"}
+                  x={cx}
+                  y={isBelowSample ? cy + 22 : Math.max(cy - 12, 14)}
+                >
+                  {label}
+                </text>
+              )
+            })}
           </svg>
 
           {rightFocusPoint && !isStacked && <div style={{
@@ -447,10 +475,11 @@ export default function ScatterUQ({
             )}/>
           </div>
         </div>
-        
+
+        {!isOneSample && <p className="small">Click a dot to show it in the first panel, or point at it to show it in the second. Blue dots are training examples of the class in the first panel, green dots of the class in the second, and gray dots of the other classes.</p>}
       </div>
 
-      <div className={styles["uq-viz-sidebar"]} style={{width: sidebarWidth}}>
+      <div className={styles["uq-viz-sidebar"]} style={{width: sidebarWidth, "--panel-class": getClassColor(rightFocusPoint?.label)} as React.CSSProperties}>
         {rightFocusPoint && rightFocusPoint.msg}
       </div>
     </div>
@@ -565,13 +594,9 @@ function PrototypeMessage({label}:{label: string}) {
 }
 
 
-const LabelAndCircle = (props:{label:string}) => {
-  const label = props.label
-  const getColorFromLabel = useGetColorFromLabel()
-  return (
-    <b>{label} <span className={styles.circle} style={{backgroundColor:getColorFromLabel(label)}}></span></b>
-  )
-}
+const LabelAndCircle = ({label}:{label:string}) => (
+  <b>{label} <span className={styles.circle}></span></b>
+)
 
 /**
  * updates the min and max values for the x and y domains in place
@@ -642,7 +667,7 @@ function getSampleFocusPointDetails({
   const firstSampleCy = scaleY(getY(firstSampleDimRed))
   const processedClassProbabilities = processedClassesProbabilities[sampleIndex]
   return { //set the initial content for the focus point
-    x: firstSampleCx, y: firstSampleCy,
+    label: getMostLikelyClass(samples[sampleIndex]), x: firstSampleCx, y: firstSampleCy,
     msg: <InferenceExampleMessage
       getInferenceSampleImageSrc={getInferenceSampleImageSrc}
       getInferenceSampleTabularData={getInferenceSampleTabularData}
@@ -682,7 +707,7 @@ function getTrainingSampleFocusPointDetails({
   const label = prototypeSupportEmbeddings.getPrototypeSupportEmbeddings[labelIdx]
 
   return { //set the initial content for the focus point
-    x: cx, y: cy,
+    label: label.label, x: cx, y: cy,
     msg: <TrainingLabelMessage
       getSupportExampleImageSrc={getSupportExampleImageSrc}
       getSupportExampleTabularData={getSupportExampleTabularData}

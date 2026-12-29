@@ -20,15 +20,12 @@ import { darkModeLibraryOptions } from "@/utils/chartkick"
 import { ROUTES } from "@/utils/routes"
 import setDocumentTitle from "@/utils/setDocumentTitle"
 
-// import useGetColorFromLabel from 'hooks/useGetColorFromLabel'
-
 import { useModelSummaryQuery, useGetPrototypeSupportEmbeddingsQuery } from '@/graphql/generated'
 
 import styles from "./ModelSummaryPage.module.scss"
 import { useRouter } from 'next/router';
 import { INPUT_DATA_TYPES, setInputDataType } from '@/redux/inferenceSettings';
 import { isIn } from '@/utils/isIn';
-import useGetColorFromLabel from '@/hooks/useGetColorFromLabel';
 
 
 const formatTime = timeFormat("%B %d, %Y %H:%M:%S")
@@ -42,7 +39,6 @@ const ModelSummaryPage = () => {
     samples,
   } = useAppSelector(state => state.inferenceSettings)
   const { darkMode, serverUrl } = useAppSelector(state => state.uiSettings)
-  const getColorFromLabel = useGetColorFromLabel()
 
   const router = useRouter()
   const modelName = typeof router.query.modelName === "string" ? router.query.modelName : ""
@@ -81,7 +77,6 @@ const ModelSummaryPage = () => {
         modelType,
         numTrainExamples
       } = data.modelSummary
-      const colors = numTrainExamples.map(e => getColorFromLabel(e.label))
 
       return (
         <div>
@@ -104,7 +99,7 @@ const ModelSummaryPage = () => {
                   acc[label] = numExamples
                   return acc
                 }, {})}
-                dataset={{ backgroundColor: colors.map(c => `${c}77`), borderColor: colors }}
+                dataset={{ backgroundColor: "#949494", borderWidth: 0 }}
                 ytitle={'# of Training Examples'}
                 xtitle={'Class'}
                 library={darkMode ? darkModeLibraryOptions : {}}
