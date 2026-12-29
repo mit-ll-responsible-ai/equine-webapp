@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { axisBottom, axisLeft, contourDensity, geoPath, ScaleLinear, scaleLinear, select } from 'd3'
 
-import { ClassProbabilitiesType, InputDataType, SampleType } from '@/redux/inferenceSettings'
+import { InputDataType, SampleType } from '@/redux/inferenceSettings'
 
 import { Sample, GetPrototypeSupportEmbeddingsQuery } from '@/graphql/generated'
 
 import InfoTooltip from '@/components/InfoTooltip/InfoTooltip'
 import Verdict from '@/components/Verdict/Verdict'
-import determineSampleCondition, { SAMPLE_CONDITIONS } from '@/utils/determineSampleCondition'
+import { SAMPLE_CONDITIONS } from '@/utils/determineSampleCondition'
 import getMostLikelyClass from '@/utils/getMostLikelyClass'
 
 import RenderInput from './RenderInput'
@@ -41,7 +41,7 @@ export default function ScatterUQ({
   inputDataType,
   modelType,
   stress,
-  processedClassesProbabilities,
+  sampleConditions,
   samples,
   scree,
   srho,
@@ -182,13 +182,13 @@ export default function ScatterUQ({
   useEffect(() => {
     //if the data is now ready or has changed
     if(prototypeSupportEmbeddings && structuredEmbeddings.labels.length>0) {
-      if(inDistributionThreshold && processedClassesProbabilities && samples) { //if there are samples (ex dashboard)
+      if(inDistributionThreshold && sampleConditions && samples) { //if there are samples (ex dashboard)
         //the left focus point will always be the first sample
         setLeftFocusPoint(
           getSampleFocusPointDetails({
             sampleIndex: 0, //use the first sample
             getInferenceSampleImageSrc, getInferenceSampleTabularData, inputDataType, modelType,
-            processedClassesProbabilities, samples, scaleX, scaleY, structuredEmbeddings,
+            sampleConditions, samples, scaleX, scaleY, structuredEmbeddings,
           })
         )
 
@@ -197,7 +197,7 @@ export default function ScatterUQ({
             getSampleFocusPointDetails({
               sampleIndex: 1, //use the second sample
               getInferenceSampleImageSrc, getInferenceSampleTabularData, inputDataType, modelType,
-              processedClassesProbabilities, samples, scaleX, scaleY, structuredEmbeddings,
+              sampleConditions, samples, scaleX, scaleY, structuredEmbeddings,
             })
           )
         }
@@ -267,7 +267,7 @@ export default function ScatterUQ({
   }, [
     getInferenceSampleImageSrc, getInferenceSampleTabularData,
     getSupportExampleImageSrc, getSupportExampleTabularData,
-    inDistributionThreshold, inputDataType, modelType, processedClassesProbabilities, samples,
+    inDistributionThreshold, inputDataType, modelType, sampleConditions, samples,
     scaleX, scaleY, structuredEmbeddings, prototypeSupportEmbeddings
   ])
 
@@ -388,8 +388,7 @@ export default function ScatterUQ({
             })}
 
             <g>
-              {processedClassesProbabilities && samples && samples.map((s,sIdx) => {
-                const processedClassProbabilities = processedClassesProbabilities[sIdx]
+              {sampleConditions && samples && samples.map((s,sIdx) => {
                 const dimRedSample = structuredEmbeddings.samples[sIdx]
                 const cx = scaleX(getX(dimRedSample))
                 const cy = scaleY(getY(dimRedSample))
@@ -401,8 +400,8 @@ export default function ScatterUQ({
                   getInferenceSampleTabularData={getInferenceSampleTabularData}
                   inputDataType={inputDataType}
                   modelType={modelType}
-                  processedClassProbabilities={processedClassProbabilities}
                   sample={s}
+                  sampleCondition={sampleConditions[sIdx]}
                 />
 
                 return (
@@ -412,7 +411,7 @@ export default function ScatterUQ({
                     className={`point ${styles["inference-sample-point"]}`}
                     cx={cx}
                     cy={cy}
-                    fill={sampleFills[determineSampleCondition(processedClassProbabilities)]}
+                    fill={sampleFills[sampleConditions[sIdx]]}
                     onClick={() => onClickPoint(cx, cy, mostLikelyClass, msg)}
                     onMouseEnter={() => onMouseEnterPoint(cx, cy, mostLikelyClass, msg)}
                     // r={7}
@@ -538,15 +537,15 @@ const InferenceExampleMessage = ({
   getInferenceSampleTabularData,
   inputDataType,
   modelType,
-  processedClassProbabilities,
   sample,
+  sampleCondition,
 }:{
   getInferenceSampleImageSrc: ScatterUQDataProps["getInferenceSampleImageSrc"],
   getInferenceSampleTabularData: ScatterUQDataProps["getInferenceSampleTabularData"],
   inputDataType: InputDataType,
   modelType?: string,
-  processedClassProbabilities: ClassProbabilitiesType,
   sample:SampleType,
+  sampleCondition: SAMPLE_CONDITIONS,
 }) => {
   return (
     <div>
@@ -558,7 +557,7 @@ const InferenceExampleMessage = ({
       />
       
       <div style={{padding: "0.5em"}}>
-        <p>This is an inference sample, marked as <b><Verdict condition={determineSampleCondition(processedClassProbabilities)} modelType={modelType}/></b></p>
+        <p>This is an inference sample, marked as <b><Verdict condition={sampleCondition} modelType={modelType}/></b></p>
         <p>Its most likely class is <LabelAndCircle label={getMostLikelyClass(sample)}/></p>
         <p><b>Class Confidence Scores</b></p>
         <div className={styles["uq-sidebar-table-container"]}>
@@ -630,7 +629,7 @@ function formatConfidence(n:number, toFixedValue:number=2) {
 /**
  * This function is used to get the details necessary for focusing on a sample point and displaying the info 
  * @param sampleIndex 
- * @param processedClassesProbabilities 
+ * @param sampleConditions 
  * @param samples 
  * @param scaleX 
  * @param scaleY 
@@ -642,7 +641,7 @@ function getSampleFocusPointDetails({
   getInferenceSampleTabularData,
   inputDataType,
   modelType,
-  processedClassesProbabilities,
+  sampleConditions,
   sampleIndex,
   samples,
   scaleX,
@@ -654,7 +653,7 @@ function getSampleFocusPointDetails({
   getInferenceSampleTabularData: ScatterUQDataProps["getInferenceSampleTabularData"],
   inputDataType: InputDataType,
   modelType?: string,
-  processedClassesProbabilities: ClassProbabilitiesType[],
+  sampleConditions: SAMPLE_CONDITIONS[],
   sampleIndex: number,
   samples: SampleType[],
   scaleX: ScaleLinear<number, number, never>,
@@ -665,7 +664,6 @@ function getSampleFocusPointDetails({
   const firstSampleDimRed = structuredEmbeddings.samples[sampleIndex]
   const firstSampleCx = scaleX(getX(firstSampleDimRed))
   const firstSampleCy = scaleY(getY(firstSampleDimRed))
-  const processedClassProbabilities = processedClassesProbabilities[sampleIndex]
   return { //set the initial content for the focus point
     label: getMostLikelyClass(samples[sampleIndex]), x: firstSampleCx, y: firstSampleCy,
     msg: <InferenceExampleMessage
@@ -673,8 +671,8 @@ function getSampleFocusPointDetails({
       getInferenceSampleTabularData={getInferenceSampleTabularData}
       inputDataType={inputDataType}
       modelType={modelType}
-      processedClassProbabilities={processedClassProbabilities}
       sample={samples[sampleIndex]}
+      sampleCondition={sampleConditions[sampleIndex]}
     />
   }
 }

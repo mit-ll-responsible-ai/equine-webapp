@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
 import { useEffect, useState } from "react"
-import { ClassProbabilitiesType, SampleType } from "@/redux/inferenceSettings"
-import determineSampleCondition, { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition"
+import { SampleType } from "@/redux/inferenceSettings"
+import { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition"
 import getMostLikelyClass from "@/utils/getMostLikelyClass"
 
 export default function useFilters(labels: string[]) {
@@ -38,6 +38,6 @@ export const getFilterLabels = (samples: SampleType[]) => [
 ]
 
 /** @returns whether the filters have both the condition and the most likely class of this sample */
-export const sampleMatchesFilters = (filters: string[], sample: SampleType, processedClassProbabilities: ClassProbabilitiesType) => (
-  filters.includes(getConditionFilter(determineSampleCondition(processedClassProbabilities))) && filters.includes(getClassFilter(getMostLikelyClass(sample)))
+export const sampleMatchesFilters = (filters: string[], sample: SampleType, sampleCondition: SAMPLE_CONDITIONS) => (
+  filters.includes(getConditionFilter(sampleCondition)) && filters.includes(getClassFilter(getMostLikelyClass(sample)))
 )

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
-import { ClassProbabilitiesType, SampleType } from "@/redux/inferenceSettings"
-import determineSampleCondition, { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition"
+import { SampleType } from "@/redux/inferenceSettings"
+import { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition"
 import getMostLikelyClass from "@/utils/getMostLikelyClass"
 
 type VerdictCounts = {[condition in SAMPLE_CONDITIONS]: number}
@@ -9,11 +9,11 @@ export type ClassCounts = {[label:string]: VerdictCounts}
 
 /**
  * Count the samples of each condition for each class
- * @param samples                       array of samples
- * @param processedClassesProbabilities the processed class probabilities of each sample
- * @returns                             the counts of each class that the samples have. A sample counts for its most likely class
+ * @param samples           array of samples
+ * @param sampleConditions  the condition of each sample
+ * @returns                 the counts of each class that the samples have. A sample counts for its most likely class
  */
-export default function getClassCounts(samples: SampleType[], processedClassesProbabilities: ClassProbabilitiesType[]) {
+export default function getClassCounts(samples: SampleType[], sampleConditions: SAMPLE_CONDITIONS[]) {
   const classCounts:ClassCounts = {} //initialize an empty counter
 
   samples.forEach((sample, i) => { //for each sample
@@ -23,7 +23,7 @@ export default function getClassCounts(samples: SampleType[], processedClassesPr
       }
     }
 
-    classCounts[getMostLikelyClass(sample)][determineSampleCondition(processedClassesProbabilities[i])]++
+    classCounts[getMostLikelyClass(sample)][sampleConditions[i]]++
   })
 
   return classCounts

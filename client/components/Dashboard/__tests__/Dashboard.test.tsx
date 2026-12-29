@@ -14,16 +14,21 @@ const [CONFIDENT, BETWEEN, MARKED] = [[0.9, 0.1, 0], [0.4, 0.5, 0], [0.1, 0.9, 0
   {classProbabilities: {Boot, Bag}, coordinates: [dataIndex], inputData: {dataIndex}, ood}
 ))
 
+let labels: string[]
 let modelType: string
+let plotted: number[][][] //the vectors of each requested plot
 let summary: () => Promise<unknown> //the summary is sent after this
 beforeEach(() => {
+  labels = ["Boot", "Bag"]
+  plotted = []
   modelType = "EquineProtonet"
   summary = () => Promise.resolve()
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   vi.stubGlobal("fetch", async (_: string, {body}: {body: string}) => {
-    const {query} = JSON.parse(body)
-    if(query.includes("GetPrototypeSupportEmbeddings")) return answer({getPrototypeSupportEmbeddings: ["Boot", "Bag"].map(label => ({label, prototype: [0], trainingExamples: []}))})
+    const {query, variables} = JSON.parse(body)
+    if(query.includes("GetPrototypeSupportEmbeddings")) return answer({getPrototypeSupportEmbeddings: labels.map((label, i) => ({label, prototype: [10 + i], trainingExamples: []}))})
     if(query.includes("ModelSummary")) return summary().then(() => answer({modelSummary: {modelType}}))
+    plotted.push(variables.data)
     return new Promise(() => {}) //the plots keep loading
   })
   store.dispatch(setModelName("m.eq"))
@@ -70,6 +75,14 @@ test("a class with the name of a verdict has a filter of its own", async () => {
   await act(async () => label(page, "OOD (1)")?.click())
   expect([label(page, "OOD (1)"), label(page, "Unfamiliar (1)")].map(l => l?.control).map(c => (c as HTMLInputElement).checked)).toStrictEqual([false, true])
   expect(page.textContent).toContain("Total Records: 1")
+})
+
+test.each(["OOD", "CLASS_CONFUSION", "IN_DISTRO_CONFIDENT"])("a confident sample of a class named %s is plotted with its class", async name => {
+  labels = ["Boot", name]
+  store.dispatch(setSamples([{...CONFIDENT, classProbabilities: {Boot: 0.1, [name]: 0.9}}]))
+  const page = await openDashboard()
+  expect(page.querySelector("h4")?.textContent?.trim()).toBe(`Confident: ${name}`)
+  expect(plotted).toContainEqual([[11], CONFIDENT.coordinates])
 })
 
 test("an uploaded sample without classes is refused with a way to repair the file", async () => {

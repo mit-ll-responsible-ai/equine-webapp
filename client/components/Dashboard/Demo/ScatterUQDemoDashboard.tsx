@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useState } from "react"
 import Alert from "react-bootstrap/Alert"
 import Button from "react-bootstrap/Button"
 
-import type { ClassProbabilitiesType, InputDataType, SampleType } from "@/redux/inferenceSettings"
+import type { InputDataType, SampleType } from "@/redux/inferenceSettings"
 
 import { GetPrototypeSupportEmbeddingsQuery } from "@/graphql/generated"
 
@@ -17,12 +17,11 @@ import SamplesBarChart from "@/components/SamplesBarChart/SamplesBarChart"
 import ScatterUQ from "@/components/ScatterUQ/ScatterUQ"
 import { FeatureDataQuery, ScatterUQDataProps, StructuredDimRedOutputType } from "@/components/ScatterUQ/types"
 
-import determineSampleCondition from "@/utils/determineSampleCondition"
+import determineSampleCondition, { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition"
 import getLabelsSortedByProbability from "@/utils/getLabelsSortedByProbability"
 import setDocumentTitle from "@/utils/setDocumentTitle"
 
 import getClassCounts from "../getClassCounts"
-import processConfidenceThresholds from "../processConfidenceThresholds"
 
 import mnistInferenceSamples from "./mnist-inference-samples.json"
 import mnistPrototypeSupportExamples from "./mnist-prototype-support-examples.json"
@@ -55,7 +54,6 @@ type UnpopulatedRowDataType = {
   continuity: number,
   inDistributionThreshold: number,
   stress: number,
-  processedClassesProbabilities: ClassProbabilitiesType[],
   prototypeSupportEmbeddings: { getPrototypeSupportEmbeddings: string[] }, //we will replace the label strings with the actual prototypeSupportEmbedding
   samples: number[], //we will replace the dataIndex numbers with the actual inference sample
   srho: number,
@@ -72,16 +70,19 @@ type UnpopulatedGlobalUmapType = {
   structuredEmbeddings: StructuredDimRedOutputType;
   trustworthiness: number;
 }
+const getSampleCondition = (sample: SampleType) => determineSampleCondition(sample, CLASS_CONFIDENCE_THRESHOLD, IN_DISTRO_THRESHOLD)
+
 //we used these populating functions to replace the number placeholders with the actual samples, and the label placeholders with the actual prototypeSupportEmbeddings
 function populateGlobalUmap(
   unpopulatedGlobalUmap: UnpopulatedGlobalUmapType,
   inferenceSamples: SampleType[],
   prototypeSupportExamples: GetPrototypeSupportEmbeddingsQuery["getPrototypeSupportEmbeddings"],
 ) {
+  const samples = unpopulatedGlobalUmap.samples.map(n =>  inferenceSamples[n])
   return {
     ...unpopulatedGlobalUmap,
-    processedClassesProbabilities: processConfidenceThresholds(unpopulatedGlobalUmap.samples.map(n =>  inferenceSamples[n]), CLASS_CONFIDENCE_THRESHOLD, IN_DISTRO_THRESHOLD),
-    samples: unpopulatedGlobalUmap.samples.map(n =>  inferenceSamples[n]),
+    sampleConditions: samples.map(getSampleCondition),
+    samples,
     prototypeSupportEmbeddings: {
       getPrototypeSupportEmbeddings: unpopulatedGlobalUmap.prototypeSupportEmbeddings.getPrototypeSupportEmbeddings.map(label => {
         return prototypeSupportExamples.find(e => e.label === label)
@@ -95,9 +96,11 @@ function populateTableData(
   prototypeSupportExamples: GetPrototypeSupportEmbeddingsQuery["getPrototypeSupportEmbeddings"],
 ) {
   return unpopulatedTableData.map((e) => {
+    const samples = e.samples.map(n =>  inferenceSamples[n])
     return {
       ...e,
-      samples: e.samples.map(n =>  inferenceSamples[n]),
+      sampleConditions: samples.map(getSampleCondition),
+      samples,
       prototypeSupportEmbeddings: {
         getPrototypeSupportEmbeddings: e.prototypeSupportEmbeddings.getPrototypeSupportEmbeddings.map(label => {
           return prototypeSupportExamples.find(e => e.label === label)
@@ -172,30 +175,13 @@ export default function ScatterUQDemoDashboard() {
   } = DATA_OPTIONS[index]
 
 
-  //memoize processing the samples and application class counts
-  const processedClassesProbabilities = useMemo(() => processConfidenceThresholds(
-    globalUmapData.samples,
-    CLASS_CONFIDENCE_THRESHOLD,
-    IN_DISTRO_THRESHOLD,
-  ),[globalUmapData.samples])
-
-  //memoize saving the processed classes probabilities to the respective inference samples
-  useMemo(() => {
-    scatterUqData.forEach((s,i) => {
-      //s.processedClassesProbabilities is initially an empty array
-      //add the processedClassProbabilities for this sample we just calculated above
-      s.processedClassesProbabilities = [ processedClassesProbabilities[i] ]
-    })
-  }, [processedClassesProbabilities, scatterUqData])
-
-
-  const classCounts = useMemo(() => getClassCounts(globalUmapData.samples, processedClassesProbabilities), [processedClassesProbabilities, globalUmapData.samples])
+  const classCounts = useMemo(() => getClassCounts(globalUmapData.samples, globalUmapData.sampleConditions), [globalUmapData])
   const labels = useMemo(() => getFilterLabels(globalUmapData.samples), [globalUmapData.samples])
 
   const { filters, setFilters, toggleFilter } = useFilters(labels)
 
   
-  const filteredTableData = scatterUqData.filter(({processedClassesProbabilities, samples}) => sampleMatchesFilters(filters, samples[0], processedClassesProbabilities[0]))
+  const filteredTableData = scatterUqData.filter(({sampleConditions, samples}) => sampleMatchesFilters(filters, samples[0], sampleConditions[0]))
 
 
   return (
@@ -293,8 +279,8 @@ const FilteredTable = ({
     continuity: number,
     inDistributionThreshold: number,
     stress: number,
-    processedClassesProbabilities: ClassProbabilitiesType[],
     prototypeSupportEmbeddings: GetPrototypeSupportEmbeddingsQuery,
+    sampleConditions: SAMPLE_CONDITIONS[],
     samples: SampleType[],
     scree?: number[] | null,
     srho: number,
@@ -314,7 +300,6 @@ const FilteredTable = ({
       cell: (info) => {
         const d = info.row.original
         const labelsSortedByProbability = getLabelsSortedByProbability(d.samples[0], d.prototypeSupportEmbeddings)
-        const sampleCondition = determineSampleCondition(d.processedClassesProbabilities[0])
 
         return (
           <div className="test">
@@ -322,7 +307,7 @@ const FilteredTable = ({
             <br/>
             <SampleConditionText
               classConfidenceThreshold={CLASS_CONFIDENCE_THRESHOLD}
-              condition={sampleCondition}
+              condition={d.sampleConditions[0]}
               inDistributionThreshold={IN_DISTRO_THRESHOLD}
               modelType={MODEL_TYPE}
               sample={d.samples[0]}

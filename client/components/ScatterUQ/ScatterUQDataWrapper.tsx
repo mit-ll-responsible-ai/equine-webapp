@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react'
 
-import { ClassProbabilitiesType, InputDataType, SampleType } from '@/redux/inferenceSettings'
+import { InputDataType, SampleType } from '@/redux/inferenceSettings'
 
 import { GetPrototypeSupportEmbeddingsQuery, RenderInferenceFeatureDataDocument, RenderInferenceFeatureDataQuery, RenderInferenceFeatureDataQueryVariables, RenderSupportFeatureDataDocument, RenderSupportFeatureDataQuery, RenderSupportFeatureDataQueryVariables, fetcher, useDimensionalityReductionQuery } from '@/graphql/generated'
 
-import determineSampleCondition, { SAMPLE_CONDITIONS } from '@/utils/determineSampleCondition'
+import { SAMPLE_CONDITIONS } from '@/utils/determineSampleCondition'
 import { ROUTES } from '@/utils/routes'
 
 import { Coordinate2DType, ScatterUQDataProps, StructuredDimRedOutputType, WeightedCoordinate2DType } from './types'
@@ -16,7 +16,7 @@ type Props = {
   inputDataType: InputDataType,
   method?: string,
   modelName: string,
-  processedClassesProbabilities?: ClassProbabilitiesType[], //possibly undefined from the model summary page
+  sampleConditions?: SAMPLE_CONDITIONS[], //possibly undefined from the model summary page
   prototypeSupportEmbeddings: GetPrototypeSupportEmbeddingsQuery,
   runId: number,
   samples?: SampleType[], //possibly undefined from the model summary page
@@ -31,7 +31,7 @@ export default function ScatterUQDataWrapper({
   inputDataType,
   method="pca",
   modelName,
-  processedClassesProbabilities,
+  sampleConditions,
   prototypeSupportEmbeddings,
   runId,
   samples,
@@ -51,7 +51,7 @@ export default function ScatterUQDataWrapper({
     dimRedQueryData?.dimensionalityReduction?.embeddings as [number,number][] | undefined, 
     prototypeSupportEmbeddings?.getPrototypeSupportEmbeddings,
     samples,
-    processedClassesProbabilities,
+    sampleConditions,
     inDistributionThreshold,
   )
 
@@ -81,7 +81,7 @@ export default function ScatterUQDataWrapper({
       inDistributionThreshold,
       inputDataType,
       stress: dimRedQueryData.dimensionalityReduction.stress,
-      processedClassesProbabilities,
+      sampleConditions,
       samples,
       scree: dimRedQueryData.dimensionalityReduction.scree,
       srho: dimRedQueryData.dimensionalityReduction.srho,
@@ -154,13 +154,13 @@ function restructureVectors(
   embeddings2D?: [number, number][],
   prototypeSupportEmbeddings?: GetPrototypeSupportEmbeddingsQuery["getPrototypeSupportEmbeddings"],
   dashboardSamples?: SampleType[],
-  processedClassesProbabilities?: ClassProbabilitiesType[],
+  sampleConditions?: SAMPLE_CONDITIONS[],
   inDistributionThreshold?: number,
   ):StructuredDimRedOutputType {
   //if we have the proper data
   if(embeddings2D && prototypeSupportEmbeddings) {
     //true if we should weight by confidence, else false we should weight by 1 - OOD score
-    const weightByOOD = shouldWeightByOOD(dashboardSamples, processedClassesProbabilities, inDistributionThreshold)
+    const weightByOOD = shouldWeightByOOD(dashboardSamples, sampleConditions, inDistributionThreshold)
 
     //we flattened all the vectors to run dimensionality reduction
     //but now we want to re-structure the 2D embedding vectors
@@ -223,22 +223,19 @@ function restructureVectors(
  * If every sample is OOD, we should weight by the 1-OOD score
  * Else if there are no samples or some non-OOD samples, when we should weight by confidence
  * @param dashboardSamples 
- * @param processedClassesProbabilities 
+ * @param sampleConditions 
  * @param inDistributionThreshold 
  * @returns 
  */
 function shouldWeightByOOD(
   dashboardSamples?: SampleType[],
-  processedClassesProbabilities?: ClassProbabilitiesType[],
+  sampleConditions?: SAMPLE_CONDITIONS[],
   inDistributionThreshold?: number,
 ):boolean {
   //if we have samples data
-  if(dashboardSamples && processedClassesProbabilities && inDistributionThreshold) {
+  if(dashboardSamples && sampleConditions && inDistributionThreshold) {
     //return true if every sample is OOD
-    return dashboardSamples.every((s,sIdx) => //check if every sample is in the OOD condition
-      //check if this sample is in the OOD condition
-      determineSampleCondition(processedClassesProbabilities[sIdx]) === SAMPLE_CONDITIONS.OOD
-    )
+    return sampleConditions.every(sampleCondition => sampleCondition === SAMPLE_CONDITIONS.OOD)
   }
   return false //we don't have samples data, weight by confidence
 }

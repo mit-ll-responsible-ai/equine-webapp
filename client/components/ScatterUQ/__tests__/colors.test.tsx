@@ -5,6 +5,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 
 import { SampleType } from "@/redux/inferenceSettings"
 import { render } from "@/utils/__tests__/render"
+import { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition"
 
 import ScatterUQ from "../ScatterUQ"
 
@@ -18,7 +19,7 @@ const makeSample = (classProbabilities: SampleType["classProbabilities"]) => ({c
 /** Render a plot of these classes, with one training example for each */
 const renderPlot = (labels: string[], samples?: SampleType[]) => render(<ScatterUQ
   continuity={1} getInferenceSampleImageSrc={() => ""} getInferenceSampleTabularData={vi.fn()} getSupportExampleImageSrc={() => ""} getSupportExampleTabularData={vi.fn()}
-  inDistributionThreshold={95} inputDataType="Image" processedClassesProbabilities={samples?.map(() => ({}))} samples={samples} srho={1} stress={0} trustworthiness={1}
+  inDistributionThreshold={95} inputDataType="Image" sampleConditions={samples?.map(() => SAMPLE_CONDITIONS.IN_DISTRO_CONFIDENT)} samples={samples} srho={1} stress={0} trustworthiness={1}
   prototypeSupportEmbeddings={{getPrototypeSupportEmbeddings: labels.map((label, i) => ({label, prototype: [], trainingExamples: [{coordinates: [i + 1], inputData: {dataIndex: i}, labels: [], ood: 0}]}))}}
   structuredEmbeddings={{
     labels: labels.map((_, i) => ({prototype: {weight: 1, x: i, y: i}, trainingExamples: [{weight: 1, x: i, y: 1 - i}]})),

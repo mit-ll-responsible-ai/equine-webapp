@@ -21,6 +21,7 @@ import SamplesBarChart from "@/components/SamplesBarChart/SamplesBarChart"
 
 import useFilters, { getFilterLabels, sampleMatchesFilters } from "@/hooks/useFilters"
 
+import determineSampleCondition from "@/utils/determineSampleCondition"
 import { downloadStringAsFile } from "@/utils/downloadFile"
 import getLocalStorageItem from "@/utils/localStorage/getLocalStorageItem"
 import { ROUTES } from "@/utils/routes"
@@ -30,7 +31,6 @@ import setLocalStorageItem from "@/utils/localStorage/setLocalStorageItem"
 import packageJson from "@/package.json"
 
 import getClassCounts from "./getClassCounts"
-import processConfidenceThresholds from "./processConfidenceThresholds"
 
 import styles from "./Dashboard.module.scss"
 import Link from "next/link"
@@ -69,12 +69,10 @@ function DashboardContent() {
   const serverUrl = useAppSelector(state => state.uiSettings.serverUrl)
 
   //memoize processing the samples and application class counts
-  const processedClassesProbabilities = useMemo(() => processConfidenceThresholds(
-    samples,
-    classConfidenceThreshold,
-    inDistributionThreshold,
+  const sampleConditions = useMemo(() => samples.map(
+    sample => determineSampleCondition(sample, classConfidenceThreshold, inDistributionThreshold)
   ),[classConfidenceThreshold,inDistributionThreshold,samples])
-  const classCounts = useMemo(() => getClassCounts(samples, processedClassesProbabilities), [processedClassesProbabilities, samples])
+  const classCounts = useMemo(() => getClassCounts(samples, sampleConditions), [sampleConditions, samples])
   const labels = useMemo(() => getFilterLabels(samples), [samples])
   
   const { filters, setFilters, toggleFilter } = useFilters(labels)
@@ -124,16 +122,16 @@ function DashboardContent() {
     //filter the samples depending on the selections the user made in the filters
     const filteredPlotDataForSamples = samples.map((sample,i) => ({
       sample,
-      processedClassProbabilities: processedClassesProbabilities[i],
+      sampleCondition: sampleConditions[i],
     })).filter(
-      ({sample, processedClassProbabilities}) => sampleMatchesFilters(filters, sample, processedClassProbabilities)
+      ({sample, sampleCondition}) => sampleMatchesFilters(filters, sample, sampleCondition)
     ).map(
       //we want to run getPlotDataForSample here, once for each sample,
       //because it's used for each local plot and for the global plot
-      ({sample, processedClassProbabilities}) => getPlotDataForSample(sample,processedClassProbabilities,prototypeSupportEmbeddings)
+      ({sample, sampleCondition}) => getPlotDataForSample(sample,sampleCondition,prototypeSupportEmbeddings)
     )
     const filteredSamples = filteredPlotDataForSamples.map(d => d.sample)
-    const filteredProcessedAppClasses = filteredPlotDataForSamples.map(d => d.processedClassProbabilities)
+    const filteredSampleConditions = filteredPlotDataForSamples.map(d => d.sampleCondition)
     
 
     return (
@@ -228,7 +226,7 @@ function DashboardContent() {
                 inputDataType={inputDataType}
                 method="umap"
                 modelName={modelName}
-                processedClassesProbabilities={filteredProcessedAppClasses}
+                sampleConditions={filteredSampleConditions}
                 prototypeSupportEmbeddings={{
                   getPrototypeSupportEmbeddings: mergedPrototypeSupportEmbeddings
                 }}

@@ -42,8 +42,8 @@ test("the marks of the samples in a plot follow their verdicts", async () => {
   const plot = <ScatterUQ
     continuity={1} getInferenceSampleImageSrc={() => ""} getInferenceSampleTabularData={vi.fn()} getSupportExampleImageSrc={() => ""} getSupportExampleTabularData={vi.fn()}
     inDistributionThreshold={95} inputDataType="Image" modelType="EquineProtonet"
-    processedClassesProbabilities={[{Boot: 1}, {CLASS_CONFUSION: 1}, {OOD: 1}]} prototypeSupportEmbeddings={{getPrototypeSupportEmbeddings: [{label: "Boot", prototype: [], trainingExamples: []}]}}
-    samples={samples} srho={1} stress={0} structuredEmbeddings={{labels: [{prototype: point, trainingExamples: []}], samples: samples.map((_, i) => ({x: i + 1, y: i + 1}))}} trustworthiness={1}
+    prototypeSupportEmbeddings={{getPrototypeSupportEmbeddings: [{label: "Boot", prototype: [], trainingExamples: []}]}}
+    sampleConditions={[SAMPLE_CONDITIONS.IN_DISTRO_CONFIDENT, SAMPLE_CONDITIONS.CLASS_CONFUSION, SAMPLE_CONDITIONS.OOD]} samples={samples} srho={1} stress={0} structuredEmbeddings={{labels: [{prototype: point, trainingExamples: []}], samples: samples.map((_, i) => ({x: i + 1, y: i + 1}))}} trustworthiness={1}
   />
   const page = await render(<>{plot}{plot}</>)
   const gradients = Array.from(page.querySelectorAll("linearGradient"))

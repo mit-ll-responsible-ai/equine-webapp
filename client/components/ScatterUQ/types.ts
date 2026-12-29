@@ -1,5 +1,6 @@
 import { FeatureData, GetPrototypeSupportEmbeddingsQuery } from "@/graphql/generated";
-import { ClassProbabilitiesType, InputDataType, SampleType } from "@/redux/inferenceSettings";
+import { InputDataType, SampleType } from "@/redux/inferenceSettings";
+import { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition";
 
 export type Coordinate2DType = {x: number, y: number}
 export type WeightedCoordinate2DType = Coordinate2DType & {weight: number}
@@ -28,7 +29,7 @@ export type ScatterUQDataProps = {
   inDistributionThreshold?: number, //possibly undefined from the model summary page
   inputDataType: InputDataType,
   stress: number,
-  processedClassesProbabilities?: ClassProbabilitiesType[], //possibly undefined from the model summary page
+  sampleConditions?: SAMPLE_CONDITIONS[], //possibly undefined from the model summary page
   prototypeSupportEmbeddings: GetPrototypeSupportEmbeddingsQuery,
   samples?: SampleType[], //possibly undefined from the model summary page
   scree?: number[] | null,

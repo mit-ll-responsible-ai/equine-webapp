@@ -133,7 +133,6 @@ function LocalPlot({
   plotDataForSample: {
     getPrototypeSupportEmbeddings,
     labelsSortedByProbability,
-    processedClassProbabilities,
     sample,
     sampleCondition,
   },
@@ -169,7 +168,7 @@ function LocalPlot({
               inDistributionThreshold={inDistributionThreshold}
               inputDataType={inputDataType}
               modelName={modelName}
-              processedClassesProbabilities={[processedClassProbabilities]}
+              sampleConditions={[sampleCondition]}
               prototypeSupportEmbeddings={getPrototypeSupportEmbeddings}
               runId={runId}
               samples={[sample]}
