@@ -78,7 +78,7 @@ const FilteredTable = ({
                 }
                 placement="top"
               >
-                <Button variant="secondary" onClick={e => downloadFilteredData()}><FontAwesomeIcon icon={faDownload}/></Button>
+                <Button aria-label="Download filtered data as JSON file" variant="secondary" onClick={e => downloadFilteredData()}><FontAwesomeIcon icon={faDownload}/></Button>
               </OverlayTrigger>
             </span>
 

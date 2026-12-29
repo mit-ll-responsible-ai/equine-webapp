@@ -261,6 +261,8 @@ export default function ScatterUQ({
       <div className={styles["uq-viz-plot"]}>
         <div style={{position: "relative"}}>
           <svg
+            aria-label={`Scatter plot of ${samples ? `${samples.length} inference sample(s) and ` : ""}the training examples and prototypes of ${prototypeSupportEmbeddings.getPrototypeSupportEmbeddings.map(l => l.label).join(", ")}`}
+            role="img"
             style={{ width: svgWidth, height: svgHeight }}
             // onClick={onClickInvertSvgPixelSpace}
           >

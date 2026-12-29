@@ -86,9 +86,9 @@ export default function SelectOrUploadModel({
         <div>
           <div id={styles.uploadModelContainer}>
             <span>
-              {/* THIS MUST BE A LABEL FOR loadEquineModelFile */}
-              <label htmlFor={styles.loadEquineModelFile} className="btn btn-primary">Upload My Own EQUI(NE)² Model <FontAwesomeIcon icon={faUpload}/></label> &nbsp;
-              <input id={styles.loadEquineModelFile} type="file" accept=".eq" onChange={onChangeUploadModelFile}/>
+              {/* btn-check hides the input and shows its focus on the label after it */}
+              <input id="loadEquineModelFile" className="btn-check" type="file" accept=".eq" onChange={onChangeUploadModelFile}/>
+              <label htmlFor="loadEquineModelFile" className="btn btn-primary">Upload My Own EQUI(NE)² Model <FontAwesomeIcon icon={faUpload}/></label> &nbsp;
             </span>
             {uploadModelFile && (
               <p>{uploadModelFile.name}</p>

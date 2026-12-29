@@ -11,7 +11,7 @@
   transform: translateX(calc(#{$sidebar-width} - 100%));
   transition: 0.5s;
 
-  &:hover {
+  &:hover, &:has(:focus-visible) {
     transform: translateX(0);
 
     @media screen and (max-width: 768px) {

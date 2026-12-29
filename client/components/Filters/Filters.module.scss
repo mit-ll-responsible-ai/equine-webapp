@@ -6,8 +6,10 @@
     margin-bottom: 0.5em;
 
     .selectDeselectOption {
+      --bs-btn-focus-shadow-rgb: 49, 132, 253;
       cursor: pointer;
       display: inline-block;
+      font-size: inherit;
       transition: 0.5s;
 
       &:hover {

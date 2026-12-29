@@ -98,16 +98,18 @@ const ModelSummaryPage = () => {
               Number of Training Examples per Label:&nbsp;
               <InfoTooltip placement="top" tooltipContent="This graph shows how many examples per label were in the training files that were uploaded during training."/>
             </h4>
-            <ColumnChart
-              data={numTrainExamples.reduce((acc:{[label:string]: number}, {label, numExamples}) => {
-                acc[label] = numExamples
-                return acc
-              }, {})}
-              dataset={{ backgroundColor: colors.map(c => `${c}77`), borderColor: colors }}
-              ytitle={'# of Training Examples'}
-              xtitle={'Class'}
-              library={darkMode ? darkModeLibraryOptions : {}}
-            />
+            <div aria-label={`Bar chart: ${numTrainExamples.map(e => `${e.label}: ${e.numExamples}`).join(", ")}`} role="img">
+              <ColumnChart
+                data={numTrainExamples.reduce((acc:{[label:string]: number}, {label, numExamples}) => {
+                  acc[label] = numExamples
+                  return acc
+                }, {})}
+                dataset={{ backgroundColor: colors.map(c => `${c}77`), borderColor: colors }}
+                ytitle={'# of Training Examples'}
+                xtitle={'Class'}
+                library={darkMode ? darkModeLibraryOptions : {}}
+              />
+            </div>
           </div>
 
           <div className="box">

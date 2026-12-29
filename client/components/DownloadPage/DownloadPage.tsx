@@ -69,7 +69,7 @@ function DownloadPage() {
               <td>{m.name}</td>
               <td>{formatTime(new Date(m.lastModified*1000))}</td>
               <td>
-                <Button variant="secondary" onClick={e => downloadModel(m.name)} size="sm">
+                <Button aria-label={`Download ${m.name}`} variant="secondary" onClick={e => downloadModel(m.name)} size="sm">
                   <FontAwesomeIcon icon={faDownload}/>
                 </Button>
               </td>

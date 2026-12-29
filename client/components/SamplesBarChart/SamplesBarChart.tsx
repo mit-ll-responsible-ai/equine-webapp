@@ -43,7 +43,7 @@ const SamplesBarChart = ({
 
 
   return (
-    <div className={styles.samplesBarChartContainer}>
+    <div aria-label="Bar chart of the number of samples in each label. The label filters list the same numbers." className={styles.samplesBarChartContainer} role="img">
       <div className={styles.legend}>
         {labels.map(l => {
           const color = getColorFromLabel(l)

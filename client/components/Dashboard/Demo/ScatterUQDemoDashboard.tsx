@@ -207,14 +207,13 @@ export default function ScatterUQDemoDashboard() {
 
       <div className="box">
         <Alert variant="warning">Normally the user can use the sliders below to adjust the outlier tolerance and class confidence threshold. When the sliders are changed, the use case that each inference sample falls under may change. However, since this is a static demo without a model and running server, these values are fixed in place.</Alert>
-        <div className={styles.demoSlidersContainer}>
-          <ControlBar
-            classConfidenceThreshold={CLASS_CONFIDENCE_THRESHOLD}
-            inDistributionThreshold={IN_DISTRO_THRESHOLD}
-            changeClassConfidenceThreshold={() => {}}
-            changeInDistributionThreshold={() => {}}
-          />
-        </div>
+        <ControlBar
+          classConfidenceThreshold={CLASS_CONFIDENCE_THRESHOLD}
+          disabled
+          inDistributionThreshold={IN_DISTRO_THRESHOLD}
+          changeClassConfidenceThreshold={() => {}}
+          changeInDistributionThreshold={() => {}}
+        />
       </div>
 
       <div className="box">

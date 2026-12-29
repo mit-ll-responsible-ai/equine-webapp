@@ -152,7 +152,7 @@ function DashboardContent() {
               }
               placement="bottom"
             >
-              <Button id={styles.downloadButton} variant="secondary" onClick={() => downloadData(samples, runId, "equine_data.json")}>
+              <Button aria-label="Download all data as JSON file" id={styles.downloadButton} variant="secondary" onClick={() => downloadData(samples, runId, "equine_data.json")}>
                 <FontAwesomeIcon icon={faDownload}/>
               </Button>
             </OverlayTrigger>
