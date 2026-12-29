@@ -136,23 +136,16 @@ def get_support_example_from_data_index(model_name, data_index):
     data_index = int(data_index)
     assert data_index >= 0
     
-    model_path = get_model_path(model_name)
-    model = model_manager.get_model(
-        model_path,
-        eq.load_equine_model
-    )
+    model = load_model(model_name)
     support = model.get_support()
     feature_names = model.get_feature_names()
 
-    num_classes = len(support)
-    num_support_per_class = support[0].shape[0]
-    assert num_classes*num_support_per_class > data_index
+    # data_index counts the support examples of all the classes, in the order of the classes
+    support_examples = [example for examples in support.values() for example in examples]
+    assert len(support_examples) > data_index
 
-    support_idx = data_index % num_support_per_class
-    class_idx = int(data_index / num_support_per_class)
-
-    # inverse transform support[class_idx][support_idx] if necessary here
-    return support[class_idx][support_idx], support, feature_names
+    # inverse transform support_examples[data_index] if necessary here
+    return support_examples[data_index], support, feature_names
 
 def get_sample_from_data_index(run_id, data_index, model_name:Optional[str]=None):
     data_index = int(data_index)
@@ -160,12 +153,7 @@ def get_sample_from_data_index(run_id, data_index, model_name:Optional[str]=None
 
     feature_names = None
     if model_name is not None:
-        model_path = get_model_path(model_name)
-        model = model_manager.get_model(
-            model_path,
-            eq.load_equine_model
-        )
-        feature_names = model.get_feature_names()
+        feature_names = load_model(model_name).get_feature_names()
 
     run_path = get_run_path(run_id)
     if not os.path.isfile(run_path):
@@ -174,6 +162,9 @@ def get_sample_from_data_index(run_id, data_index, model_name:Optional[str]=None
     assert len(sample_dataset.dataset) > data_index
     
     return sample_dataset.dataset[data_index][0], sample_dataset, feature_names
+
+def load_model(model_name:str):
+    return model_manager.get_model(get_model_path(model_name), eq.load_equine_model)
 
 def get_model_path(model_name:str):
     model_file = model_name if model_name.endswith(SERVER_CONFIG.MODEL_EXT) else model_name + SERVER_CONFIG.MODEL_EXT
@@ -203,9 +194,11 @@ def save_upload(file, folder:str):
     finally:
         Path(partial_path).unlink(missing_ok=True)
 
-def use_label_names(model, num_labels:int):
+def get_class_names(model):
+    """Get the name of each class of a model by its label, in the order of the columns of its predictions."""
+    labels = range(model.num_outputs) if isinstance(model, eq.EquineGP) else model.get_support().keys()
     label_names = model.get_label_names()
-    if label_names is not None and len(label_names) != num_labels:
-        print(f"The number of label names ({len(label_names)}) does not match the number of classes ({num_labels}) in the predictions. The server will ignore the label names.")
-        return None
-    return label_names
+    if label_names is not None and len(label_names) != len(labels):
+        print(f"The number of label names ({len(label_names)}) does not match the number of classes ({len(labels)}) of the model. The server will ignore the label names.")
+        label_names = None
+    return dict(zip(labels, label_names if label_names is not None else map(str, labels)))

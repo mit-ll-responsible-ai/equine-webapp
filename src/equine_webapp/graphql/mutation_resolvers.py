@@ -4,8 +4,7 @@ import time
 import torch
 import equine as eq
 
-from equine_webapp.utils import SERVER_CONFIG, combine_data_files, get_file_path, get_model_path, get_run_path, save_upload, use_label_names
-from equine_webapp.model_manager import model_manager
+from equine_webapp.utils import SERVER_CONFIG, combine_data_files, get_class_names, get_file_path, get_run_path, load_model, save_upload
 
 def resolve_upload_model(_, info, model_file):
     save_upload(model_file, SERVER_CONFIG.MODEL_FOLDER_PATH)
@@ -19,12 +18,7 @@ def resolve_run_inference(_, info, model_name, sample_filenames):
     run_id = int(time.time()) #TODO Better way to generate ID?
     
     # load the model
-    model_path = get_model_path(model_name)
-    # model = eq.load_equine_model(model_path)
-    model = model_manager.get_model(
-        model_path,
-        eq.load_equine_model
-    )
+    model = load_model(model_name)
     input_dtype = next(model.embedding_model.parameters()).dtype
     
     # run inference on the samples
@@ -33,7 +27,7 @@ def resolve_run_inference(_, info, model_name, sample_filenames):
     predictions = model.predict(sample_dataset.dataset.tensors[0].to(input_dtype))
 
     # get the string names of the labels that the model was trained on
-    label_names = use_label_names(model, predictions.classes.shape[-1])
+    class_names = get_class_names(model).values()
     
     # this list will hold all the samples data to send back to the client
     samples_json = []
@@ -47,9 +41,9 @@ def resolve_run_inference(_, info, model_name, sample_filenames):
                 "data_index" : sample_idx
             },
             "labels": [{
-                "label": label_names[label_idx] if label_names is not None else str(label_idx),
+                "label": class_name,
                 "confidence": d,
-            } for label_idx,d in enumerate(predictions.classes[sample_idx])],
+            } for class_name,d in zip(class_names, predictions.classes[sample_idx])],
             "ood": predictions.ood_scores[sample_idx]
         }
 

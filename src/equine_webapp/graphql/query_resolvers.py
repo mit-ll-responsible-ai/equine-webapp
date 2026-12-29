@@ -10,12 +10,9 @@ from sklearn.decomposition import PCA
 import umap
 
 
-import equine as eq
-import torch
 import os
 
-from equine_webapp.model_manager import model_manager
-from equine_webapp.utils import SERVER_CONFIG, get_support_example_from_data_index, get_sample_from_data_index, get_model_path, use_label_names
+from equine_webapp.utils import SERVER_CONFIG, get_support_example_from_data_index, get_sample_from_data_index, get_class_names, get_model_path, load_model
 
 def resolve_available_models(_, info, extension):
     model_folder = os.path.join(os.getcwd(), SERVER_CONFIG.MODEL_FOLDER_PATH)
@@ -31,18 +28,20 @@ def resolve_available_models(_, info, extension):
     return request_data
 
 def resolve_model_summary(_, info, model_name):
-    model_path = get_model_path(model_name)
-    model_save = torch.load(model_path)
-    summary = model_save["train_summary"]
-    summary["lastModified"] = os.path.getmtime(model_path)
-    return summary
+    model = load_model(model_name)
+    class_names = get_class_names(model)
+    return {
+        "date_trained": model.train_summary["dateTrained"],
+        "last_modified": os.path.getmtime(get_model_path(model_name)),
+        "model_type": model.train_summary["modelType"],
+        "num_train_examples": [{
+            "label": class_names.get(int(count["label"]), str(count["label"])),
+            "num_examples": count["numExamples"],
+        } for count in model.train_summary["numTrainExamples"]],
+    }
 
 def resolve_get_protonet_support_embeddings(_, info, model_name):
-    model_path = get_model_path(model_name)
-    # Reuse the process-wide cached model (same as resolve_run_inference) so the
-    # model is not reloaded from disk on every request and any state EQUINE
-    # caches on the model object (e.g. per-class OOD score tables) is reused.
-    model = model_manager.get_model(model_path, eq.load_equine_model)
+    model = load_model(model_name)
     support_examples = model.get_support()
     prototypes = model.get_prototypes()
     
@@ -51,21 +50,21 @@ def resolve_get_protonet_support_embeddings(_, info, model_name):
     dataIndex = 0
 
     # get the string names of the labels that the model was trained on
-    label_names = use_label_names(model, len(support_examples.keys()))
+    class_names = get_class_names(model)
 
     # this list will hold all the prototype and support example embedding data for all labels
     embedding_data = []
 
-    # loop over all labels
-    for label_idx in support_examples.keys():
+    # loop over all labels; the prototypes are in the same order
+    for label, prototype in zip(support_examples.keys(), prototypes):
         prototype_and_support_data = {
-            "label": label_names[label_idx] if label_names is not None else str(label_idx), # get the label name
-            "prototype": prototypes[label_idx], # get the prototype
+            "label": class_names[label], # get the label name
+            "prototype": prototype, # get the prototype
             "training_examples": [] # initialize a list for the support examples
         }
 
         # run inference on all the support examples to get the embedding data
-        support_example_predictions = model.predict(support_examples[label_idx])
+        support_example_predictions = model.predict(support_examples[label])
         
         # loop over all the support examples
         for support_idx in range(len(support_example_predictions.embeddings)):
@@ -76,9 +75,9 @@ def resolve_get_protonet_support_embeddings(_, info, model_name):
                 "input_data": { "data_index": dataIndex, },
                 # get all the class confidence predictions for this support example
                 "labels": [{
-                    "label": label_names[nested_label_idx] if label_names is not None else str(nested_label_idx),
+                    "label": class_name,
                     "confidence": d,
-                } for nested_label_idx,d in enumerate(support_example_predictions.classes[support_idx])],
+                } for class_name,d in zip(class_names.values(), support_example_predictions.classes[support_idx])],
                 # get the OOD score for this support example
                 "ood": support_example_predictions.ood_scores[support_idx]
             })

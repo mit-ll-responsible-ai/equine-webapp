@@ -21,6 +21,6 @@ def test_query_models(client):
     results = response.json["data"]["models"]
 
     # this is the model we just trained in ariadne_server/tests/conftest.py
-    assert results[0]["name"] == TEST_MODEL_CONFIG["model_name"]
+    trained_model = next(model for model in results if model["name"] == TEST_MODEL_CONFIG["model_name"])
     # check that the model was trained recently, since we won't know for sure when it will have finished
-    assert abs(results[0]["lastModified"] - time.time()) < 100
+    assert abs(trained_model["lastModified"] - time.time()) < 100

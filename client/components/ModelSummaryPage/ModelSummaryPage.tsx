@@ -100,8 +100,7 @@ const ModelSummaryPage = () => {
             </h4>
             <ColumnChart
               data={numTrainExamples.reduce((acc:{[label:string]: number}, {label, numExamples}) => {
-                const labelName = prototypeSupportEmbeddings?.getPrototypeSupportEmbeddings?.[parseInt(label)]?.label || label
-                acc[labelName] = numExamples
+                acc[label] = numExamples
                 return acc
               }, {})}
               dataset={{ backgroundColor: colors.map(c => `${c}77`), borderColor: colors }}
