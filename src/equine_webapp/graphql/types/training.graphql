@@ -14,7 +14,7 @@ extend type Query {
 
 extend type Mutation {
     startTraining(
-        episodes: Int!, # the training episodes of an EquineProtonet, or the epochs of an EquineGP
+        episodes: Int, # the training episodes of an EquineProtonet, by default 1000, or the epochs of an EquineGP, by default 100
         sampleFilenames: [String!]!,
         newModelName: String!,
         trainModelType: String!, # "EquineProtonet" or "EquineGP"

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 mutation StartTraining(
   $activation: String!,
-  $episodes: Int!,
+  $episodes: Int,
   $hiddenSizes: [Int!]!,
   $newModelName: String!,
   $sampleFilenames: [String!]!,

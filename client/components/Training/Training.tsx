@@ -40,7 +40,7 @@ import { ButtonGroup } from "react-bootstrap"
 const Training = () => {
   /* State for GraphQL */
   const [activation, setActivation] = useState<string>("relu")
-  const [episodes, setEpisodes] = useState<number>(10000)
+  const [episodes, setEpisodes] = useState<number | undefined>() //undefined uses the server's default for the model type
   const [embOutDimAutoDetect, setEmbOutDimAutoDetect] = useState<boolean>(true)
   const [embOutDim, setNumInputFeatures] = useState<number>(0)
   const [hiddenSizesText, setHiddenSizesText] = useState<string>("64, 64")
@@ -57,7 +57,7 @@ const Training = () => {
     if(["*","/","\\"].some(c => newModelName.indexOf(c)>=0)) return "Model Name name cannot contain * or slashes"
     return ""
   }, [newModelName])
-  const episodeNumberError = isNaN(episodes) ? "Invalid number of episodes to train for" : ""
+  const episodeNumberError = episodes!==undefined && episodes < 1 ? "Episodes must be at least 1" : ""
   const hiddenSizes = hiddenSizesText.trim()==="" ? [] : hiddenSizesText.split(",").map(size => Number(size))
   const hiddenSizesError = hiddenSizes.every(size => Number.isInteger(size) && size > 0) ? "" : "Hidden Layer Sizes must be whole numbers above 0, separated by commas"
 
@@ -240,12 +240,12 @@ const Training = () => {
               <Form.Group controlId="episodes">
                 <Form.Label>Episodes</Form.Label>
                 <Form.Control
-                  isInvalid={isNaN(episodes)}
-                  onChange={e => setEpisodes(parseInt(e.target.value))}
-                  placeholder="Episodes"
+                  isInvalid={episodeNumberError.length > 0}
+                  onChange={e => setEpisodes(e.target.value==="" ? undefined : parseInt(e.target.value))}
+                  placeholder="Default for the model type"
                   step={1}
                   type="number"
-                  value={episodes}
+                  value={episodes ?? ""}
                 />
                 <InputError error={episodeNumberError}/>
               </Form.Group>

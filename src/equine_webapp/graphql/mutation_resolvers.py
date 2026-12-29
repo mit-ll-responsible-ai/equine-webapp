@@ -8,8 +8,11 @@ from equine.architectures import MAX_HIDDEN_LAYERS
 
 from equine_webapp.utils import SERVER_CONFIG, combine_data_files, get_class_names, get_file_path, get_run_path, load_model, save_upload
 
-# The support examples per class that startTraining keeps when the request does not say
-DEFAULT_SUPPORT_SIZES = {"EquineProtonet": 25, "EquineGP": 10}
+# What startTraining uses for each model type when the request does not say
+TRAINING_DEFAULTS = {
+    "EquineProtonet": {"episodes": 1000, "support_size": 25},
+    "EquineGP": {"episodes": 100, "support_size": 10},
+}
 # The smallest values that each model type trains with
 TRAINING_MINIMUMS = {
     "EquineProtonet": {"emb_out_dim": 1, "support_size": 2},
@@ -70,10 +73,13 @@ def resolve_run_inference(_, info, model_name, sample_filenames):
     }
 
 
-def resolve_train_model(_, info, episodes, sample_filenames, new_model_name, train_model_type, hidden_sizes, activation, emb_out_dim, support_size=None):
-    if train_model_type not in DEFAULT_SUPPORT_SIZES:
+def resolve_train_model(_, info, sample_filenames, new_model_name, train_model_type, hidden_sizes, activation, emb_out_dim, episodes=None, support_size=None):
+    if train_model_type not in TRAINING_DEFAULTS:
         raise ValueError(f"Given train_model_type '{train_model_type}' is not valid. Use 'EquineProtonet' or 'EquineGP'.")
-    if support_size is None: support_size = DEFAULT_SUPPORT_SIZES[train_model_type]
+    if episodes is None: episodes = TRAINING_DEFAULTS[train_model_type]["episodes"]
+    if support_size is None: support_size = TRAINING_DEFAULTS[train_model_type]["support_size"]
+    if episodes < 1:
+        raise ValueError(f"The number of episodes is {episodes}. Give at least 1, or none for the default.")
     minimums = TRAINING_MINIMUMS[train_model_type]
     if support_size < minimums["support_size"]:
         raise ValueError(f"The support size (supportSize) is {support_size}. Give at least {minimums['support_size']} for an {train_model_type}, or none for the default.")

@@ -109,7 +109,7 @@ export type MutationRunInferenceArgs = {
 export type MutationStartTrainingArgs = {
   activation?: Scalars['String']['input'];
   embOutDim?: Scalars['Int']['input'];
-  episodes: Scalars['Int']['input'];
+  episodes?: InputMaybe<Scalars['Int']['input']>;
   hiddenSizes?: Array<Scalars['Int']['input']>;
   newModelName: Scalars['String']['input'];
   sampleFilenames: Array<Scalars['String']['input']>;
@@ -225,7 +225,7 @@ export type RunInferenceMutation = { __typename?: 'Mutation', runInference: { __
 
 export type StartTrainingMutationVariables = Exact<{
   activation: Scalars['String']['input'];
-  episodes: Scalars['Int']['input'];
+  episodes?: InputMaybe<Scalars['Int']['input']>;
   hiddenSizes: Array<Scalars['Int']['input']> | Scalars['Int']['input'];
   newModelName: Scalars['String']['input'];
   sampleFilenames: Array<Scalars['String']['input']> | Scalars['String']['input'];
@@ -326,7 +326,7 @@ export const useRunInferenceMutation = <
       options
     );
 export const StartTrainingDocument = `
-    mutation StartTraining($activation: String!, $episodes: Int!, $hiddenSizes: [Int!]!, $newModelName: String!, $sampleFilenames: [String!]!, $trainModelType: String!, $embOutDim: Int) {
+    mutation StartTraining($activation: String!, $episodes: Int, $hiddenSizes: [Int!]!, $newModelName: String!, $sampleFilenames: [String!]!, $trainModelType: String!, $embOutDim: Int) {
   startTraining(
     activation: $activation
     episodes: $episodes

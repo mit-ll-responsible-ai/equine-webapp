@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Massachusetts Institute of Technology
 # SPDX-License-Identifier: MIT
 import os
+from unittest.mock import patch
 
 import equine as eq
 import pandas as pd
@@ -15,7 +16,7 @@ from equine_webapp.utils import SERVER_CONFIG, load_model
 
 START_TRAINING = """
     mutation Test(
-      $newModelName: String!, $trainModelType: String!, $sampleFilenames: [String!]!, $episodes: Int!,
+      $newModelName: String!, $trainModelType: String!, $sampleFilenames: [String!]!, $episodes: Int,
       $hiddenSizes: [Int!]! = [16], $activation: String!, $embOutDim: Int! = 0, $supportSize: Int
     ) {
       startTraining(
@@ -100,24 +101,28 @@ def test_the_embedding_network_follows_the_request(client):
     assert [len(examples) for examples in model.get_support().values()] == [7, 7, 7]
 
 
-def test_the_defaults_of_training(client):
+@pytest.mark.parametrize("model_type, defaults", [
+    ("EquineProtonet", {"num_episodes": 1000, "support_size": 25}),
+    ("EquineGP", {"num_epochs": 100, "support_size": 10}),
+])
+def test_the_defaults_of_training(client, model_type, defaults):
     X, Y = make_blobs([0, 1], [50, 50])
     upload_dataset(client, "train.pt", X, Y)
 
-    for model_type, support_size in [("EquineProtonet", 25), ("EquineGP", 10)]:
+    model_class = getattr(eq, model_type)
+    with patch.object(model_class, "train_model", autospec=True, side_effect=model_class.train_model) as train_model:
         response = post_graphql(client, """
             mutation Test($trainModelType: String!) {
               startTraining(
-                newModelName: "trained", trainModelType: $trainModelType, sampleFilenames: ["train.pt"], episodes: 1
+                newModelName: "trained", trainModelType: $trainModelType, sampleFilenames: ["train.pt"]
               ) { success }
             }
         """, trainModelType=model_type)
-        assert response["data"]["startTraining"]["success"]
-        model = load_model("trained")
-        assert eq.embedding_recipe(model.embedding_model)["kwargs"] == {
-            "in_features": 3, "hidden_sizes": [64, 64], "out_features": 3, "activation": "relu"
-        }
-        assert [len(examples) for examples in model.get_support().values()] == [support_size, support_size]
+    assert response["data"]["startTraining"]["success"]
+    assert defaults.items() <= train_model.call_args.kwargs.items()
+    assert eq.embedding_recipe(load_model("trained").embedding_model)["kwargs"] == {
+        "in_features": 3, "hidden_sizes": [64, 64], "out_features": 3, "activation": "relu"
+    }
 
 
 def test_an_equine_gp_trains_on_few_rows(client):
@@ -209,6 +214,8 @@ def test_other_bad_requests_are_explained(client):
     upload_dataset(client, "wide.pt", torch.ones(4, 5), torch.arange(4))
     upload(client, "uploadFile", "text.pt", b"not a tensor")
 
+    for episodes in (0, -5):
+        assert refusal(client, "EquineGP", "train.pt", episodes=episodes).startswith(f"The number of episodes is {episodes}.")
     assert "relu" in refusal(client, "EquineGP", "train.pt", activation="step")
     assert "Use 'EquineProtonet' or 'EquineGP'" in refusal(client, "Equine", "train.pt")
     assert "Select at least one" in refusal(client, "EquineGP", "", sampleFilenames=[])
