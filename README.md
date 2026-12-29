@@ -36,6 +36,39 @@ pip install equine-webapp
 equine-webapp
 ```
 
+## Model files
+
+The server reads the model files that EQUINE 0.2 and later save. It keeps them in the folder that this command prints:
+```
+python -c "from equine_webapp.utils import SERVER_CONFIG; print(SERVER_CONFIG.MODEL_FOLDER_PATH)"
+```
+
+### Converting models from EQUINE 0.1
+
+A model file saved by EQUINE 0.1 must be converted once. Every model that an earlier equine-webapp trained is such a file. The conversion runs code from the old file, so convert only files you trust.
+
+Only EQUINE 0.2 converts these files, and it needs torch 2.15 or earlier, because torch 2.16 no longer reads `.jit` files. Make an environment for it:
+```
+conda create --name convert-equine-models python=3.12
+conda activate convert-equine-models
+pip install equine-webapp "equine<0.3" "torch<2.16"
+```
+
+The command below converts `model.eq` in place when its `.jit` file was a `torch.nn.Sequential` of linear layers with a ReLU between each two. `sizes` holds the number of input features, the width of each hidden layer and the number of outputs:
+```
+python -m equine.upgrade model.eq --import equine_webapp.architectures \
+    --recipe '{"builder": "webapp.sequential_mlp", "kwargs": {"sizes": [4, 16, 16, 8]}}'
+```
+
+Add `-o new_model.eq` to keep the old file. The converted file works with every torch release that equine-webapp supports. For a `.jit` file with other layers, register its architecture as shown in the next section and give the name of your module to `--import`.
+
+### Models with your own architecture
+
+A model file names the architecture of its embedding model, and the server must know that name. EQUINE's own architectures are known. For your own, put the class and its `@equine.embedding_architecture("my_name")` decorator in a module, for example `my_architectures.py`, and start the server from the folder that holds the module:
+```
+python -c "import my_architectures, equine_webapp; equine_webapp.main()"
+```
+
 ## Reproducing demo site
 
 You can reproduce the demo site by running the example EQUINE notebook https://github.com/mit-ll-responsible-ai/equine/blob/main/docs/example_notebooks/MNIST_OOD_detection.ipynb

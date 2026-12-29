@@ -12,6 +12,7 @@ import equine as eq
 from pathlib import Path
 from typing import Optional
 
+import equine_webapp.architectures # registers the architectures that model files name
 from equine_webapp.model_manager import model_manager
 
 class Config:
@@ -164,7 +165,18 @@ def get_sample_from_data_index(run_id, data_index, model_name:Optional[str]=None
     return sample_dataset.dataset[data_index][0], sample_dataset, feature_names
 
 def load_model(model_name:str):
-    return model_manager.get_model(get_model_path(model_name), eq.load_equine_model)
+    model_path = get_model_path(model_name)
+    try:
+        return model_manager.get_model(model_path, eq.load_equine_model)
+    except eq.LegacyFormatError as error:
+        raise ValueError(
+            f"Model file '{model_name}' was saved by EQUINE 0.1 and must be converted once. "
+            "Run python -m equine.upgrade on it as shown in "
+            "https://github.com/mit-ll-responsible-ai/equine-webapp#converting-models-from-equine-01, "
+            "then upload the converted file. Convert only files you trust."
+        ) from error
+    except ValueError as error:
+        raise ValueError(str(error).replace(model_path, model_name)) from error
 
 def get_model_path(model_name:str):
     model_file = model_name if model_name.endswith(SERVER_CONFIG.MODEL_EXT) else model_name + SERVER_CONFIG.MODEL_EXT
