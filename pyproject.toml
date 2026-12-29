@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61.0","setuptools_scm[toml]>=6.2","numpy>=2.0, <= 2.2.3"] 
+requires = ["setuptools>=61.0","setuptools_scm[toml]>=6.2"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -17,16 +17,17 @@ maintainers = [
 ]
 description = "Companion web application for EQUINE^2: Establishing Quantified Uncertainty for Neural Networks"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 dependencies = [
     "ariadne",
-    "equine>=0.1.5",
+    "equine>=0.2.0",
     "flask",
     "flask-cors",
-    "numpy<2.0, >= 1.26",
+    "numba>=0.60",
+    "numpy>=2.0",
     "pandas",
     "scikit-learn",
-    "torch>=2.4, <2.6",
+    "torch>=2.14.1",
     "torchvision",
     "umap-learn",
     "waitress",
@@ -48,8 +49,7 @@ equine-webapp = "equine_webapp:main"
 
 [project.optional-dependencies]
 tests = [
-    "pytest >= 3.8",
-    "hypothesis >= 6.105.0, < 6.113.0",
+    "pytest >= 7.3.2",
     "pre-commit >= 2.19",
     "codespell"
 ]
@@ -139,39 +139,34 @@ legacy_tox_ini = """
 
 [tox]
 isolated_build = True
-envlist = py39, py310, py311, py312
+envlist = py311, py312, py313, py314
 
 [gh-actions]
 python =
-  3.9: py39
-  3.10: py310
   3.11: py311
   3.12: py312
+  3.13: py313
+  3.14: py314
 
 
 [testenv]
-description = Runs test suite parallelized in the specified python environment and 
-              against number of available processes (up to 4). 
-              Run `tox -e py39 -- -n 0` to run tests in a python 3.9 with 
-              parallelization disabled.
+description = Runs test suite in the specified python environment.
+              Run `tox -e py311` to run tests in a python 3.11.
 passenv = *
 deps = pytest
-       hypothesis
-       pytest-xdist
-       tzdata
-commands = pytest tests/ {posargs: -n auto --maxprocesses=4}
+commands = pytest {posargs}
 
 
 [testenv:coverage]
 description = Runs test suite and measures test-coverage. Fails if coverage is 
-              below 100 prcnt. Run `tox -e coverage -- -n 0` to disable parallelization.
+              below 97 prcnt.
 setenv = NUMBA_DISABLE_JIT=1
 usedevelop = true
 basepython = python3.11
 deps = {[testenv]deps}
        coverage[toml]
        pytest-cov
-commands = pytest --cov-report term-missing --cov-config=pyproject.toml --cov-fail-under=97 --cov=equine_webapp tests {posargs: -n auto --maxprocesses=4}
+commands = pytest --cov-report term-missing --cov-config=pyproject.toml --cov-fail-under=97 --cov=equine_webapp {posargs}
 
 
 [testenv:pyright]

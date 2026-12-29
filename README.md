@@ -30,7 +30,7 @@ Our data and analysis script can be found in this release: https://github.com/mi
 
 You can install and run the equine-webapp as a command in your terminal with python. These commands create a new conda environment, activate the environment, install [equine-webapp from PyPI](https://pypi.org/project/equine-webapp/), and start the equine-webapp which will be available at `localhost:8080`.
 ```
-conda create --name my-environment-name python=3.10
+conda create --name my-environment-name python=3.12
 conda activate my-environment-name
 pip install equine-webapp
 equine-webapp
@@ -63,7 +63,7 @@ npm run build
 4. Install the package locally from the root of the repo and run it
 ```
 ../
-conda create --name equine-webapp python=3.10
+conda create --name equine-webapp python=3.12
 conda activate equine-webapp
 pip install -e .
 equine-webapp
@@ -91,7 +91,7 @@ npm run test
 
 Create a new Anaconda environment, activate it, install the requirements, and start the dev server
 ```
-conda create --name equine-webapp python=3.10
+conda create --name equine-webapp python=3.12
 conda activate equine-webapp
 pip install -r requirements.txt
 python start_dev_server.py
