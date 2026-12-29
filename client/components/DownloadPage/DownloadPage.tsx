@@ -23,7 +23,7 @@ function DownloadPage() {
   const dispatch = useAppDispatch()
   const serverUrl = useAppSelector(state => state.uiSettings.serverUrl)
 
-  const { data:modelsData, error:modelsError } = useModelsQuery({extension: ""})
+  const { data:modelsData, error:modelsError } = useModelsQuery({})
 
   useEffect(() => setDocumentTitle("Download"), [])
   useEffect(() => {

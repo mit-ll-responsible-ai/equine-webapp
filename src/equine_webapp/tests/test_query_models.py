@@ -9,14 +9,13 @@ from equine_webapp.tests.train_model_for_testing import TEST_MODEL_CONFIG
 def test_query_models(client):
     response = client.post("/graphql", json={
         "query": """
-            query QueryModels($extension:String!) {
-              models(extension: $extension) {
+            query QueryModels {
+              models {
                 name
                 lastModified
               }
             }
         """,
-        "variables": {"extension": ".eq"},
     })
     results = response.json["data"]["models"]
 

@@ -1,0 +1,221 @@
+# Copyright (c) 2026 Massachusetts Institute of Technology
+# SPDX-License-Identifier: MIT
+import os
+
+import equine as eq
+import pandas as pd
+import pytest
+import torch
+
+from equine_webapp.graphql.mutation_resolvers import index_labels
+from equine_webapp.tests.utils import (
+    assert_labels_are_consistent, get_summary, make_blobs, post_graphql, upload, upload_dataset
+)
+from equine_webapp.utils import SERVER_CONFIG, load_model
+
+START_TRAINING = """
+    mutation Test(
+      $newModelName: String!, $trainModelType: String!, $sampleFilenames: [String!]!, $episodes: Int!,
+      $hiddenSizes: [Int!]! = [16], $activation: String!, $embOutDim: Int! = 0, $supportSize: Int
+    ) {
+      startTraining(
+        newModelName: $newModelName, trainModelType: $trainModelType, sampleFilenames: $sampleFilenames,
+        episodes: $episodes, hiddenSizes: $hiddenSizes, activation: $activation, embOutDim: $embOutDim,
+        supportSize: $supportSize
+      ) { success }
+    }
+"""
+
+
+def upload_training_data(client, filename, X, Y):
+    if filename.endswith(".pt"):
+        upload_dataset(client, filename, X, Y)
+    else:
+        content = pd.DataFrame(X.numpy()).assign(labels=Y.numpy()).to_csv(index=False).encode()
+        assert upload(client, "uploadFile", filename, content)["data"]["uploadFile"]["success"]
+
+
+def start_training(client, model_type, filename, **variables):
+    return post_graphql(client, START_TRAINING, **{
+        "newModelName": "trained",
+        "trainModelType": model_type,
+        "sampleFilenames": [filename],
+        "episodes": 100,
+        "activation": "relu",
+        **variables,
+    })
+
+
+def refusal(client, model_type, filename, **variables):
+    return start_training(client, model_type, filename, **variables)["errors"][0]["message"]
+
+
+@pytest.mark.parametrize("model_type", ["EquineProtonet", "EquineGP"])
+@pytest.mark.parametrize("labels, filename", [([1, 2, 3], "train.csv"), ([0, 2, 5], "train.pt")])
+def test_a_trained_model_answers_with_the_labels_of_the_data(client, model_type, labels, filename):
+    X, Y = make_blobs(labels, [100, 100, 100])
+    upload_training_data(client, filename, X, Y)
+    assert start_training(client, model_type, filename)["data"]["startTraining"]["success"]
+
+    names = [str(label) for label in labels]
+    true_names = [str(label) for label in Y.tolist()]
+    assert assert_labels_are_consistent(client, "trained.eq", X, true_names) == names
+
+    summary = get_summary(client, "trained.eq")
+    assert summary["modelType"] == model_type
+    num_examples = 80 if model_type == "EquineProtonet" else 100 # an EquineProtonet calibrates on the rest
+    assert summary["numTrainExamples"] == [{"label": name, "numExamples": num_examples} for name in names]
+
+
+@pytest.mark.parametrize("model_type", ["EquineProtonet", "EquineGP"])
+def test_whole_number_features_train(client, model_type):
+    X, Y = make_blobs([0, 1], [50, 50])
+    upload_dataset(client, "train.pt", (10 * X).long(), Y)
+    assert start_training(client, model_type, "train.pt", episodes=1)["data"]["startTraining"]["success"]
+
+
+def test_the_embedding_network_follows_the_request(client):
+    X, Y = make_blobs([0, 1, 2], [50, 50, 50])
+    upload_dataset(client, "train.pt", X, Y)
+
+    start_training(
+        client, "EquineProtonet", "train.pt", episodes=1, hiddenSizes=[8, 4], activation="tanh", embOutDim=5, supportSize=7
+    )
+    model = load_model("trained")
+    assert eq.embedding_recipe(model.embedding_model) == {
+        "builder": "equine.mlp",
+        "kwargs": {"in_features": 3, "hidden_sizes": [8, 4], "out_features": 5, "activation": "tanh"},
+    }
+    assert [len(examples) for examples in model.get_support().values()] == [7, 7, 7]
+
+
+def test_the_defaults_of_training(client):
+    X, Y = make_blobs([0, 1], [50, 50])
+    upload_dataset(client, "train.pt", X, Y)
+
+    for model_type, support_size in [("EquineProtonet", 25), ("EquineGP", 10)]:
+        response = post_graphql(client, """
+            mutation Test($trainModelType: String!) {
+              startTraining(
+                newModelName: "trained", trainModelType: $trainModelType, sampleFilenames: ["train.pt"], episodes: 1
+              ) { success }
+            }
+        """, trainModelType=model_type)
+        assert response["data"]["startTraining"]["success"]
+        model = load_model("trained")
+        assert eq.embedding_recipe(model.embedding_model)["kwargs"] == {
+            "in_features": 3, "hidden_sizes": [64, 64], "out_features": 3, "activation": "relu"
+        }
+        assert [len(examples) for examples in model.get_support().values()] == [support_size, support_size]
+
+
+def test_an_equine_gp_trains_on_few_rows(client):
+    X, Y = make_blobs([0, 1], [6, 5])
+    upload_dataset(client, "train.pt", X, Y)
+    assert start_training(client, "EquineGP", "train.pt", episodes=1)["data"]["startTraining"]["success"]
+
+
+def test_several_files_are_joined(client):
+    X, Y = make_blobs([1, 2, 3], [40, 40, 40])
+    upload_training_data(client, "first.csv", X[:60], Y[:60])
+    upload_training_data(client, "second.pt", X[60:], Y[60:])
+    start_training(client, "EquineGP", "", sampleFilenames=["first.csv", "second.pt"], episodes=1)
+    assert [count["numExamples"] for count in get_summary(client, "trained.eq")["numTrainExamples"]] == [40, 40, 40]
+
+
+def test_training_again_under_a_name_replaces_the_model(client):
+    for labels in ([0, 1], [7, 8, 9]):
+        X, Y = make_blobs(labels, [40] * len(labels))
+        upload_dataset(client, "train.pt", X, Y)
+        start_training(client, "EquineGP", "train.pt", episodes=1)
+        names = [count["label"] for count in get_summary(client, "trained.eq")["numTrainExamples"]]
+        assert names == [str(label) for label in labels]
+
+
+@pytest.mark.parametrize("name", ["../escaped", "a/b", ""])
+def test_a_model_name_with_a_path_is_refused(client, name):
+    upload_dataset(client, "train.pt", *make_blobs([0, 1], [10, 10]))
+    message = refusal(client, "EquineGP", "train.pt", newModelName=name, episodes=1)
+    assert "is not a file name" in message or "has no name" in message
+    assert not os.path.exists(os.path.join(SERVER_CONFIG.OUTPUT_FOLDER, "escaped.eq"))
+
+
+def test_a_small_class_is_named_by_its_label(client):
+    upload_dataset(client, "train.pt", *make_blobs([1, 2, 7], [50, 50, 20]))
+    message = refusal(client, "EquineProtonet", "train.pt")
+    assert message == (
+        "Class 7 has 16 training example(s) after a fifth of its examples is set aside for calibration; "
+        "it needs at least 26."
+    )
+
+
+def test_a_class_of_equal_examples_is_explained(client):
+    upload_dataset(client, "train.pt", torch.eye(3).repeat_interleave(60, 0), torch.tensor([4, 5, 6]).repeat_interleave(60))
+    assert refusal(client, "EquineProtonet", "train.pt", episodes=1) == (
+        "The examples of class 4 are too much alike to learn how unusual a new one is. "
+        "Add rows with other values to that class."
+    )
+
+
+@pytest.mark.parametrize("model_type, argument, value, reason", [
+    ("EquineProtonet", "supportSize", 1, "The support size (supportSize) is 1. Give at least 2 for an EquineProtonet"),
+    ("EquineGP", "supportSize", 0, "The support size (supportSize) is 0. Give at least 1 for an EquineGP"),
+    ("EquineProtonet", "embOutDim", -1, "(embOutDim) is -1. Give at least 1 for an EquineProtonet, or 0 for automatic."),
+    ("EquineGP", "embOutDim", 2, "(embOutDim) is 2. Give at least 3 for an EquineGP, or 0 for automatic."),
+    ("EquineGP", "hiddenSizes", [8, 0], "(hiddenSizes) must be at most 64 whole numbers above 0"),
+    ("EquineGP", "hiddenSizes", [4] * 65, "(hiddenSizes) must be at most 64 whole numbers above 0"),
+    ("EquineGP", "newModelName", "a" * 300, "takes 303 bytes"),
+])
+def test_arguments_are_checked_before_the_data_is_read(client, model_type, argument, value, reason):
+    assert reason in refusal(client, model_type, "missing.pt", **{argument: value})
+
+
+@pytest.mark.parametrize("content, reason", [
+    (b"0,1\n1.0,2.0\n", "has no 'labels' column"),
+    (b"0,1,labels\n1.0,2.0,0.5\n", "one is 0.5"),
+    (b"0,1,labels\n1.0,2.0,1\n1.0,2.0,\n", "one is nan"),
+    (b"0,1,labels\n1.0,2.0,4\n", "All the training data has the label 4"),
+])
+def test_unusable_csv_files_are_explained(client, content, reason):
+    upload(client, "uploadFile", "bad.csv", content)
+    assert reason in refusal(client, "EquineGP", "bad.csv")
+
+
+@pytest.mark.parametrize("tensors, reason", [
+    ([torch.ones(4, 2)], "has no labels"),
+    ([torch.ones(4), torch.arange(4)], "has shape (4,)"),
+    ([torch.ones(4, 1, 2, 2), torch.arange(4)], "has shape (4, 1, 2, 2)"),
+    ([torch.ones(4, 2), torch.eye(4)], "The labels have shape (4, 4)"),
+])
+def test_unusable_datasets_are_explained(client, tensors, reason):
+    upload_dataset(client, "bad.pt", *tensors)
+    assert reason in refusal(client, "EquineGP", "bad.pt")
+
+
+def test_other_bad_requests_are_explained(client):
+    upload_dataset(client, "train.pt", *make_blobs([0, 1], [40, 40]))
+    upload_dataset(client, "wide.pt", torch.ones(4, 5), torch.arange(4))
+    upload(client, "uploadFile", "text.pt", b"not a tensor")
+
+    assert "relu" in refusal(client, "EquineGP", "train.pt", activation="step")
+    assert "Use 'EquineProtonet' or 'EquineGP'" in refusal(client, "Equine", "train.pt")
+    assert "Select at least one" in refusal(client, "EquineGP", "", sampleFilenames=[])
+    assert "holds more than tensors" in refusal(client, "EquineGP", "text.pt")
+    assert "(3,) in 'train.pt', (5,) in 'wide.pt'" in refusal(
+        client, "EquineGP", "", sampleFilenames=["train.pt", "wide.pt"]
+    )
+
+
+def test_index_labels():
+    for labels in (torch.tensor([5, 2, 2]), torch.tensor([5.0, 2.0, 2.0])):
+        indices, names = index_labels(labels)
+        assert indices.tolist() == [1, 0, 0]
+        assert names == ["2", "5"]
+    assert index_labels(torch.tensor([0, 2**53 - 1], dtype=torch.float64))[1] == ["0", "9007199254740991"]
+    with pytest.raises(ValueError, match=r"below 2\*\*53, and one is 1e\+20"):
+        index_labels(torch.tensor([0, 1e20, 3e20], dtype=torch.float64))
+
+
+def test_only_model_files_are_uploaded_as_models(client):
+    message = upload(client, "uploadModel", "embedding.jit", b"content")["errors"][0]["message"]
+    assert message == "'embedding.jit' is not a model file. Upload one whose name ends in .eq."

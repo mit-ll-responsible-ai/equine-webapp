@@ -1,12 +1,24 @@
 # Copyright (c) 2026 Massachusetts Institute of Technology
 # SPDX-License-Identifier: MIT
+import re
 import time
 import torch
 import equine as eq
+from equine.architectures import MAX_HIDDEN_LAYERS
 
 from equine_webapp.utils import SERVER_CONFIG, combine_data_files, get_class_names, get_file_path, get_run_path, load_model, save_upload
 
+# The support examples per class that startTraining keeps when the request does not say
+DEFAULT_SUPPORT_SIZES = {"EquineProtonet": 25, "EquineGP": 10}
+# The smallest values that each model type trains with
+TRAINING_MINIMUMS = {
+    "EquineProtonet": {"emb_out_dim": 1, "support_size": 2},
+    "EquineGP": {"emb_out_dim": 3, "support_size": 1},
+}
+
 def resolve_upload_model(_, info, model_file):
+    if not model_file.filename.endswith(SERVER_CONFIG.MODEL_EXT):
+        raise ValueError(f"'{model_file.filename}' is not a model file. Upload one whose name ends in {SERVER_CONFIG.MODEL_EXT}.")
     save_upload(model_file, SERVER_CONFIG.MODEL_FOLDER_PATH)
     return {"success" : True}
 
@@ -58,39 +70,88 @@ def resolve_run_inference(_, info, model_name, sample_filenames):
     }
 
 
-def resolve_train_model(_, info, episodes, sample_filenames, embed_model_name, new_model_name, train_model_type, emb_out_dim = 0):
-    model_file = embed_model_name if ".jit" in embed_model_name else embed_model_name + ".jit"
-    model_path = get_file_path(SERVER_CONFIG.MODEL_FOLDER_PATH, model_file)
+def resolve_train_model(_, info, episodes, sample_filenames, new_model_name, train_model_type, hidden_sizes, activation, emb_out_dim, support_size=None):
+    if train_model_type not in DEFAULT_SUPPORT_SIZES:
+        raise ValueError(f"Given train_model_type '{train_model_type}' is not valid. Use 'EquineProtonet' or 'EquineGP'.")
+    if support_size is None: support_size = DEFAULT_SUPPORT_SIZES[train_model_type]
+    minimums = TRAINING_MINIMUMS[train_model_type]
+    if support_size < minimums["support_size"]:
+        raise ValueError(f"The support size (supportSize) is {support_size}. Give at least {minimums['support_size']} for an {train_model_type}, or none for the default.")
+    if emb_out_dim != 0 and emb_out_dim < minimums["emb_out_dim"]:
+        raise ValueError(f"The embedding output dimension (embOutDim) is {emb_out_dim}. Give at least {minimums['emb_out_dim']} for an {train_model_type}, or 0 for automatic.")
+    if len(hidden_sizes) > MAX_HIDDEN_LAYERS or any(size < 1 for size in hidden_sizes):
+        raise ValueError(f"The hidden layer sizes (hiddenSizes) must be at most {MAX_HIDDEN_LAYERS} whole numbers above 0, such as 64, 64.")
+    if new_model_name.strip() == "":
+        raise ValueError("The new model has no name. Give it one.")
     save_path = get_file_path(SERVER_CONFIG.MODEL_FOLDER_PATH, new_model_name + SERVER_CONFIG.MODEL_EXT)
-    embed_model = torch.jit.load(model_path)
-    input_dtype = next(embed_model.parameters()).dtype
 
     sample_dataset = combine_data_files(sample_filenames, is_train=True)
+    X, Y = sample_dataset.dataset.tensors
+    if X.dim() != 2:
+        raise ValueError(f"The training data has shape {tuple(X.shape)}. Upload one row of features for each example.")
+    Y, label_names = index_labels(Y)
+    num_classes = len(label_names)
+    if num_classes < 2:
+        raise ValueError(f"All the training data has the label {label_names[0]}. Upload examples of at least 2 classes.")
 
-    X = sample_dataset.dataset.tensors[0].to(input_dtype)
-    Y = sample_dataset.dataset.tensors[1]
+    dataset = torch.utils.data.TensorDataset(X.to(torch.float32), Y)
+    if emb_out_dim == 0: emb_out_dim = max(num_classes, 3)
+    embed_model = eq.MLP(X.shape[1], hidden_sizes, emb_out_dim, activation)
 
-    dataset = torch.utils.data.TensorDataset(X, Y)
-    num_classes = len(torch.unique(Y))
-    if emb_out_dim == 0: emb_out_dim = num_classes
+    try:
+        if train_model_type == "EquineProtonet":
+            model = eq.EquineProtonet(embed_model, emb_out_dim, label_names=label_names)
+            model.train_model(
+                dataset,
+                num_episodes=episodes,
+                support_size=support_size,
+                way=min(3, num_classes),
+            )
+        else:
+            model = eq.EquineGP(embed_model, emb_out_dim, num_classes, label_names=label_names)
 
-    if train_model_type == "EquineProtonet":
-        model = eq.EquineProtonet(embed_model, emb_out_dim)
-        model.train_model(dataset, num_episodes=episodes)
-    elif train_model_type == "EquineGP":
-        model = eq.EquineGP(embed_model, emb_out_dim, num_classes)
+            loss_fn = torch.nn.CrossEntropyLoss()
+            optimizer = torch.optim.SGD(
+                model.parameters(),
+                lr=0.001,
+                momentum=0.9,
+                weight_decay=0.0001,
+            )
+            model.train_model(
+                dataset,
+                num_epochs=episodes,
+                loss_fn=loss_fn,
+                opt=optimizer,
+                batch_size=min(64, len(dataset)),
+                vis_support=True,
+                support_size=support_size,
+            )
+    except ValueError as error:
+        raise ValueError(explain_refusal(str(error), label_names)) from error
 
-        loss_fn = torch.nn.CrossEntropyLoss()
-        optimizer = torch.optim.SGD(
-            model.parameters(),
-            lr=0.001,
-            momentum=0.9,
-            weight_decay=0.0001,
-        )
-        model.train_model(dataset, num_epochs=episodes, loss_fn=loss_fn, opt=optimizer, vis_support=True, support_size=10)
-    else:
-        raise ValueError(f"Given train_model_type '{train_model_type}' is not valid.")
-    
     model.save(save_path)
 
     return {"success": True}
+
+
+def explain_refusal(message, label_names):
+    """Put a refusal from EQUINE's training into the terms of the uploaded data."""
+    # EQUINE numbers the classes; show the labels instead
+    message = re.sub(r"\b([Cc]lass) (\d+)\b", lambda match: f"{match[1]} {label_names[int(match[2])]}", message)
+    alike = re.match(r"(?:Every calibration example of|The OOD distances of) (class \S+) .*(?:same OOD distance|differ too little)", message)
+    if alike:
+        return f"The examples of {alike[1]} are too much alike to learn how unusual a new one is. Add rows with other values to that class."
+    return message.replace("after the calib_frac split", "after a fifth of its examples is set aside for calibration")
+
+
+def index_labels(labels):
+    """Replace labels by their class indices, 0 to C-1, and return them with the label of each class as text."""
+    if labels.dim() != 1:
+        raise ValueError(f"The labels have shape {tuple(labels.shape)}. Upload one whole number for each example.")
+    if labels.is_floating_point():
+        refused = labels[~((labels == labels.round()) & (labels.abs() < 2**53))]
+        if len(refused) > 0:
+            raise ValueError(f"The labels must be whole numbers below 2**53, and one is {refused[0].item()}. Give each class a whole number.")
+        labels = labels.long()
+    classes, indices = torch.unique(labels, return_inverse=True)
+    return indices, [str(label) for label in classes.tolist()]

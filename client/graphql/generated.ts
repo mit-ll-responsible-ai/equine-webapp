@@ -107,11 +107,13 @@ export type MutationRunInferenceArgs = {
 
 
 export type MutationStartTrainingArgs = {
-  embOutDim?: InputMaybe<Scalars['Int']['input']>;
-  embedModelName: Scalars['String']['input'];
+  activation?: Scalars['String']['input'];
+  embOutDim?: Scalars['Int']['input'];
   episodes: Scalars['Int']['input'];
+  hiddenSizes?: Array<Scalars['Int']['input']>;
   newModelName: Scalars['String']['input'];
-  sampleFilenames: Array<InputMaybe<Scalars['Upload']['input']>>;
+  sampleFilenames: Array<Scalars['String']['input']>;
+  supportSize?: InputMaybe<Scalars['Int']['input']>;
   trainModelType: Scalars['String']['input'];
 };
 
@@ -158,11 +160,6 @@ export type QueryGetPrototypeSupportEmbeddingsArgs = {
 
 export type QueryModelSummaryArgs = {
   modelName: Scalars['String']['input'];
-};
-
-
-export type QueryModelsArgs = {
-  extension?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -227,10 +224,11 @@ export type RunInferenceMutationVariables = Exact<{
 export type RunInferenceMutation = { __typename?: 'Mutation', runInference: { __typename?: 'RunPipelineResult', runId: number, version: string, samples: Array<{ __typename?: 'Sample', coordinates: Array<number>, ood: number, inputData: { __typename?: 'InputData', file?: string | null, dataIndex: number }, labels: Array<{ __typename?: 'PredictiveConfidence', label: string, confidence: number }> }> } };
 
 export type StartTrainingMutationVariables = Exact<{
-  embedModelName: Scalars['String']['input'];
+  activation: Scalars['String']['input'];
   episodes: Scalars['Int']['input'];
+  hiddenSizes: Array<Scalars['Int']['input']> | Scalars['Int']['input'];
   newModelName: Scalars['String']['input'];
-  sampleFilenames: Array<Scalars['Upload']['input']> | Scalars['Upload']['input'];
+  sampleFilenames: Array<Scalars['String']['input']> | Scalars['String']['input'];
   trainModelType: Scalars['String']['input'];
   embOutDim?: InputMaybe<Scalars['Int']['input']>;
 }>;
@@ -275,9 +273,7 @@ export type ModelSummaryQueryVariables = Exact<{
 
 export type ModelSummaryQuery = { __typename?: 'Query', modelSummary?: { __typename?: 'ModelSummaryType', dateTrained: string, lastModified: number, modelType: string, numTrainExamples: Array<{ __typename?: 'LabelExamplesType', label: string, numExamples: number }> } | null };
 
-export type ModelsQueryVariables = Exact<{
-  extension: Scalars['String']['input'];
-}>;
+export type ModelsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
 export type ModelsQuery = { __typename?: 'Query', models: Array<{ __typename?: 'Models', lastModified: number, name: string }> };
@@ -330,10 +326,11 @@ export const useRunInferenceMutation = <
       options
     );
 export const StartTrainingDocument = `
-    mutation StartTraining($embedModelName: String!, $episodes: Int!, $newModelName: String!, $sampleFilenames: [Upload!]!, $trainModelType: String!, $embOutDim: Int) {
+    mutation StartTraining($activation: String!, $episodes: Int!, $hiddenSizes: [Int!]!, $newModelName: String!, $sampleFilenames: [String!]!, $trainModelType: String!, $embOutDim: Int) {
   startTraining(
-    embedModelName: $embedModelName
+    activation: $activation
     episodes: $episodes
+    hiddenSizes: $hiddenSizes
     newModelName: $newModelName
     sampleFilenames: $sampleFilenames
     trainModelType: $trainModelType
@@ -466,8 +463,8 @@ export const useModelSummaryQuery = <
       options
     );
 export const ModelsDocument = `
-    query Models($extension: String!) {
-  models(extension: $extension) {
+    query Models {
+  models {
     lastModified
     name
   }
@@ -477,11 +474,11 @@ export const useModelsQuery = <
       TData = ModelsQuery,
       TError = unknown
     >(
-      variables: ModelsQueryVariables,
+      variables?: ModelsQueryVariables,
       options?: UseQueryOptions<ModelsQuery, TError, TData>
     ) =>
     useQuery<ModelsQuery, TError, TData>(
-      ['Models', variables],
+      variables === undefined ? ['Models'] : ['Models', variables],
       fetcher<ModelsQuery, ModelsQueryVariables>(ModelsDocument, variables),
       options
     );

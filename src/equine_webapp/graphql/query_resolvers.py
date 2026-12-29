@@ -14,11 +14,9 @@ import os
 
 from equine_webapp.utils import SERVER_CONFIG, get_support_example_from_data_index, get_sample_from_data_index, get_class_names, get_model_path, load_model
 
-def resolve_available_models(_, info, extension):
-    model_folder = os.path.join(os.getcwd(), SERVER_CONFIG.MODEL_FOLDER_PATH)
-
-    filter_extension = extension if extension else SERVER_CONFIG.MODEL_EXT
-    model_files = sorted([x for x in os.listdir(model_folder) if filter_extension in x])
+def resolve_available_models(_, info):
+    model_folder = SERVER_CONFIG.MODEL_FOLDER_PATH
+    model_files = sorted([x for x in os.listdir(model_folder) if x.endswith(SERVER_CONFIG.MODEL_EXT)])
 
     request_data = []
     for file_name in model_files:
