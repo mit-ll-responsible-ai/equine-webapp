@@ -39,8 +39,9 @@ test("files are removed and labels are selected with buttons", async () => {
   const setSampleFiles = vi.fn(), setFilters = vi.fn()
   const page = await render(<>
     <UploadSampleFiles sampleFiles={[new File([], "a.csv")]} setSampleFiles={setSampleFiles} title="Upload"/>
-    <Filters classCounts={{C1: 2}} filters={[]} labels={["C1"]} setFilters={setFilters} toggleFilter={() => {}}/>
+    <Filters classCounts={{C1: {IN_DISTRO_CONFIDENT: 2, CLASS_CONFUSION: 0, OOD: 0}}} filters={[]} labels={["C1"]} setFilters={setFilters} toggleFilter={() => {}}/>
   </>)
+  expect(Array.from(page.querySelectorAll("[role=group]")).map(g => g.getAttribute("aria-label"))).toStrictEqual(["Verdict", "Most likely class"])
   const names = ["Remove a.csv", "Select All", "Deselect All"]
   const buttons = Array.from(page.querySelectorAll("button"))
   expect(buttons.map(b => b.getAttribute("aria-label") || b.textContent)).toStrictEqual(names)

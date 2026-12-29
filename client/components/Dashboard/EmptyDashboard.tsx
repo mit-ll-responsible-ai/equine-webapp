@@ -62,8 +62,12 @@ export default function EmptyDashboard() {
             // else if(!isValidVersion(data.version, packageJson.version)) {
             //   throw new Error(`The uploaded file has a version ${data.version} which is incompatible with the current app version ${packageJson.version}`)
             // }
+            const indexWithoutClasses = data.samples.findIndex(s => Object.keys(s.classProbabilities).length === 0)
             if(data.samples.length === 0) {
               throw new Error("The uploaded file has no data")
+            }
+            else if(indexWithoutClasses >= 0) {
+              throw new Error(`Sample ${indexWithoutClasses + 1} of the uploaded file has no class probabilities. Download the data again from the dashboard, or delete this sample from the file.`)
             }
             else { //parsed data successfully
               if(data.version !== packageJson.version) {

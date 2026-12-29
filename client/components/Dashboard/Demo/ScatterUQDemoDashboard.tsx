@@ -9,11 +9,10 @@ import type { ClassProbabilitiesType, InputDataType, SampleType } from "@/redux/
 
 import { GetPrototypeSupportEmbeddingsQuery } from "@/graphql/generated"
 
-import useFilters, { sampleMatchesFilters } from "@/hooks/useFilters"
+import useFilters, { getFilterLabels, sampleMatchesFilters } from "@/hooks/useFilters"
 
 import ControlBar from "@/components/ControlBar/ControlBar"
 import Filters from "@/components/Filters/Filters"
-import InfoTooltip from "@/components/InfoTooltip/InfoTooltip"
 import SamplesBarChart from "@/components/SamplesBarChart/SamplesBarChart"
 import ScatterUQ from "@/components/ScatterUQ/ScatterUQ"
 import { FeatureDataQuery, ScatterUQDataProps, StructuredDimRedOutputType } from "@/components/ScatterUQ/types"
@@ -190,12 +189,13 @@ export default function ScatterUQDemoDashboard() {
   }, [processedClassesProbabilities, scatterUqData])
 
 
-  const { classCounts, labels } = useMemo(() => getClassCounts(processedClassesProbabilities), [processedClassesProbabilities])
+  const classCounts = useMemo(() => getClassCounts(globalUmapData.samples, processedClassesProbabilities), [processedClassesProbabilities, globalUmapData.samples])
+  const labels = useMemo(() => getFilterLabels(globalUmapData.samples), [globalUmapData.samples])
 
   const { filters, setFilters, toggleFilter } = useFilters(labels)
 
   
-  const filteredTableData = scatterUqData.filter(({processedClassesProbabilities},i) => sampleMatchesFilters(filters, processedClassesProbabilities[0]))
+  const filteredTableData = scatterUqData.filter(({processedClassesProbabilities, samples}) => sampleMatchesFilters(filters, samples[0], processedClassesProbabilities[0]))
 
 
   return (
@@ -226,21 +226,14 @@ export default function ScatterUQDemoDashboard() {
       </div>
 
       <div className="box">
-        <h3>
-          Number of Samples in Each Label &nbsp;
-          <InfoTooltip placement="top" tooltipContent="This chart shows the breakdown of samples-per-label based on the above confidence thresholds."/>
-        </h3>
-        <SamplesBarChart
-          labels={labels}
-          processedClassesProbabilities={processedClassesProbabilities}
-          samples={globalUmapData.samples}
-        />
+        <SamplesBarChart classCounts={classCounts} modelType={MODEL_TYPE}/>
       </div>
 
       <Filters
         classCounts={classCounts}
         filters={filters}
         labels={labels}
+        modelType={MODEL_TYPE}
         setFilters={setFilters}
         toggleFilter={toggleFilter}
       />

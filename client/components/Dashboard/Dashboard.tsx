@@ -17,10 +17,9 @@ import ControlBar from "@/components/ControlBar/ControlBar"
 import EmptyDashboard, { DashboardDataType } from "./EmptyDashboard"
 import Filters from "@/components/Filters/Filters"
 import FilteredTable from "@/components/FilteredTable/FilteredTable"
-import InfoTooltip from "@/components/InfoTooltip/InfoTooltip"
 import SamplesBarChart from "@/components/SamplesBarChart/SamplesBarChart"
 
-import useFilters, { sampleMatchesFilters } from "@/hooks/useFilters"
+import useFilters, { getFilterLabels, sampleMatchesFilters } from "@/hooks/useFilters"
 
 import { downloadStringAsFile } from "@/utils/downloadFile"
 import getLocalStorageItem from "@/utils/localStorage/getLocalStorageItem"
@@ -75,7 +74,8 @@ function DashboardContent() {
     classConfidenceThreshold,
     inDistributionThreshold,
   ),[classConfidenceThreshold,inDistributionThreshold,samples])
-  const { classCounts, labels } = useMemo(() => getClassCounts(processedClassesProbabilities), [processedClassesProbabilities])
+  const classCounts = useMemo(() => getClassCounts(samples, processedClassesProbabilities), [processedClassesProbabilities, samples])
+  const labels = useMemo(() => getFilterLabels(samples), [samples])
   
   const { filters, setFilters, toggleFilter } = useFilters(labels)
 
@@ -126,7 +126,7 @@ function DashboardContent() {
       sample,
       processedClassProbabilities: processedClassesProbabilities[i],
     })).filter(
-      ({sample, processedClassProbabilities}) => sampleMatchesFilters(filters, processedClassProbabilities)
+      ({sample, processedClassProbabilities}) => sampleMatchesFilters(filters, sample, processedClassProbabilities)
     ).map(
       //we want to run getPlotDataForSample here, once for each sample,
       //because it's used for each local plot and for the global plot
@@ -178,21 +178,14 @@ function DashboardContent() {
         </div>
 
         <div className="box">
-          <h3>
-            Number of Samples in Each Label &nbsp;
-            <InfoTooltip placement="top" tooltipContent="This chart shows the breakdown of samples-per-label based on the above confidence thresholds."/>
-          </h3>
-          <SamplesBarChart
-            labels={labels}
-            processedClassesProbabilities={processedClassesProbabilities}
-            samples={samples}
-          />
+          <SamplesBarChart classCounts={classCounts} modelType={modelType}/>
         </div>
 
         <Filters
           classCounts={classCounts}
           filters={filters}
           labels={labels}
+          modelType={modelType}
           setFilters={setFilters}
           toggleFilter={toggleFilter}
         />

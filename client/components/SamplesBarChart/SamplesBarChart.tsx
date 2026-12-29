@@ -1,79 +1,65 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
-import React, { useMemo } from "react"
-import { ColumnChart } from 'react-chartkick';
-
-import type { ClassProbabilitiesType, SampleType } from "@/redux/inferenceSettings"
-import { useAppSelector } from "@/redux/reduxHooks";
-
-import { darkModeLibraryOptions } from "@/utils/chartkick"
-import useOodThresholds from "@/hooks/useOodThresholds";
-import useGetColorFromLabel from "@/hooks/useGetColorFromLabel";
-
-import processStackData from "./processStackData"
+import { ClassCounts, countClass, countVerdict } from "@/components/Dashboard/getClassCounts"
+import InfoTooltip from "@/components/InfoTooltip/InfoTooltip"
+import Verdict from "@/components/Verdict/Verdict"
+import VerdictHelp from "@/components/Verdict/VerdictHelp"
+import { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition"
 
 import styles from "./SamplesBarChart.module.scss"
+import verdictStyles from "@/components/Verdict/Verdict.module.scss"
 
 type Props = {
-  labels: string[],
-  processedClassesProbabilities: ClassProbabilitiesType[],
-  samples: SampleType[],
+  classCounts: ClassCounts,
+  modelType?: string,
 }
 
+const CONDITIONS = Object.values(SAMPLE_CONDITIONS)
 
-const SamplesBarChart = ({
-  labels,
-  processedClassesProbabilities,
-  samples,
-}:Props) => {
-  const darkMode = useAppSelector(state => state.uiSettings.darkMode)
-
-  const getColorFromLabel = useGetColorFromLabel()
-  const oodThresholds = useOodThresholds()
-
-  const borderColor = useMemo(
-    () => labels.map(l => getColorFromLabel(l)),
-    [labels, getColorFromLabel]
-  )
-
-  const stackData = useMemo(
-    () => processStackData(oodThresholds, processedClassesProbabilities, samples),
-    [oodThresholds, processedClassesProbabilities, samples]
-  )
-
+/** A table of the number of samples for each most likely class and verdict, with a bar in each row */
+export default function SamplesBarChart({classCounts, modelType}: Props) {
+  const largestCount = Math.max(...Object.values(classCounts).map(countClass))
 
   return (
-    <div aria-label="Bar chart of the number of samples in each label. The label filters list the same numbers." className={styles.samplesBarChartContainer} role="img">
-      <div className={styles.legend}>
-        {labels.map(l => {
-          const color = getColorFromLabel(l)
-          return (
-            <React.Fragment key={l}>
-              <span className={styles.labelColorBox} style={{backgroundColor: color}}></span> <span>{l}</span>
-            </React.Fragment>
-          )
-        })}
-      </div>
-      
-      <ColumnChart
-        data={stackData}
-        dataset={{
-          backgroundColor: (d: any) => getColorFromLabel(labels[d.dataIndex], oodThresholds[d.datasetIndex]), 
-          borderColor,
-        }}
-        legend={false}
-        library={{
-          ...(darkMode ? darkModeLibraryOptions : {}),
-          // onClick: (e: React.MouseEvent, element:any) => {
-          //   onClickBar(e, element, labels)
-          // },
-        }}
-        stacked
-        xtitle={'Labels'}
-        ytitle={'# of Samples'}
-      />
-    </div>
+    <>
+      <h3>
+        Number of Samples in Each Class &nbsp;
+        <InfoTooltip placement="top" tooltipContent={<VerdictHelp modelType={modelType}/>}/>
+      </h3>
+
+      <table className={styles.samplesBarChart}>
+        <thead>
+          <tr>
+            <th scope="col">Most Likely Class</th>
+            <td aria-hidden/>
+            {CONDITIONS.map(condition => <th key={condition} scope="col"><Verdict condition={condition} modelType={modelType}/></th>)}
+          </tr>
+        </thead>
+
+        <tbody>
+          {Object.entries(classCounts).map(([label, counts]) => (
+            <tr key={label}>
+              <th scope="row">{label}</th>
+              <td aria-hidden>
+                <div className={styles.bars}>
+                  {CONDITIONS.filter(condition => counts[condition] > 0).map(condition => (
+                    <span key={condition} className={`${verdictStyles.bar} ${verdictStyles[condition]}`} style={{width: `${100*counts[condition]/largestCount}%`}}/>
+                  ))}
+                </div>
+              </td>
+              {CONDITIONS.map(condition => <td key={condition}>{counts[condition]}</td>)}
+            </tr>
+          ))}
+        </tbody>
+
+        <tfoot>
+          <tr>
+            <th scope="row">All classes</th>
+            <td aria-hidden/>
+            {CONDITIONS.map(condition => <td key={condition}>{countVerdict(classCounts, condition)}</td>)}
+          </tr>
+        </tfoot>
+      </table>
+    </>
   )
 }
-
-export default SamplesBarChart

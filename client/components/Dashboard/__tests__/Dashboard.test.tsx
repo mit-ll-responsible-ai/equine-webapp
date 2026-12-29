@@ -1,0 +1,93 @@
+// Copyright (c) 2026 Massachusetts Institute of Technology
+// SPDX-License-Identifier: MIT
+import { act } from "react-dom/test-utils"
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import { setModelName, setSamples } from "@/redux/inferenceSettings"
+import store from "@/redux/store"
+import { change, render } from "@/utils/__tests__/render"
+
+import Dashboard from "../Dashboard"
+import EmptyDashboard from "../EmptyDashboard"
+
+const [CONFIDENT, BETWEEN, MARKED] = [[0.9, 0.1, 0], [0.4, 0.5, 0], [0.1, 0.9, 0.97]].map(([Boot, Bag, ood], dataIndex) => (
+  {classProbabilities: {Boot, Bag}, coordinates: [dataIndex], inputData: {dataIndex}, ood}
+))
+
+let modelType: string
+let summary: () => Promise<unknown> //the summary is sent after this
+beforeEach(() => {
+  modelType = "EquineProtonet"
+  summary = () => Promise.resolve()
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
+  vi.stubGlobal("fetch", async (_: string, {body}: {body: string}) => {
+    const {query} = JSON.parse(body)
+    if(query.includes("GetPrototypeSupportEmbeddings")) return answer({getPrototypeSupportEmbeddings: ["Boot", "Bag"].map(label => ({label, prototype: [0], trainingExamples: []}))})
+    if(query.includes("ModelSummary")) return summary().then(() => answer({modelSummary: {modelType}}))
+    return new Promise(() => {}) //the plots keep loading
+  })
+  store.dispatch(setModelName("m.eq"))
+  store.dispatch(setSamples([CONFIDENT, BETWEEN, MARKED]))
+})
+afterEach(() => localStorage.clear())
+const answer = (data: any) => new Response(JSON.stringify({data}))
+
+async function openDashboard() {
+  const page = await render(<Dashboard/>)
+  await vi.waitFor(() => expect(page.querySelector("h2")).not.toBeNull())
+  return page
+}
+const slider = (page: HTMLElement, name: string) => page.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)
+
+const wait = (ms: number) => act(async () => { await new Promise(resolve => setTimeout(resolve, ms)) })
+const label = (page: HTMLElement, text: string) => Array.from(page.querySelectorAll("label")).find(l => l.textContent?.trim()===text)
+
+test.each([["EquineProtonet", "Unfamiliar"], ["EquineGP", "Spread over classes"]])("the samples of an %s that reach the tolerance are marked as %s", async (type, name) => {
+  modelType = type
+  const page = await openDashboard()
+  expect(label(page, `${name} (1)`)).toBeDefined()
+  expect(Array.from(page.querySelectorAll("h4")).map(h => h.textContent?.trim())).toContain(`${name}: Bag?`)
+})
+
+test("no verdict has a name before the type of the model is known", async () => {
+  let send = () => {}
+  summary = () => new Promise<void>(resolve => { send = resolve })
+  const page = await render(<Dashboard/>)
+  await wait(50)
+  expect(page.textContent).toBe("Loading...")
+  await act(async () => send())
+  await vi.waitFor(() => expect(label(page, "Unfamiliar (1)")).toBeDefined())
+})
+
+test("the verdict is Outlier, without a long wait, if the summary fails", async () => {
+  summary = () => Promise.reject(new Error("no summary"))
+  expect(label(await openDashboard(), "Outlier (1)")).toBeDefined()
+})
+
+test("a class with the name of a verdict has a filter of its own", async () => {
+  store.dispatch(setSamples([CONFIDENT, MARKED].map(({classProbabilities: {Boot, Bag}, ...sample}) => ({...sample, classProbabilities: {OOD: Boot, Bag}}))))
+  const page = await openDashboard()
+  await act(async () => label(page, "OOD (1)")?.click())
+  expect([label(page, "OOD (1)"), label(page, "Unfamiliar (1)")].map(l => l?.control).map(c => (c as HTMLInputElement).checked)).toStrictEqual([false, true])
+  expect(page.textContent).toContain("Total Records: 1")
+})
+
+test("an uploaded sample without classes is refused with a way to repair the file", async () => {
+  const page = await render(<EmptyDashboard/>)
+  const input = page.querySelector<HTMLInputElement>("input[type=file]")!
+  const data = {modelName: "m.eq", runId: 1, samples: [CONFIDENT, {...MARKED, classProbabilities: {}}], version: "0.1.0"}
+  Object.defineProperty(input, "files", {value: [new File([JSON.stringify(data)], "data.json")]})
+  await act(async () => input.dispatchEvent(new Event("change", {bubbles: true})))
+  await vi.waitFor(() => expect(store.getState().modal.body).toBe("Sample 2 of the uploaded file has no class probabilities. Download the data again from the dashboard, or delete this sample from the file."))
+})
+
+test("the filters stay when a threshold changes", async () => {
+  const page = await openDashboard()
+  await change(slider(page, "Class Confidence Threshold"), "70")
+  await vi.waitFor(() => expect(label(page, "Confident (1)")).toBeDefined())
+  await act(async () => label(page, "Confident (1)")?.click())
+  expect(page.textContent).toContain("Total Records: 2")
+  await change(slider(page, "Class Confidence Threshold"), "40")
+  await vi.waitFor(() => expect(label(page, "Confident (2)")).toBeDefined())
+  expect(page.textContent).toContain("Total Records: 1")
+})

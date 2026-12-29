@@ -2,9 +2,6 @@
 // SPDX-License-Identifier: MIT
 import React, { useCallback, useEffect, useState } from "react"
 
-import { useAppDispatch, useAppSelector } from "@/redux/reduxHooks"
-import { toggleOodColorMode } from "@/redux/uiSettings"
-
 import InfoTooltip from "@/components/InfoTooltip/InfoTooltip"
 import { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition"
 import getOutlierScoreText from "@/utils/getOutlierScoreText"
@@ -30,9 +27,6 @@ const ControlBar = (props: Props) => {
     inDistributionThreshold: initialInDistributionThreshold,
     modelType,
   } = props
-
-  const dispatch = useAppDispatch()
-  const oodColorMode = useAppSelector(state => state.uiSettings.oodColorMode)
 
   const [classConfidenceThreshold, setClassConfidenceThreshold] = useState<number>(initialClassConfidenceThreshold)
   const [inDistributionThreshold, setInDistributionThreshold] = useState<number>(initialInDistributionThreshold)
@@ -80,16 +74,6 @@ const ControlBar = (props: Props) => {
             />
             &nbsp; {inDistributionThreshold}%
           </span>
-
-          <div>
-            <label htmlFor="oodColorCheckbox"><b>Enable Outlier Color Scale:</b></label>&nbsp;
-            <input
-              checked={oodColorMode}
-              id="oodColorCheckbox"
-              onChange={e => dispatch(toggleOodColorMode())}
-              type="checkbox"
-            />
-          </div>
         </div>
 
         <br/>

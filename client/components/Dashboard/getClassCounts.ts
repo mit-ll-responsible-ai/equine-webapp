@@ -1,41 +1,40 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
-import { ClassProbabilitiesType } from "@/redux/inferenceSettings"
+import { ClassProbabilitiesType, SampleType } from "@/redux/inferenceSettings"
+import determineSampleCondition, { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition"
+import getMostLikelyClass from "@/utils/getMostLikelyClass"
 
-export type LabelCounter = {[label:string]: number}
+type VerdictCounts = {[condition in SAMPLE_CONDITIONS]: number}
+export type ClassCounts = {[label:string]: VerdictCounts}
 
 /**
- * Given an array of samples, return the labels encountered and the classCounts object
- * @param samples array of samples
- * @returns       {
- *   classCounts: { C1: 4, C2: 5, ... },
- *   labels: ["C1", "C2", ...]
- * }
+ * Count the samples of each condition for each class
+ * @param samples                       array of samples
+ * @param processedClassesProbabilities the processed class probabilities of each sample
+ * @returns                             the counts of each class that the samples have. A sample counts for its most likely class
  */
-export default function getClassCounts(processedClassesProbabilities:ClassProbabilitiesType[]) {
-  const classCounts:LabelCounter = {} //initialize an empty counter
+export default function getClassCounts(samples: SampleType[], processedClassesProbabilities: ClassProbabilitiesType[]) {
+  const classCounts:ClassCounts = {} //initialize an empty counter
 
-  processedClassesProbabilities.forEach((thresholds:ClassProbabilitiesType) => { //for each sample
-    for(const label in thresholds) { //for each label in this sample
-      initLabelInCounter(label, classCounts) //initialize the count if necessary
-
-      //if we are confident about this label
-      if(thresholds[label] === 1) {
-        classCounts[label]++ //increment this label count
+  samples.forEach((sample, i) => { //for each sample
+    for(const label in sample.classProbabilities) { //for each class in this sample
+      if(classCounts[label] === undefined) { //if we have not encountered this class yet
+        classCounts[label] = {IN_DISTRO_CONFIDENT: 0, CLASS_CONFUSION: 0, OOD: 0}
       }
     }
+
+    classCounts[getMostLikelyClass(sample)][determineSampleCondition(processedClassesProbabilities[i])]++
   })
 
-  const labels:string[] = Object.keys(classCounts) //get the labels as an array of strings
-
-  return {
-    classCounts,
-    labels,
-  }
+  return classCounts
 }
 
-function initLabelInCounter(label:string, counter: LabelCounter) {
-  if(counter[label] === undefined) { //if we have not encountered this label yet
-    counter[label] = 0 //initialize the count to 0
-  }
+/** @returns the number of samples of a class, given its counts */
+export function countClass(counts: VerdictCounts) {
+  return Object.values(counts).reduce((sum, count) => sum + count, 0)
+}
+
+/** @returns the number of samples of this condition in all classes */
+export function countVerdict(classCounts: ClassCounts, condition: SAMPLE_CONDITIONS) {
+  return Object.values(classCounts).reduce((sum, counts) => sum + counts[condition], 0)
 }

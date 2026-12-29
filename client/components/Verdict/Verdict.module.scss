@@ -1,25 +1,37 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
-.mark {
+.mark, .bar {
+  background: var(--fill);
   border: 2px solid var(--sample);
-  border-radius: 50%;
   display: inline-block;
   forced-color-adjust: none;
   height: 1em;
   print-color-adjust: exact;
+}
+
+.mark {
+  border-radius: 50%;
   vertical-align: -0.125em;
   width: 1em;
 }
 
+/* The sides of a bar are part of its width, so that a narrow bar shows its fill too */
+.bar {
+  --side: min(2px, 20%);
+  background: linear-gradient(to right, var(--sample) var(--side), transparent 0 calc(100% - var(--side)), var(--sample) 0), var(--fill);
+  border-width: 2px 0;
+  min-width: 1px;
+}
+
 /* THE FILL OF EACH VERDICT, named by SAMPLE_CONDITIONS */
 .IN_DISTRO_CONFIDENT {
-  background: var(--sample);
+  --fill: var(--sample);
 }
 
 .CLASS_CONFUSION {
-  background: linear-gradient(to top, var(--sample) 50%, var(--box-background) 50%);
+  --fill: linear-gradient(to top, var(--sample) 50%, var(--box-background) 50%);
 }
 
 .OOD {
-  background: var(--box-background);
+  --fill: var(--box-background);
 }
