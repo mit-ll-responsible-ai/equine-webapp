@@ -14,7 +14,7 @@ from ariadne import combine_multipart_data, graphql_sync
 import torch
 from torchvision.transforms import ToPILImage
 
-from equine_webapp.utils import SERVER_CONFIG, get_support_example_from_data_index, get_sample_from_data_index, sanitize_path
+from equine_webapp.utils import SERVER_CONFIG, get_support_example_from_data_index, get_sample_from_data_index
 from equine_webapp.graphql.graphql_config import schema
 
 # Flask App Setup ################################
@@ -83,7 +83,7 @@ def send_img_tensor_as_file(img_tensor, filename):
 
 @app.route("/api/models/<model_name>", methods=["GET"])
 def handle_send_model(model_name):
-    return send_file(os.path.join(os.getcwd(), SERVER_CONFIG.MODEL_FOLDER_PATH, model_name), download_name=model_name)
+    return send_from_directory(SERVER_CONFIG.MODEL_FOLDER_PATH, model_name, download_name=model_name)
 
 
 # HTML / static routing #####################################
@@ -93,8 +93,7 @@ def index():
 
 @app.route('/<path:path>')
 def route_client(path):
-    # sanitize_path isn't strictly necessary because send_from_directory securely loads the file
-    path = sanitize_path(path, [""])
+    path = os.path.normpath(path)
     root, ext = os.path.splitext(path)
     if not ext:
         path += ".html"

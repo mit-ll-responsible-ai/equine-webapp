@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 import os
-import sys
+import uuid
 
 import pandas as pd
 import torch
@@ -28,8 +28,10 @@ class Config:
             
         self.MODEL_FOLDER_PATH = os.path.join(self.OUTPUT_FOLDER, "models/") #pylint: disable=no-member
         self.UPLOAD_FOLDER_PATH = os.path.join(self.OUTPUT_FOLDER, "uploads/") #pylint: disable=no-member
+        self.RUN_FOLDER_PATH = os.path.join(self.OUTPUT_FOLDER, "runs/") #pylint: disable=no-member
         Path(self.MODEL_FOLDER_PATH).mkdir(parents=True, exist_ok=True)
         Path(self.UPLOAD_FOLDER_PATH).mkdir(parents=True, exist_ok=True)
+        Path(self.RUN_FOLDER_PATH).mkdir(parents=True, exist_ok=True)
 
 SERVER_CONFIG = Config()
 
@@ -46,9 +48,9 @@ def combine_data_files(filename_list, is_train=False):
     column_headers = []
 
     for filename in filename_list:
-        file_path = os.path.join(os.getcwd(), SERVER_CONFIG.UPLOAD_FOLDER_PATH, filename)
+        file_path = get_file_path(SERVER_CONFIG.UPLOAD_FOLDER_PATH, filename)
         if not os.path.isfile(file_path):
-            raise ValueError(f"Data File '{file_path}' not found")
+            raise ValueError(f"Data file '{filename}' is not on the server. Upload it again.")
         
         file_ext = os.path.splitext(filename)[1]
         if file_ext == ".csv":
@@ -129,27 +131,41 @@ def get_sample_from_data_index(run_id, data_index, model_name:Optional[str]=None
         )
         feature_names = model.get_feature_names()
 
-    run_id = int(run_id)
-    sample_dataset = torch.load(os.path.join(SERVER_CONFIG.UPLOAD_FOLDER_PATH, f"{run_id}_run_data.pt"))
+    run_path = get_run_path(run_id)
+    if not os.path.isfile(run_path):
+        raise ValueError(f"The data of run {run_id} is not on the server. Analyze the data files again.")
+    sample_dataset = torch.load(run_path)
     assert len(sample_dataset.dataset) > data_index
     
     return sample_dataset.dataset[data_index][0], sample_dataset, feature_names
 
 def get_model_path(model_name:str):
-    model_file = model_name if SERVER_CONFIG.MODEL_EXT in model_name else model_name + SERVER_CONFIG.MODEL_EXT
-    # we want to allow files from where the user is running equine-webapp (i.e. os.getcwd())
-    # and where equine-webapp is stored as a package (i.e. sys.prefix)
-    model_path = sanitize_path(os.path.join(SERVER_CONFIG.MODEL_FOLDER_PATH, model_file), [os.getcwd(), sys.prefix])
+    model_file = model_name if model_name.endswith(SERVER_CONFIG.MODEL_EXT) else model_name + SERVER_CONFIG.MODEL_EXT
+    model_path = get_file_path(SERVER_CONFIG.MODEL_FOLDER_PATH, model_file)
     if not os.path.isfile(model_path):
-        raise ValueError(f"Model File '{model_path}' not found")
+        raise ValueError(f"Model file '{model_file}' is not on the server. Upload it or train a new model.")
     return model_path
 
-def sanitize_path(file_path, allowed_bases):
-    fullpath = os.path.normpath(file_path)
-    for base_path in allowed_bases:
-        if fullpath.startswith(base_path):
-            return fullpath
-    raise Exception("Path not allowed")
+def get_run_path(run_id):
+    return os.path.join(SERVER_CONFIG.RUN_FOLDER_PATH, f"{int(run_id)}_run_data.pt")
+
+def get_file_path(folder:str, filename:str):
+    """Get the path of a file directly inside a folder. A name that leads anywhere else is refused."""
+    if filename in ("", ".", "..") or "\\" in filename or "\0" in filename or os.path.basename(filename) != filename:
+        raise ValueError(f"'{filename}' is not a file name. Use a name without slashes or null characters.")
+    if len(filename.encode()) > 255:
+        raise ValueError(f"The name '{filename[:20]}...' takes {len(filename.encode())} bytes, and a file name holds at most 255. Use a shorter name.")
+    return os.path.join(folder, filename)
+
+def save_upload(file, folder:str):
+    """Save an uploaded file under its name, replacing a file of that name once the upload is complete."""
+    path = get_file_path(folder, file.filename)
+    partial_path = os.path.join(folder, f".{uuid.uuid4().hex}.upload")
+    try:
+        file.save(partial_path)
+        os.replace(partial_path, path)
+    finally:
+        Path(partial_path).unlink(missing_ok=True)
 
 def use_label_names(model, num_labels:int):
     label_names = model.get_label_names()
