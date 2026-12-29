@@ -38,7 +38,7 @@ function DownloadPage() {
 
   const downloadModel = (modelName: string) => {
     downloadUrlAsFile(
-      `${serverUrl}${ROUTES.API_DOWNLOAD_MODEL}/${modelName}`,
+      `${serverUrl}${ROUTES.API_DOWNLOAD_MODEL}/${encodeURIComponent(modelName)}`,
       `${modelName}`,
     ).catch(err => {
       dispatch(showModal({

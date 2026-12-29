@@ -18,6 +18,8 @@ import { useAppDispatch } from '@/redux/reduxHooks'
 import SelectInputDataType from '@/components/SelectInputDataType/SelectInputDataType'
 import SelectOrUploadModel from '@/components/SelectOrUploadModel/SelectOrUploadModel'
 
+import useRefresh from "@/hooks/useRefresh"
+
 import { ROUTES } from "@/utils/routes"
 import setDocumentTitle from "@/utils/setDocumentTitle"
 
@@ -27,6 +29,7 @@ import { useRouter } from 'next/router'
 
 const EmptyPage = () => {
   const dispatch = useAppDispatch()
+  const refresh = useRefresh()
   const router = useRouter()
 
   const [customModelFile, setCustomModelFile] = useState<File | null>(null)
@@ -42,8 +45,9 @@ const EmptyPage = () => {
         UploadModelDocument, { modelFile: customModelFile }
       )().then(data => {
         if(data.uploadModel?.success) {
-          //then redirect to the newly uploaded model (without file extension)
-          router.push(`${ROUTES.MODEL_SUMMARY_PAGE}?modelName=${customModelFile.name}`)
+          refresh(customModelFile.name)
+          //then redirect to the newly uploaded model
+          router.push(`${ROUTES.MODEL_SUMMARY_PAGE}?${new URLSearchParams({modelName: customModelFile.name})}`)
         }
         else {
           throw new Error("Did not receive a success response")
@@ -59,7 +63,7 @@ const EmptyPage = () => {
     }
     else if(selectedModel !== "") {
       //redirect to the model summary page with this model name
-      router.push(`${ROUTES.MODEL_SUMMARY_PAGE}?modelName=${selectedModel}`)
+      router.push(`${ROUTES.MODEL_SUMMARY_PAGE}?${new URLSearchParams({modelName: selectedModel})}`)
     }
     else {
       dispatch(showModal({

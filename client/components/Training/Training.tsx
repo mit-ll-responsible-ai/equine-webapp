@@ -16,6 +16,7 @@ import { useAppDispatch } from "@/redux/reduxHooks"
 
 import InputError from "@/components/Input/InputError"
 
+import useRefresh from "@/hooks/useRefresh"
 import setDocumentTitle from "@/utils/setDocumentTitle"
 import uploadModelAndSampleFiles from "@/utils/uploadModelAndSampleFiles"
 
@@ -59,6 +60,8 @@ const Training = () => {
 
   /* Redux setup */
   const dispatch = useAppDispatch()
+
+  const refresh = useRefresh()
 
   /* Misc */
   const initTrainTime = useRef<number>(new Date().getTime()) //used to estimate how much time is remaining
@@ -122,6 +125,7 @@ const Training = () => {
       if(!data.startTraining.success) {
         throw new Error("Training was not successful")
       }
+      refresh(newModelName + ".eq")
       return data.startTraining.success
     },
     onError: (error) => {

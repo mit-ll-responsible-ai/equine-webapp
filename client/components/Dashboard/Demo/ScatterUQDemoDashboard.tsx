@@ -16,7 +16,7 @@ import Filters from "@/components/Filters/Filters"
 import InfoTooltip from "@/components/InfoTooltip/InfoTooltip"
 import SamplesBarChart from "@/components/SamplesBarChart/SamplesBarChart"
 import ScatterUQ from "@/components/ScatterUQ/ScatterUQ"
-import { ScatterUQDataProps, StructuredDimRedOutputType } from "@/components/ScatterUQ/types"
+import { FeatureDataQuery, ScatterUQDataProps, StructuredDimRedOutputType } from "@/components/ScatterUQ/types"
 
 import determineSampleCondition from "@/utils/determineSampleCondition"
 import getLabelsSortedByProbability from "@/utils/getLabelsSortedByProbability"
@@ -112,36 +112,39 @@ const mnistTableData = populateTableData(mnistTableDataUnpopulated, mnistInferen
 const vnatGlobalUmap = populateGlobalUmap(vnatGlobalUmapUnpopulated, vnatInferenceSamples, vnatPrototypeSupportExamples)
 const vnatTableData = populateTableData(vnatTableDataUnpopulated, vnatInferenceSamples, vnatPrototypeSupportExamples)
 
+const NO_FEATURE_DATA: FeatureDataQuery = { //for the images, this doesn't do anything
+  queryKey: ["MnistDemo", {}],
+  queryFn: async () => ({columnHeaders: [], featureData: []}),
+}
+
 const DATA_OPTIONS = [
   {
     inputDataType: "Image" as InputDataType,
     globalUmapData: mnistGlobalUmap,
     scatterUqData: mnistTableData,
     getInferenceSampleImageSrc: (dataIndex: number) => `./ScatterUQ-demo-images/FashionMNIST-ID_MNIST-OOD/images/sample-${dataIndex}.jpg`,
-    getInferenceSampleTabularData: async (dataIndex: number) => ({
-      renderInferenceFeatureData: {columnHeaders: [], featureData: []} //this doesn't do anything
-    }),
+    getInferenceSampleTabularData: () => NO_FEATURE_DATA,
     getSupportExampleImageSrc:(dataIndex: number) => {
       const numSupportExamplesPerClass = mnistPrototypeSupportExamples[0].trainingExamples.length
       const supportIndex = dataIndex % numSupportExamplesPerClass
       const classIndex = Math.floor(dataIndex / numSupportExamplesPerClass)
       return `./ScatterUQ-demo-images/FashionMNIST-ID_MNIST-OOD/images/class-${classIndex}_support-${supportIndex}.jpg`
     },
-    getSupportExampleTabularData: async (dataIndex: number) => ({
-      renderSupportFeatureData: {columnHeaders: [], featureData: []} //this doesn't do anything
-    }),
+    getSupportExampleTabularData: () => NO_FEATURE_DATA,
   },
   {
     inputDataType: "Tabular" as InputDataType,
     globalUmapData: vnatGlobalUmap,
     scatterUqData: vnatTableData,
     getInferenceSampleImageSrc: (dataIndex: number) => "", //this doesn't do anything
-    getInferenceSampleTabularData: async (dataIndex: number) => ({
-      renderInferenceFeatureData: vnatInferenceSamplesInput[dataIndex]
+    getInferenceSampleTabularData: (dataIndex: number): FeatureDataQuery => ({
+      queryKey: ["VnatDemoSample", {dataIndex}],
+      queryFn: async () => vnatInferenceSamplesInput[dataIndex],
     }),
     getSupportExampleImageSrc:(dataIndex: number) => "", //this doesn't do anything
-    getSupportExampleTabularData:async (dataIndex: number) => ({
-      renderSupportFeatureData: vnatSupportExamplesInput[dataIndex]
+    getSupportExampleTabularData: (dataIndex: number): FeatureDataQuery => ({
+      queryKey: ["VnatDemoSupportExample", {dataIndex}],
+      queryFn: async () => vnatSupportExamplesInput[dataIndex],
     }),
   }
 ]

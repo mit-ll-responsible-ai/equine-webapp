@@ -46,13 +46,14 @@ export default function SelectOrUploadModel({
     if(typeof router.query.modelName === "string") {// if there is a model name in the URL
       setModelName(router.query.modelName) // preset the model name in the UI dropdown
     }
-    else if(availableModels && availableModels.models[0]) { //else if there are available models
-      setModelName(availableModels.models[0].name) //auto set to the first one
+  },[router.query.modelName, setModelName])
+  useEffect(() => {
+    if(!isLoading) {
+      //keep the selected model if it is an option, else select the first option
+      const options = [...(availableModels?.models.map(m => m.name) || []), CUSTOM_MODEL_VALUE]
+      setModelName(selected => options.includes(selected) ? selected : options[0])
     }
-    else {
-      setModelName(CUSTOM_MODEL_VALUE) //otherwise set to custom
-    }
-  },[availableModels, router.query.modelName, setModelName])
+  },[availableModels, isLoading, router.query.modelName, setModelName])
   
   useEffect(() => {
     if(error) {

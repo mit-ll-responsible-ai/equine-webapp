@@ -64,7 +64,7 @@ const ModelSummaryPage = () => {
     data: prototypeSupportEmbeddings,
     error: prototypeSupportEmbeddingsError,
     isLoading: prototypeSupportEmbeddingsIsLoading
-  } = useGetPrototypeSupportEmbeddingsQuery({modelName: modelName.replace(".eq", "")})
+  } = useGetPrototypeSupportEmbeddingsQuery({modelName})
 
 
 
