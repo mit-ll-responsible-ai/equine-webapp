@@ -102,11 +102,31 @@ def resolve_train_model(_, info, sample_filenames, new_model_name, train_model_t
 
     dataset = torch.utils.data.TensorDataset(X.to(torch.float32), Y)
     if emb_out_dim == 0: emb_out_dim = max(num_classes, 3)
-    embed_model = eq.MLP(X.shape[1], hidden_sizes, emb_out_dim, activation)
+
+    def train_gp(dataset, temperature=1.0):
+        embed_model = eq.MLP(X.shape[1], hidden_sizes, emb_out_dim, activation)
+        model = eq.EquineGP(embed_model, emb_out_dim, num_classes, init_temperature=temperature, label_names=label_names)
+        optimizer = torch.optim.SGD(
+            model.parameters(),
+            lr=0.001,
+            momentum=0.9,
+            weight_decay=0.0001,
+        )
+        model.train_model(
+            dataset,
+            num_epochs=episodes,
+            loss_fn=torch.nn.CrossEntropyLoss(),
+            opt=optimizer,
+            batch_size=min(64, len(dataset)),
+            vis_support=True,
+            support_size=support_size,
+        )
+        return model
 
     try:
         if train_model_type == "EquineProtonet":
-            model = eq.EquineProtonet(embed_model, emb_out_dim, label_names=label_names)
+            embed_model = eq.MLP(X.shape[1], hidden_sizes, emb_out_dim, activation)
+            model = eq.EquineProtonet(embed_model, emb_out_dim, use_temperature=True, label_names=label_names)
             model.train_model(
                 dataset,
                 num_episodes=episodes,
@@ -114,24 +134,15 @@ def resolve_train_model(_, info, sample_filenames, new_model_name, train_model_t
                 way=min(3, num_classes),
             )
         else:
-            model = eq.EquineGP(embed_model, emb_out_dim, num_classes, label_names=label_names)
-
-            loss_fn = torch.nn.CrossEntropyLoss()
-            optimizer = torch.optim.SGD(
-                model.parameters(),
-                lr=0.001,
-                momentum=0.9,
-                weight_decay=0.0001,
-            )
-            model.train_model(
-                dataset,
-                num_epochs=episodes,
-                loss_fn=loss_fn,
-                opt=optimizer,
-                batch_size=min(64, len(dataset)),
-                vis_support=True,
-                support_size=support_size,
-            )
+            # a model that has not seen a fifth of the examples gives the temperature of the final model, which is
+            # trained on all of them
+            held_out = choose_a_fifth(Y)
+            if held_out.any():
+                trial = train_gp(torch.utils.data.TensorDataset(*dataset[~held_out]))
+                trial.calibrate_temperature(*dataset[held_out])
+                model = train_gp(dataset, trial.temperature.item())
+            else:
+                model = train_gp(dataset)
     except ValueError as error:
         raise ValueError(explain_refusal(str(error), label_names)) from error
 
@@ -148,6 +159,15 @@ def explain_refusal(message, label_names):
     if alike:
         return f"The examples of {alike[1]} are too much alike to learn how unusual a new one is. Add rows with other values to that class."
     return message.replace("after the calib_frac split", "after a fifth of its examples is set aside for calibration")
+
+
+def choose_a_fifth(labels):
+    """Mark a random fifth of the examples of each class, rounded down."""
+    chosen = torch.zeros(len(labels), dtype=torch.bool)
+    for label in labels.unique():
+        examples = torch.nonzero(labels == label)[:, 0]
+        chosen[examples[torch.randperm(len(examples))[:len(examples) // 5]]] = True
+    return chosen
 
 
 def index_labels(labels):
