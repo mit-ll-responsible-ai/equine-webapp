@@ -15,7 +15,7 @@ from collections import Counter
 
 from equine_webapp.encoders import list_encoders
 from equine_webapp.media import get_classes, list_media
-from equine_webapp.utils import SERVER_CONFIG, get_support_example_from_data_index, get_sample_from_data_index, get_class_names, get_model_path, get_upload_path, load_model
+from equine_webapp.utils import SERVER_CONFIG, get_support_example_from_data_index, get_sample_from_data_index, get_class_names, get_model_path, get_upload_path, index_classes, load_model
 
 def resolve_available_models(_, info):
     model_folder = SERVER_CONFIG.MODEL_FOLDER_PATH
@@ -35,7 +35,7 @@ def resolve_describe_media(_, info, input_type, filenames):
     found, others = list_media([(get_upload_path(name), name) for name in filenames], input_type)
     counts = Counter(get_classes(found, input_type))
     return {
-        "classes": [{"label": label, "num_examples": counts[label]} for label in sorted(counts)],
+        "classes": [{"label": label, "num_examples": counts[label]} for label in index_classes(counts)[1]],
         "num_other_files": others,
     }
 

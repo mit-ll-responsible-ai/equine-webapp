@@ -348,13 +348,14 @@ DESCRIBE = 'query Test($files: [String!]!) { describeMedia(inputType: picture, f
     (["pets/cats/1.png", "pets/dogs/1.png"], {"cats": 1, "dogs": 1}, 0),
     (["cats/2021/1.png", "cats/2022/1.png", "dogs/2021/1.png"], {"cats": 2, "dogs": 1}, 0),
     (["pets/cats/1.png"], {"cats": 1}, 0),
+    (["10/1.png", "9/1.png"], {"9": 1, "10": 1}, 0),
     (["cats/1.png", "cats /2.png", "dogs/1.png"], {"cats": 2, "dogs": 1}, 0),
     (["cats/1.png", "dogs/1.png", "notes.txt", "__MACOSX/cats/._1.png", "dogs/.DS_Store", "dogs/Thumbs.db"], {"cats": 1, "dogs": 1}, 1),
 ])
 def test_the_folders_are_the_classes(client, names, classes, others):
     upload(client, "uploadFile", "data.zip", make_zip({name: b"" for name in names}))
     description = post_graphql(client, DESCRIBE, files=["data.zip"])["data"]["describeMedia"]
-    assert {entry["label"]: entry["numExamples"] for entry in description["classes"]} == classes
+    assert [(entry["label"], entry["numExamples"]) for entry in description["classes"]] == list(classes.items())
     assert description["numOtherFiles"] == others
 
 
