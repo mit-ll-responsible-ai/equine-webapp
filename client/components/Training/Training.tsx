@@ -97,7 +97,7 @@ const Training = () => {
   })()
 
   /* Training Mutation */
-  const {data:trainedModel, error, isLoading:isTraining, mutate:startTraining, reset} = useMutation<{milliseconds: number}, Error>({
+  const {data:trainedModel, error, isLoading:isTraining, mutate:startTraining, reset} = useMutation<{milliseconds: number, warnings: string[]}, Error>({
     mutationFn: async () => {
       const start = Date.now()
       await uploadModelAndSampleFiles(null, sampleFiles) //first upload the sample files
@@ -120,7 +120,7 @@ const Training = () => {
         throw new Error("Training was not successful")
       }
       refresh(newModelName + ".eq")
-      return {milliseconds: Date.now() - start}
+      return {milliseconds: Date.now() - start, warnings: data.startTraining.warnings}
     },
   })
 
@@ -153,6 +153,7 @@ const Training = () => {
           milliseconds={trainedModel.milliseconds}
           modelName={newModelName}
           trainAnother={initState}
+          warnings={trainedModel.warnings}
         />
       )
     }

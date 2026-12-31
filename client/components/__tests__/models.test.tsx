@@ -22,7 +22,7 @@ vi.mock("next/router", () => ({useRouter: () => router}))
 
 const ANSWERS: {[operation: string]: object} = {
   DimensionalityReduction: {dimensionalityReduction: {embeddings: [[0, 0]]}},
-  StartTraining: {startTraining: {success: true}},
+  StartTraining: {startTraining: {success: true, warnings: []}},
   UploadModel: {uploadModel: {success: true}},
   UploadSampleFile: {uploadFile: {success: true}},
 }

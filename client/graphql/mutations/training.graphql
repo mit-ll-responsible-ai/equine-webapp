@@ -21,5 +21,6 @@ mutation StartTraining(
     supportSize: $supportSize,
   ) {
     success
+    warnings
   }
 }

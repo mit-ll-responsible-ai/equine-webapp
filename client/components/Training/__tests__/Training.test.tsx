@@ -141,10 +141,11 @@ test("another error is explained at the button", async () => {
   expect(document.activeElement).toBe(start())
 })
 
-test("a trained model comes with its training time", async () => {
+test("a trained model comes with its training time and EQUINE's remarks", async () => {
   vi.useFakeTimers({toFake: ["Date"]})
   await startTraining()
   vi.setSystemTime(Date.now() + 130000)
-  await settle(() => answer({data: {startTraining: {success: true}}}))
+  await settle(() => answer({data: {startTraining: {success: true, warnings: ["The temperature stays at 1."]}}}))
   expect(page.textContent).toContain("The training took 2m 10s.")
+  expect(Array.from(page.querySelectorAll("li")).map(li => li.textContent)).toStrictEqual(["The temperature stays at 1."])
 })

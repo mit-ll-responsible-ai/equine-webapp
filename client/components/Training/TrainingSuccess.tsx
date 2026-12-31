@@ -26,12 +26,14 @@ type Props = {
   milliseconds: number, //how long the training took
   modelName: string,
   trainAnother: () => void,
+  warnings: string[],
 }
 
 const TrainingSuccess = ({
   milliseconds,
   modelName,
   trainAnother,
+  warnings,
 }: Props) => {
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => title.current?.focus(), [])
@@ -63,6 +65,12 @@ const TrainingSuccess = ({
         <div>
           <h3 ref={title} tabIndex={-1}><pre style={{marginTop: "1rem"}}>{modelNameWithExtension}</pre> Trained Successfully!</h3>
           <p>The training took {formatTime(milliseconds)}.</p>
+          {warnings.length > 0 && (
+            <section aria-labelledby="remarks" className="box">
+              <h4 id="remarks">EQUINE&apos;s remarks on the training</h4>
+              <ul>{warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
+            </section>
+          )}
           <br/>
           <Link href={`${ROUTES.LANDING}?${modelQuery}`}><Button variant="primary">Analyze files with this Model <FontAwesomeIcon icon={faHome}/></Button></Link>
           <br/><br/>
