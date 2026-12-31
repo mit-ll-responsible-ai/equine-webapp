@@ -84,7 +84,7 @@ export default function SamplesTable({
         </span>
       )}
 
-      <h3 id={`${id}-heading`}>Samples</h3>
+      <h2 id={`${id}-heading`}>Samples</h2>
       <p role="status">
         {rows.length} of {numSamples} samples, {sortingText}.
         {rows.length > limit && ` The first ${limit} are shown.`}

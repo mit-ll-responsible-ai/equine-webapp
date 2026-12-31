@@ -23,7 +23,7 @@ test("the links and the download name the trained model", async () => {
 test.each([0, 2])("the title has the focus, and %i remarks raise no alarm", async (count) => {
   const warnings = ["The temperature stays at 1.", "1 of 80 examples are left out."].slice(0, count)
   const page = await render(<TrainingSuccess milliseconds={1000} modelName="A" trainAnother={() => {}} warnings={warnings}/>)
-  expect(document.activeElement).toBe(page.querySelector("h3"))
+  expect(document.activeElement).toBe(page.querySelector("h1"))
   expect(page.querySelectorAll("section").length).toBe(count ? 1 : 0)
   expect(Array.from(page.querySelectorAll("section li")).map(li => li.textContent)).toStrictEqual(warnings)
   expect(page.querySelector("[role=alert]")).toBe(null)

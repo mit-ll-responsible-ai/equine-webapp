@@ -36,7 +36,7 @@ export default memo(function Measurements({getInferenceSampleTabularData, getSup
 
   return (
     <div className="mt-4">
-      <h3 id={id}>Measurements</h3>
+      <h2 id={id}>Measurements</h2>
       <p>
         {names.map((name, i) => {
           const count = rows.filter(row => row.ranges[i].side).length

@@ -30,7 +30,7 @@ test.each([
       modelType={modelType}
       sample={{classProbabilities: {Boot: confidence, Bag: 1 - confidence}, coordinates: [], inputData: {dataIndex: 0}, ood}}
     />
-  ).replace(/<h3>(.*?)<\/h3>/, "$1 ").replace(/<.*?>/g, "")
+  ).replace(/<h2>(.*?)<\/h2>/, "$1 ").replace(/<.*?>/g, "")
   expected.forEach(part => expect(text).toContain(part))
   expect(text).not.toMatch(/prototype|closest|lands|CLASS_CONFUSION/)
   expect(/unfamiliar|OOD/i.test(text)).toBe(modelType==="EquineProtonet" && condition===SAMPLE_CONDITIONS.OOD)

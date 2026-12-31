@@ -65,5 +65,5 @@ function TopHeading({children}: {children: React.ReactNode}) {
     document.getElementById("app")!.scrollTop = 0
     ref.current?.focus()
   }, [])
-  return <h2 ref={ref} tabIndex={-1}>{children}</h2>
+  return <h1 ref={ref} tabIndex={-1}>{children}</h1>
 }

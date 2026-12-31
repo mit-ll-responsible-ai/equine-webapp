@@ -36,15 +36,15 @@ beforeEach(() => {
 const showSamples = (samples: SampleType[]) => store.dispatch(setResults({inputDataType: "Tabular", modelName: "m.eq", runId: 7, samples, serverUrl: store.getState().uiSettings.serverUrl}))
 async function openPage(element: JSX.Element, address = "/dashboard") {
   const page = await renderWithRouter(element, address)
-  await vi.waitFor(() => expect(page.querySelector("h2, b")).not.toBeNull())
+  await vi.waitFor(() => expect(page.querySelector("h1")).not.toBeNull())
   return page
 }
 const link = (page: Element, text: string) => Array.from(page.querySelectorAll("a")).find(a => a.textContent?.trim() === text)!
 const follow = (page: Element, text: string) => goTo(() => { link(page, text).focus(); link(page, text).click() })
 const click = (page: Element, text: string) => act(async () => Array.from(page.querySelectorAll<HTMLElement>("button, label")).find(b => b.textContent?.trim().startsWith(text))!.click())
 const order = (page: Element) => Array.from(page.querySelectorAll("table[aria-labelledby] tbody th")).map(th => th.textContent)
-const heading = (page: Element) => page.querySelector("h2")?.textContent
-const place = (page: Element) => page.querySelector("h2 + p")?.textContent
+const heading = (page: Element) => page.querySelector("h1")?.textContent
+const place = (page: Element) => page.querySelector("h1 + p")?.textContent
 
 test("a sample opens from the table at its own address, and the way back leads to the same place", async () => {
   const page = await openPage(<Dashboard/>)

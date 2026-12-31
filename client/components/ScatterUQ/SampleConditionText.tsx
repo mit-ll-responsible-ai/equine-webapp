@@ -20,7 +20,7 @@ export function SampleConditionText({
 }) {
   const [best, second] = [getMostLikelyClass(sample), getRunnerUp(sample)!].map(label => ({label, confidence: formatPercent(sample.classProbabilities[label], classConfidenceThreshold)}))
   const score = formatPercent(sample.ood, inDistributionThreshold)
-  const heading = <h3><Verdict condition={condition} modelType={modelType}/>: {getPossibleClasses(sample, condition)}</h3>
+  const heading = <h2><Verdict condition={condition} modelType={modelType}/>: {getPossibleClasses(sample, condition)}</h2>
   switch (condition) {
     case SAMPLE_CONDITIONS.IN_DISTRO_CONFIDENT:
       return <>

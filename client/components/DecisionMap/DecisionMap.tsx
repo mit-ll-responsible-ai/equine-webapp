@@ -144,7 +144,7 @@ export default function DecisionMap({
 
   return (
     <div className={styles.decisionMap}>
-      <h3>Confidence and Outlier Score of Each Sample</h3>
+      <h2>Confidence and Outlier Score of Each Sample</h2>
       <p className="mb-2" id={`${id}-help`}>
         Each mark is a sample, and a larger mark is several samples with similar scores. Click or tap a mark, or drag across several, to see only these samples in the table below. A link under the map opens a sample that is chosen alone. With the keyboard, use the arrow keys and Enter.
         {!disabled && " Drag the round handles to move your two limits."}

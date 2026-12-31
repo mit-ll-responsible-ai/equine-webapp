@@ -195,7 +195,7 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
       <>
         <DocumentTitle title="Dashboard"/>
         <div className="box">
-          <h2>Results for model: {modelName}</h2>
+          <h1>Results for model: {modelName}</h1>
 
           <div>
             <Link className="btn btn-secondary" href={`${ROUTES.MODELS}?${new URLSearchParams({modelName,inputDataType})}`}>See Model Summary <FontAwesomeIcon icon={faNewspaper}/></Link>
@@ -253,7 +253,7 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
         />
 
         <div className="box">
-          <h4>Global Scatterplot with UMAP</h4>
+          <h2>Global Scatterplot with UMAP</h2>
 
           <p>This plot shows all the samples that pass the filters and your choice on the map, and the training examples of their classes. The server computes it only when you click the button, which can take long for many samples. Click it again when other samples or verdicts are shown.</p>
           <Button aria-disabled={isGlobalPlotShown} className={`mb-3 ${isGlobalPlotShown ? "disabled" : ""}`} disabled={filteredSamples.length === 0} onClick={() => setGlobalPlotRows(filteredRows)}>
@@ -281,7 +281,7 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
     <div className="box">
       <DocumentTitle title="Dashboard"/>
       {downloadButton}
-      <h2>Results for model: {modelName}</h2>
+      <h1>Results for model: {modelName}</h1>
       {uqVizError ? (
         <>
           <p>Error getting the prototype and support example embeddings for model {modelName}:</p>

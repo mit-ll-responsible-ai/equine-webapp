@@ -247,7 +247,7 @@ function DemoContent({
     <>
       <DocumentTitle title="Scatter UQ Demo Dashboard"/>
       <div className="box">
-        <h2>ScatterUQ Demo</h2>
+        <h1>ScatterUQ Demo</h1>
         <p>This page is a demo for the paper <a href="https://www.computer.org/csdl/proceedings-article/vis/2023/255700a246/1T3cOAGFXbi" target="_blank"><i>ScatterUQ: Interactive Uncertainty Visualizations for Multiclass Deep Learning Problems</i></a> by Harry X. Li, Steven Jorgensen, John Holodnak and Allan B. Wollaber (IEEE VIS 2023). The paper presents plots that compare a sample with training examples, to explain why a model is confident about its class, unsure between classes, or marks it as out of distribution.</p>
 
         {linkProblem && <Alert variant="warning">{linkProblem}</Alert>}

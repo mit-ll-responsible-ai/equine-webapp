@@ -88,7 +88,7 @@ test("the demo page shows the files of its folder in order, each with its own in
   const page = await render(<DemoPage {...getStaticProps().props}/>)
   const goTo = async (hash: string, heading: string) => {
     await act(async () => { location.hash = hash })
-    await vi.waitFor(() => expect(page.querySelector("h2")?.textContent).toBe(heading))
+    await vi.waitFor(() => expect(page.querySelector("h1")?.textContent).toBe(heading))
   }
   const examples = () => Array.from(page.querySelectorAll("a[aria-current]"))
   expect(examples().slice(2).map(a => a.textContent)).toStrictEqual(["Photos", "Pets", "Birds"])
@@ -102,7 +102,7 @@ test("the demo page shows the files of its folder in order, each with its own in
     for(const number of [1, 2, 3]) {
       await goTo(`example=${name}&sample=${number}`, `Sample ${number}`)
       await vi.waitFor(() => expect(page.querySelectorAll("img, pre").length).toBe(2)) //the sample and a training example
-      shown.titles.push(page.querySelector("h3")?.textContent?.trim())
+      shown.titles.push(page.querySelector("h2")?.textContent?.trim())
       shown.ages.push(...Array.from(page.querySelectorAll("pre")).map(pre => JSON.parse(pre.textContent!).age))
       shown.images.push(...Array.from(page.querySelectorAll("img")).map(img => img.getAttribute("src")!.split(",")[1]))
     }
