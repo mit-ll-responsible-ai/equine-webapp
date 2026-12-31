@@ -18,8 +18,8 @@ test.each([
   ["EquineProtonet", SAMPLE_CONDITIONS.IN_DISTRO_CONFIDENT, 0.7, 0.9499, 95, ["70% confident", "outlier score, 94%, is within your tolerance of 95%"]],
   ["EquineProtonet", SAMPLE_CONDITIONS.IN_DISTRO_CONFIDENT, 0.94, 1, 100, ["outlier score, 100%, is within your tolerance of 100%"]],
   ["EquineProtonet", SAMPLE_CONDITIONS.CLASS_CONFUSION, 0.6999, 0.2, 95, ["Between classes: Boot or Bag", "Boot with 69% and Bag with 30%", "threshold is 70%"]],
-  ["EquineProtonet", SAMPLE_CONDITIONS.OOD, 0.94, 0.95, 95, ["Unfamiliar: Boot?", "out of distribution (OOD)", "outlier score, 95%, reaches your tolerance of 95%"]],
-  ["EquineGP", SAMPLE_CONDITIONS.OOD, 0.55, 0.96, 95, ["Spread over classes: Boot?", "does not say that the sample is unlike the training data", "outlier score, 96%, reaches your tolerance of 95%"]],
+  ["EquineProtonet", SAMPLE_CONDITIONS.OOD, 0.94, 0.95, 95, ["Unfamiliar: Boot?", "best guess of the model is Boot with 94%.", "out of distribution (OOD)", "outlier score, 95%, reaches your tolerance of 95%"]],
+  ["EquineGP", SAMPLE_CONDITIONS.OOD, 0.55, 0.96, 95, ["Spread over classes: Boot?", "Boot with 55% and Bag with 45%", "does not say that the sample is unlike the training data", "outlier score, 96%, reaches your tolerance of 95%"]],
   [undefined, SAMPLE_CONDITIONS.OOD, 0.94, 0.95, 95, ["Outlier: Boot?", "outlier score, 95%, reaches your tolerance of 95%"]],
 ])("%s: %s with confidence %d and outlier score %d", (modelType, condition, confidence, ood, inDistributionThreshold, expected) => {
   const text = renderToStaticMarkup(

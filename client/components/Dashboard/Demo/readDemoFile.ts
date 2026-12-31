@@ -31,7 +31,7 @@ export default function readDemoFile(file: DemoFile) {
     inputDataType: (typeof file.sampleInputs[0] === "string" ? "Image" : "Tabular") as InputDataType,
     globalUmapData: {sampleConditions, samples: file.samples},
     scatterUqData: file.samples.map((sample, i) => {
-      const prototypeSupportEmbeddings = getRelevantPrototypeSupportEmbeddingsForSample(sample, sampleConditions[i], {getPrototypeSupportEmbeddings: file.classes})
+      const prototypeSupportEmbeddings = getRelevantPrototypeSupportEmbeddingsForSample(sample, sampleConditions[i], {getPrototypeSupportEmbeddings: file.classes}, file.modelType)
       const classes = prototypeSupportEmbeddings.getPrototypeSupportEmbeddings
       const {embeddings, ...metrics} = file.plots[i][classes.length - 1]
       const structuredEmbeddings = restructureVectors(embeddings as [number, number][], classes, [sample], [sampleConditions[i]], IN_DISTRO_THRESHOLD)

@@ -51,7 +51,7 @@ export default function ScatterUQ({
     [SAMPLE_CONDITIONS.OOD]: "var(--box-background)",
   }
 
-  const isOneSample = samples?.length === 1 //such a plot shows the most likely class of the sample and, if it is between classes, the runner-up
+  const isOneSample = samples?.length === 1 //such a plot shows the most likely class of the sample and, if its verdict is about several classes, the runner-up
 
   const [containerRef, containerWidth] = useWidth()
 

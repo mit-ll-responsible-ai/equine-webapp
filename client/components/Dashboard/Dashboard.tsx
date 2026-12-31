@@ -177,7 +177,7 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
               inputDataType={inputDataType}
               modelName={modelName}
               sampleConditions={[sampleCondition]}
-              prototypeSupportEmbeddings={getRelevantPrototypeSupportEmbeddingsForSample(sample, sampleCondition, prototypeSupportEmbeddings)}
+              prototypeSupportEmbeddings={getRelevantPrototypeSupportEmbeddingsForSample(sample, sampleCondition, prototypeSupportEmbeddings, modelType)}
               runId={runId}
               samples={[sample]}
               serverUrl={serverUrl}
