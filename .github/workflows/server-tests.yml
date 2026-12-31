@@ -1,0 +1,46 @@
+name: Run Server tests
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install the package and PyTorch for the CPU
+        run: pip install --extra-index-url https://download.pytorch.org/whl/cpu -e ".[tests]"
+
+      # the server sends the pages of the client, and a test asks for them
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Build the client
+        working-directory: ./client
+        run: npm ci && npm run build
+
+      - name: Run tests
+        run: pytest
