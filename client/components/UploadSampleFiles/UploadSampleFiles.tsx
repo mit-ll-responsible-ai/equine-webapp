@@ -79,7 +79,7 @@ export default function UploadSampleFiles({
         {sampleFiles && Array.from(sampleFiles).map((f,i) =>
           <div key={i}>
             {f.name}
-            &nbsp;<button type="button" aria-label={`Remove ${f.name}`} className="btn p-0 icon remove" onClick={() => deleteSampleFile(i)}>
+            &nbsp;<button type="button" aria-label={`Remove ${f.name}`} className="btn border-0 p-0 icon remove" onClick={() => deleteSampleFile(i)}>
               <FontAwesomeIcon icon={faTimes}/>
             </button>
           </div>

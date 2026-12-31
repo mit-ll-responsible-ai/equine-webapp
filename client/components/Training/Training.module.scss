@@ -8,25 +8,13 @@
     text-align: center;
   }
 
-  #labelsContainer {
-    padding-top: 1em;
-    padding-left: 0.5em;
-    padding-right: 0.5em;
-
-    .row {
-      > div {
-        padding: 0.5em;
-      }
-    }
-  }
-
   #submitButtonContainer {
     text-align: center;
   } 
 }
 
 #trainSuccess {
-  height: 100%;
+  min-height: 100%;
   text-align: center;
   display: flex;
   justify-content: center;

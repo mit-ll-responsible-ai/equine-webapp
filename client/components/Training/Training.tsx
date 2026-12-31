@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
-import React, { useEffect, useMemo, useRef, useState } from "react"
+import React, { useEffect, useMemo, useState } from "react"
 
 import Button from 'react-bootstrap/Button'
 import Col from 'react-bootstrap/Col'
@@ -8,12 +8,11 @@ import Container from 'react-bootstrap/Container'
 import Form from 'react-bootstrap/Form'
 import FormLabel from 'react-bootstrap/FormLabel'
 import Row from 'react-bootstrap/Row'
+import Spinner from 'react-bootstrap/Spinner'
 
 import { useMutation } from "@tanstack/react-query"
 
-import { closeModal, showModal } from "@/redux/modal"
-import { useAppDispatch } from "@/redux/reduxHooks"
-
+import InputError from "@/components/Input/InputError"
 import ValidatedInput from "@/components/Input/ValidatedInput"
 
 import useRefresh from "@/hooks/useRefresh"
@@ -29,6 +28,7 @@ import {
 } from "@/graphql/generated"
 import graphqlMultipartFormFetcher from "@/utils/graphqlMultipartFormFetcher"
 
+import ElapsedTime from "./ElapsedTime"
 import TrainingSuccess from "./TrainingSuccess"
 import UploadSampleFiles from "@/components/UploadSampleFiles/UploadSampleFiles"
 
@@ -64,16 +64,10 @@ const Training = () => {
   const hiddenSizes = hiddenSizesText.trim()==="" ? [] : hiddenSizesText.split(",").map(size => Number(size))
   const hiddenSizesError = hiddenSizes.length <= 64 && hiddenSizes.every(size => Number.isInteger(size) && size > 0 && size <= MAX_INT) ? "" : `Hidden Layer Sizes must be at most 64 whole numbers from 1 to ${MAX_INT}, separated by commas`
 
-  /* Redux setup */
-  const dispatch = useAppDispatch()
-
   const refresh = useRefresh()
 
   /* Misc */
-  const initTrainTime = useRef<number>(new Date().getTime()) //used to estimate how much time is remaining
   useEffect(() => setDocumentTitle("Training"), []) //set the document title
-  
-  //TODO model training progress
 
   const {canStartTraining, buttonText} = (() => {
     if(newModelNameError || episodesError || supportSizeError || embOutDimError || hiddenSizesError) {
@@ -95,11 +89,9 @@ const Training = () => {
   })()
 
   /* Training Mutation */
-  const {data:trainingResponse, isLoading:isTraining, mutate:startTraining, reset} = useMutation({
+  const {data:trainedModel, error, isLoading:isTraining, mutate:startTraining, reset} = useMutation<{milliseconds: number}, Error>({
     mutationFn: async () => {
-      if(!canStartTraining) { //if we cannot start training
-        return false
-      }
+      const start = Date.now()
       await uploadModelAndSampleFiles(null, sampleFiles) //first upload the sample files
   
       const variables:StartTrainingMutationVariables = {
@@ -113,30 +105,22 @@ const Training = () => {
         trainModelType,
       }
   
-      initTrainTime.current = new Date().getTime() //mark the time in case the server doesn't send a 0% progress update
-      
-      dispatch(showModal({
-        canClose: false,
-        header: "Training...",
-      }))
       const data = await graphqlMultipartFormFetcher<StartTrainingMutation, StartTrainingMutationVariables>(
         StartTrainingDocument, variables
       )()
-      dispatch(closeModal()) //close the modal
       if(!data.startTraining.success) {
         throw new Error("Training was not successful")
       }
       refresh(newModelName + ".eq")
-      return data.startTraining.success
+      return {milliseconds: Date.now() - start}
     },
-    onError: (error) => {
-      dispatch(showModal({
-        body: (error as Error).message,
-        canClose: true,
-        header: "Error During Training",
-      }))
-    }
   })
+
+  useEffect(() => { //show the state of the training or the error, which are next to the button
+    const button = document.getElementById("startTraining")
+    if(isTraining || error) button?.scrollIntoView({block: "center"})
+    if(error) button?.focus()
+  }, [error, isTraining])
 
   const initState = () => { //this is passed to the training success component
     setNewModelName("My New Model")
@@ -146,9 +130,10 @@ const Training = () => {
 
 
   const renderContent = () => {
-    if(trainingResponse) {
+    if(trainedModel) {
       return (
         <TrainingSuccess
+          milliseconds={trainedModel.milliseconds}
           modelName={newModelName}
           trainAnother={initState}
         />
@@ -157,9 +142,9 @@ const Training = () => {
 
     return (
       <React.Fragment>
-        <h3>Train an EQUI(NE)² Model</h3>
+        <h3 id="trainingTitle">Train an EQUI(NE)² Model</h3>
         <br/>
-        <Container>
+        <Container as="fieldset" aria-labelledby="trainingTitle" disabled={isTraining}>
           <Row>
             <Col sm={12} lg={6}>
               <Form.Group controlId="newModelName">
@@ -251,7 +236,10 @@ const Training = () => {
 
 
         <div id={styles.submitButtonContainer}>
-          <Button variant="primary" disabled={!canStartTraining || isTraining} onClick={() => startTraining()}>
+          <h4 role="status">{isTraining && <><Spinner aria-hidden size="sm"/> Training {newModelName}</>}</h4>
+          {isTraining && <p><ElapsedTime/> so far. Keep this page open until the training ends. The server does not say how much is left.</p>}
+          <InputError error={error?.message}/>
+          <Button id="startTraining" variant="primary" disabled={!canStartTraining || isTraining} onClick={() => startTraining()}>
             {isTraining ? "Training..." : buttonText}
           </Button>
         </div>
@@ -277,13 +265,4 @@ export default Training
 function getWholeNumberError(name: string, text: string, min: number) {
   const isValid = text.trim()!=="" && Number.isInteger(Number(text)) && Number(text) >= min && Number(text) <= MAX_INT
   return isValid ? "" : `${name} must be a whole number from ${min} to ${MAX_INT}`
-}
-
-export function formatRemainingTime(milliseconds: number) {
-  const seconds = Math.ceil(milliseconds / 1000)
-  if(seconds < 60) {
-    return `${seconds} second${seconds===1?"":"s"}`
-  }
-
-  return `${Math.floor(seconds/60)}m ${seconds%60}s`
 }

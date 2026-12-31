@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
-import React from "react"
+import React, { useEffect, useRef } from "react"
 import Link from "next/link"
 import Button from 'react-bootstrap/Button'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -18,18 +18,24 @@ import { useAppDispatch, useAppSelector } from "@/redux/reduxHooks"
 import { ROUTES } from "@/utils/routes"
 
 import { downloadUrlAsFile } from "@/utils/downloadFile"
+import formatTime from "@/utils/formatTime"
 
 import styles from "./Training.module.scss"
 
 type Props = {
+  milliseconds: number, //how long the training took
   modelName: string,
   trainAnother: () => void,
 }
 
 const TrainingSuccess = ({
+  milliseconds,
   modelName,
   trainAnother,
 }: Props) => {
+  const title = useRef<HTMLHeadingElement>(null)
+  useEffect(() => title.current?.focus(), [])
+
   const modelNameWithExtension = modelName + ".eq"
   const modelQuery = new URLSearchParams({modelName: modelNameWithExtension})
 
@@ -55,8 +61,9 @@ const TrainingSuccess = ({
     <React.Fragment>
       <div id={styles.trainSuccess}>
         <div>
-          <h3><pre style={{marginTop: "1rem"}}>{modelNameWithExtension}</pre> Trained Successfully!</h3>
-          <br/><br/>
+          <h3 ref={title} tabIndex={-1}><pre style={{marginTop: "1rem"}}>{modelNameWithExtension}</pre> Trained Successfully!</h3>
+          <p>The training took {formatTime(milliseconds)}.</p>
+          <br/>
           <Link href={`${ROUTES.LANDING}?${modelQuery}`}><Button variant="primary">Analyze files with this Model <FontAwesomeIcon icon={faHome}/></Button></Link>
           <br/><br/>
           <Link href={`${ROUTES.MODEL_SUMMARY_PAGE}?${modelQuery}`}><Button variant="primary">See Model Summary <FontAwesomeIcon icon={faNewspaper}/></Button></Link>

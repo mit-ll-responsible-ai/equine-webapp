@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
 import { act } from "react-dom/test-utils"
-import { beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import getOutlierScoreText from "@/utils/getOutlierScoreText"
 import { change, render } from "@/utils/__tests__/render"
@@ -10,6 +10,7 @@ import Training from "../Training"
 
 let page: HTMLElement
 let sent: {[name: string]: unknown}[] //the variables of the training requests
+let answer: (response: object) => void //ends the training with the server's response
 const start = () => page.querySelector<HTMLButtonElement>("#submitButtonContainer button, [id*=submitButtonContainer] button")!
 const field = (id: string) => page.querySelector("#" + id)
 
@@ -19,7 +20,9 @@ beforeEach(async () => {
     const {query, variables} = JSON.parse(body.get("operations") as string)
     if(!query.includes("StartTraining")) return new Response(JSON.stringify({data: {uploadFile: {success: true}}}))
     sent.push(variables)
-    return new Promise(() => {}) //the training goes on
+    return new Promise(resolve => {
+      answer = response => resolve(new Response(JSON.stringify(response)))
+    })
   })
 
   page = await render(<Training/>)
@@ -27,6 +30,25 @@ beforeEach(async () => {
   Object.defineProperty(input, "files", {value: [new File(["a,label"], "data.csv")]})
   await act(async () => input.dispatchEvent(new Event("change", {bubbles: true})))
 })
+
+afterEach(() => vi.useRealTimers())
+
+/** Do something and wait until the page shows what comes of it */
+const settle = (action: () => void) => act(async () => {
+  action()
+  await new Promise(resolve => setTimeout(resolve, 20))
+})
+
+/** Start a training and wait until the server has the request */
+async function startTraining() {
+  await settle(() => start().click())
+  expect(sent.length).toBe(1)
+}
+
+/** The texts that describe a field to a screen reader */
+const getDescriptions = (id: string) => (
+  field(id)?.getAttribute("aria-describedby")?.split(" ").map(id => document.getElementById(id)?.textContent)
+)
 
 test.each([
   ["episodes", "0"], ["episodes", "-5"], ["episodes", "1.5"], ["episodes", "many"],
@@ -66,19 +88,45 @@ test.each([
 ])("%s, and a second start is not possible", async (_, text, number) => {
   await change(field("episodes"), text)
   await change(field("supportSize"), text)
-  await act(async () => start().click())
-  await vi.waitFor(() => expect(sent.length).toBe(1))
+  await startTraining()
   expect(sent[0]).toMatchObject({embOutDim: 0, sampleFilenames: ["data.csv"], trainModelType: "EquineProtonet"})
   expect([sent[0].episodes, sent[0].supportSize]).toStrictEqual([number, number])
   await vi.waitFor(() => expect(start().disabled).toBe(true))
 })
 
 test("an error is announced and describes its field", async () => {
-  const describedBy = () => field("supportSize")?.getAttribute("aria-describedby")?.split(" ").map(id => document.getElementById(id)?.textContent)
-  expect([field("supportSize")?.getAttribute("aria-invalid"), describedBy()?.length]).toStrictEqual(["false", 1])
+  expect([field("supportSize")?.getAttribute("aria-invalid"), getDescriptions("supportSize")?.length]).toStrictEqual(["false", 1])
   await change(field("supportSize"), "0")
   const error = "Support Size must be a whole number from 2 to 2147483647"
   expect(page.querySelector("[role=alert]")?.textContent).toBe(error)
   expect(field("supportSize")?.getAttribute("aria-invalid")).toBe("true")
-  expect(describedBy()).toStrictEqual([expect.stringContaining("The model keeps"), error])
+  expect(getDescriptions("supportSize")).toStrictEqual([expect.stringContaining("The model keeps"), error])
+})
+
+test("a running training shows its name and time, and nothing can be changed", async () => {
+  vi.useFakeTimers({toFake: ["Date", "setInterval", "clearInterval"]})
+  const scroll = vi.spyOn(Element.prototype, "scrollIntoView")
+  expect(page.querySelector("[role=status]")?.textContent).toBe("")
+  await startTraining()
+  expect(page.querySelector("[role=status]")?.textContent?.trim()).toBe("Training My New Model")
+  expect(scroll.mock.contexts).toStrictEqual([start()])
+  expect(field("newModelName")?.closest("fieldset")?.disabled).toBe(true)
+  await act(async () => vi.advanceTimersByTime(65000))
+  expect(page.textContent).toContain("1m 5s so far")
+  expect(page.querySelector("[role=status]")?.textContent?.trim()).toBe("Training My New Model") //the seconds are not announced
+})
+
+test("an error is explained at the button", async () => {
+  await startTraining()
+  await settle(() => answer({errors: [{message: "The training stopped."}]}))
+  expect(start().parentElement?.querySelector("[role=alert]")?.textContent).toBe("The training stopped.")
+  expect(document.activeElement).toBe(start())
+})
+
+test("a trained model comes with its training time", async () => {
+  vi.useFakeTimers({toFake: ["Date"]})
+  await startTraining()
+  vi.setSystemTime(Date.now() + 130000)
+  await settle(() => answer({data: {startTraining: {success: true}}}))
+  expect(page.textContent).toContain("The training took 2m 10s.")
 })

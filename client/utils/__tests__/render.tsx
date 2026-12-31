@@ -11,6 +11,7 @@ import store from "@/redux/store"
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
 
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } //elements keep their initial size
+Element.prototype.scrollIntoView = () => {} //jsdom has none
 
 let root: Root | undefined
 
