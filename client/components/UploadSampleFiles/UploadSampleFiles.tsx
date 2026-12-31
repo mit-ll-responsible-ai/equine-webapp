@@ -21,7 +21,7 @@ export default function UploadSampleFiles({
 }: {
   error?: string, //why the server refused the files
   sampleFiles: File[],
-  setSampleFiles: React.Dispatch<React.SetStateAction<File[]>>,
+  setSampleFiles: (sampleFiles: File[]) => void,
   title: string,
 }) {
   const dispatch = useAppDispatch()

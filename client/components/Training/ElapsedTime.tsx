@@ -4,10 +4,9 @@ import React, { useEffect, useState } from "react"
 
 import formatTime from "@/utils/formatTime"
 
-//The time since this component came on the page
-export default function ElapsedTime() {
-  const [start] = useState<number>(Date.now)
-  const [now, setNow] = useState<number>(start)
+//The time since start, a time in milliseconds
+export default function ElapsedTime({start}: {start: number}) {
+  const [now, setNow] = useState<number>(Date.now)
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)

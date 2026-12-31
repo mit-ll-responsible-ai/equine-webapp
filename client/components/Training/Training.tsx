@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
-import React, { useEffect, useMemo, useState } from "react"
+import React, { useEffect, useMemo } from "react"
+import Link from "next/link"
 
 import Button from 'react-bootstrap/Button'
 import Col from 'react-bootstrap/Col'
@@ -10,26 +11,16 @@ import FormLabel from 'react-bootstrap/FormLabel'
 import Row from 'react-bootstrap/Row'
 import Spinner from 'react-bootstrap/Spinner'
 
-import { useMutation } from "@tanstack/react-query"
-
 import InputError from "@/components/Input/InputError"
 import ValidatedInput from "@/components/Input/ValidatedInput"
 
-import useRefresh from "@/hooks/useRefresh"
 import getOutlierScoreText from "@/utils/getOutlierScoreText"
 import setDocumentTitle from "@/utils/setDocumentTitle"
-import uploadModelAndSampleFiles from "@/utils/uploadModelAndSampleFiles"
-
-
-import {
-  StartTrainingDocument,
-  StartTrainingMutation,
-  StartTrainingMutationVariables
-} from "@/graphql/generated"
 import { GraphqlError } from "@/utils/graphqlFetcher"
-import graphqlMultipartFormFetcher from "@/utils/graphqlMultipartFormFetcher"
+import { ROUTES } from "@/utils/routes"
 
 import ElapsedTime from "./ElapsedTime"
+import { useTraining } from "./TrainingProvider"
 import TrainingSuccess from "./TrainingSuccess"
 import UploadSampleFiles from "@/components/UploadSampleFiles/UploadSampleFiles"
 
@@ -47,17 +38,9 @@ const FIELDS_OF_ARGUMENTS: {[argument: string]: string} = {
 }
 
 const Training = () => {
-  /* State for GraphQL */
-  const [activation, setActivation] = useState<string>("relu")
-  const [episodes, setEpisodes] = useState<string>("") //empty uses the server's default for the model type
-  const [embOutDimAutoDetect, setEmbOutDimAutoDetect] = useState<boolean>(true)
-  const [embOutDim, setEmbOutDim] = useState<string>("")
-  const [hiddenSizesText, setHiddenSizesText] = useState<string>("64, 64")
-  const [newModelName, setNewModelName] = useState<string>("My New Model")
-  const [trainModelType, setTrainModelType] = useState<"EquineGP" | "EquineProtonet">("EquineProtonet")
-  const [sampleFiles, setSampleFiles] = useState<File[]>([])
-  const [supportSize, setSupportSize] = useState<string>("") //empty uses the server's default for the model type
-
+  const {changeForm, error, form, isTraining, isUploading, request, showPage, startTraining, trainAnother, trainedModel} = useTraining()
+  const {activation, embOutDim, embOutDimAutoDetect, episodes, hiddenSizesText, newModelName, sampleFiles, supportSize, trainModelType} = form
+  useEffect(showPage, [showPage])
 
   /* State for UI */
   const newModelNameError = useMemo(() => {
@@ -71,8 +54,6 @@ const Training = () => {
   const embOutDimError = embOutDimAutoDetect ? "" : getWholeNumberError("Embedding Output Dimension", embOutDim, trainModelType==="EquineGP" ? 3 : 1)
   const hiddenSizes = hiddenSizesText.trim()==="" ? [] : hiddenSizesText.split(",").map(size => Number(size))
   const hiddenSizesError = hiddenSizes.length <= 64 && hiddenSizes.every(size => Number.isInteger(size) && size > 0 && size <= MAX_INT) ? "" : `Hidden Layer Sizes must be at most 64 whole numbers from 1 to ${MAX_INT}, separated by commas`
-
-  const refresh = useRefresh()
 
   /* Misc */
   useEffect(() => setDocumentTitle("Training"), []) //set the document title
@@ -96,31 +77,18 @@ const Training = () => {
     }
   })()
 
-  /* Training Mutation */
-  const {data:trainedModel, error, isLoading:isTraining, mutate:startTraining, reset} = useMutation<{milliseconds: number, warnings: string[]}, Error>({
-    mutationFn: async () => {
-      const start = Date.now()
-      await uploadModelAndSampleFiles(null, sampleFiles) //first upload the sample files
-  
-      const variables:StartTrainingMutationVariables = {
-        activation,
-        episodes: episodes==="" ? undefined : Number(episodes),
-        hiddenSizes,
-        newModelName,
-        embOutDim: embOutDimAutoDetect ? 0 : Number(embOutDim),
-        sampleFilenames: sampleFiles.map(s => s.name),
-        supportSize: supportSize==="" ? undefined : Number(supportSize),
-        trainModelType,
-      }
-  
-      const data = await graphqlMultipartFormFetcher<StartTrainingMutation, StartTrainingMutationVariables>(
-        StartTrainingDocument, variables
-      )()
-      if(!data.startTraining.success) {
-        throw new Error("Training was not successful")
-      }
-      refresh(newModelName + ".eq")
-      return {milliseconds: Date.now() - start, warnings: data.startTraining.warnings}
+  const start = () => startTraining({
+    files: sampleFiles,
+    start: Date.now(),
+    variables: {
+      activation,
+      episodes: episodes==="" ? undefined : Number(episodes),
+      hiddenSizes,
+      newModelName,
+      embOutDim: embOutDimAutoDetect ? 0 : Number(embOutDim),
+      sampleFilenames: sampleFiles.map(s => s.name),
+      supportSize: supportSize==="" ? undefined : Number(supportSize),
+      trainModelType,
     },
   })
 
@@ -133,26 +101,13 @@ const Training = () => {
     if(error) element?.focus()
   }, [error, isTraining, refusedField])
 
-  //wrap the setter of a field that the server can refuse, to remove the refusal when the field changes
-  const withReset = <Value,>(setValue: (value: Value) => void) => (value: Value) => {
-    reset()
-    setValue(value)
-  }
-
-  const initState = () => { //this is passed to the training success component
-    setNewModelName("My New Model")
-    reset()
-    setSampleFiles([])
-  }
-
-
   const renderContent = () => {
     if(trainedModel) {
       return (
         <TrainingSuccess
           milliseconds={trainedModel.milliseconds}
-          modelName={newModelName}
-          trainAnother={initState}
+          modelName={trainedModel.modelName}
+          trainAnother={trainAnother}
           warnings={trainedModel.warnings}
         />
       )
@@ -167,14 +122,14 @@ const Training = () => {
             <Col sm={12} lg={6}>
               <Form.Group controlId="newModelName">
                 <Form.Label>New Model Name</Form.Label>
-                <ValidatedInput error={newModelNameError || getRefusal("newModelName")} onChange={withReset(setNewModelName)} placeholder="Model Name" value={newModelName}/>
+                <ValidatedInput error={newModelNameError || getRefusal("newModelName")} onChange={newModelName => changeForm({newModelName})} placeholder="Model Name" value={newModelName}/>
               </Form.Group>
 
               <br/>
 
               <Form.Group controlId="trainModelType">
                 <Form.Label>Model Type</Form.Label>
-                <Form.Select aria-describedby="trainModelTypeHelp" value={trainModelType} onChange={e => setTrainModelType(e.target.value as "EquineProtonet" | "EquineGP")}>
+                <Form.Select aria-describedby="trainModelTypeHelp" value={trainModelType} onChange={e => changeForm({trainModelType: e.target.value as "EquineProtonet" | "EquineGP"})}>
                   <option value="EquineProtonet">Equine Protonet</option>
                   <option value="EquineGP">Equine Gaussian Processes</option>
                 </Form.Select>
@@ -185,12 +140,12 @@ const Training = () => {
             <Col sm={12} lg={6}>
               <Form.Group controlId="episodes">
                 <Form.Label>{episodesName}</Form.Label>
-                <ValidatedInput error={episodesError} inputMode="numeric" onChange={setEpisodes} placeholder="Default for the model type" value={episodes}/>
+                <ValidatedInput error={episodesError} inputMode="numeric" onChange={episodes => changeForm({episodes})} placeholder="Default for the model type" value={episodes}/>
               </Form.Group>
               <br/>
               <Form.Group controlId="supportSize">
                 <Form.Label>Support Size (Examples per Class)</Form.Label>
-                <ValidatedInput error={supportSizeError} helpId="supportSizeHelp" inputMode="numeric" onChange={setSupportSize} placeholder="Default for the model type" value={supportSize}/>
+                <ValidatedInput error={supportSizeError} helpId="supportSizeHelp" inputMode="numeric" onChange={supportSize => changeForm({supportSize})} placeholder="Default for the model type" value={supportSize}/>
                 <Form.Text id="supportSizeHelp">The model keeps this many training examples of each class. The plots show them, and their average is the prototype of the class.</Form.Text>
               </Form.Group>
               <br/>
@@ -199,16 +154,12 @@ const Training = () => {
                 <br/>
                 <div style={{display: "flex", justifyContent: "space-between", alignItems: "center"}}>
                   <ButtonGroup aria-label="Embedding Output Dimension">
-                    <Button variant={embOutDimAutoDetect ? "secondary" : "outline-secondary"} onClick={() => {
-                      setEmbOutDimAutoDetect(true)
-                    }}>Automatic</Button>
-                    <Button variant={embOutDimAutoDetect ? "outline-secondary" : "secondary"} onClick={() => {
-                      setEmbOutDimAutoDetect(false)
-                    }}>Custom</Button>
+                    <Button variant={embOutDimAutoDetect ? "secondary" : "outline-secondary"} onClick={() => changeForm({embOutDimAutoDetect: true})}>Automatic</Button>
+                    <Button variant={embOutDimAutoDetect ? "outline-secondary" : "secondary"} onClick={() => changeForm({embOutDimAutoDetect: false})}>Custom</Button>
                   </ButtonGroup>
                   {!embOutDimAutoDetect && (
                     <div style={{width: "calc(100% - 205px)"}}>
-                      <ValidatedInput error={embOutDimError} helpId="embOutDimHelp" inputMode="numeric" onChange={setEmbOutDim} value={embOutDim}/>
+                      <ValidatedInput error={embOutDimError} helpId="embOutDimHelp" inputMode="numeric" onChange={embOutDim => changeForm({embOutDim})} value={embOutDim}/>
                     </div>
                   )}
                 </div>
@@ -223,13 +174,13 @@ const Training = () => {
             <Col sm={12} lg={6}>
               <Form.Group controlId="hiddenSizes">
                 <Form.Label>Hidden Layer Sizes of the Embedding Network</Form.Label>
-                <ValidatedInput error={hiddenSizesError || getRefusal("hiddenSizes")} onChange={withReset(setHiddenSizesText)} placeholder="64, 64" value={hiddenSizesText}/>
+                <ValidatedInput error={hiddenSizesError || getRefusal("hiddenSizes")} onChange={hiddenSizesText => changeForm({hiddenSizesText})} placeholder="64, 64" value={hiddenSizesText}/>
               </Form.Group>
             </Col>
             <Col sm={12} lg={6}>
               <Form.Group controlId="activation">
                 <Form.Label>Activation of the Hidden Layers</Form.Label>
-                <Form.Select value={activation} onChange={e => setActivation(e.target.value)}>
+                <Form.Select value={activation} onChange={e => changeForm({activation: e.target.value})}>
                   <option value="relu">ReLU</option>
                   <option value="gelu">GELU</option>
                   <option value="tanh">Tanh</option>
@@ -246,7 +197,7 @@ const Training = () => {
           <UploadSampleFiles
             error={getRefusal("loadSampleFiles")}
             sampleFiles={sampleFiles}
-            setSampleFiles={withReset(setSampleFiles)}
+            setSampleFiles={sampleFiles => changeForm({sampleFiles})}
             title="Upload Labeled Data"
           />
 
@@ -255,10 +206,14 @@ const Training = () => {
 
 
         <div id={styles.submitButtonContainer}>
-          <h4 role="status">{isTraining && <><Spinner aria-hidden size="sm"/> Training {newModelName}</>}</h4>
-          {isTraining && <p><ElapsedTime/> so far. Keep this page open until the training ends. The server does not say how much is left.</p>}
+          <h4 role="status">{isTraining && <><Spinner aria-hidden size="sm"/> {isUploading ? "Uploading the files for" : "Training"} {newModelName}</>}</h4>
+          {isTraining && request && <p>
+            <ElapsedTime start={request.start}/> so far. {isUploading ? "Keep this tab open until the files are uploaded." : <>
+              The server does not say how much is left. You can use the other pages meanwhile: a notice says how the training ended. If you close or reload this tab, the server still finishes the training, but the app cannot tell you how it ended. Look for the model on the <Link href={ROUTES.DOWNLOAD_PAGE}>Download Page</Link> then.
+            </>}
+          </p>}
           <InputError error={!refusedField && error?.message}/>
-          <Button id="startTraining" variant="primary" disabled={!canStartTraining || isTraining} onClick={() => startTraining()}>
+          <Button id="startTraining" variant="primary" disabled={!canStartTraining || isTraining} onClick={start}>
             {isTraining ? "Training..." : buttonText}
           </Button>
         </div>
