@@ -18,8 +18,10 @@ import EmptyDashboard, { DashboardDataType } from "./EmptyDashboard"
 import Filters from "@/components/Filters/Filters"
 import FilteredTable from "@/components/FilteredTable/FilteredTable"
 import SamplesBarChart from "@/components/SamplesBarChart/SamplesBarChart"
+import SamplesTable from "@/components/SamplesTable/SamplesTable"
 
 import useFilters, { getFilterLabels, sampleMatchesFilters } from "@/hooks/useFilters"
+import useSampleTable from "@/hooks/useSampleTable"
 
 import determineSampleCondition from "@/utils/determineSampleCondition"
 import { downloadStringAsFile } from "@/utils/downloadFile"
@@ -96,6 +98,7 @@ function DashboardContent() {
     //because it's used for each local plot and for the global plot
     ({sample, sampleCondition}) => getPlotDataForSample(sample,sampleCondition,prototypeSupportEmbeddings)
   ), [chosen, filters, prototypeSupportEmbeddings, sampleConditions, samples])
+  const table = useSampleTable(filteredPlotDataForSamples)
 
   //the global plot is shown from a click on its button until other samples or verdicts are shown
   const [globalPlotData, setGlobalPlotData] = useState<PlotDataForSample[]>()
@@ -198,6 +201,16 @@ function DashboardContent() {
           setFilters={setFilters}
           toggleFilter={toggleFilter}
         />
+
+        <div className="box">
+          <SamplesTable
+            {...table}
+            classConfidenceThreshold={classConfidenceThreshold}
+            inDistributionThreshold={inDistributionThreshold}
+            modelType={modelType}
+            numSamples={samples.length}
+          />
+        </div>
 
         <FilteredTable
           classConfidenceThreshold={classConfidenceThreshold}

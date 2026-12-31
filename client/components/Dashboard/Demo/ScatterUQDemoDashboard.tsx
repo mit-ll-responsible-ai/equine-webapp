@@ -11,10 +11,12 @@ import type { InputDataType, SampleType } from "@/redux/inferenceSettings"
 import { GetPrototypeSupportEmbeddingsQuery } from "@/graphql/generated"
 
 import useFilters, { getFilterLabels, sampleMatchesFilters } from "@/hooks/useFilters"
+import useSampleTable from "@/hooks/useSampleTable"
 
 import ControlBar from "@/components/ControlBar/ControlBar"
 import Filters from "@/components/Filters/Filters"
 import SamplesBarChart from "@/components/SamplesBarChart/SamplesBarChart"
+import SamplesTable from "@/components/SamplesTable/SamplesTable"
 import { FeatureDataQuery, ScatterUQDataProps, StructuredDimRedOutputType } from "@/components/ScatterUQ/types"
 
 import determineSampleCondition, { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition"
@@ -182,9 +184,11 @@ export default function ScatterUQDemoDashboard({ files }: { files: DemoFile[] })
 
   const { chosen, filters, setChosen, setFilters, toggleFilter } = useFilters(labels)
 
-  
   const filteredTableData = scatterUqData.filter(({sampleConditions, samples}) => sampleMatchesFilters(filters, samples[0], sampleConditions[0], chosen))
-
+  const rows = useMemo(() => globalUmapData.samples.map((sample, i) => ({sample, sampleCondition: globalUmapData.sampleConditions[i]})).filter(
+    ({sample, sampleCondition}) => sampleMatchesFilters(filters, sample, sampleCondition, chosen)
+  ), [chosen, filters, globalUmapData])
+  const table = useSampleTable(rows)
 
   return (
     <div id="isData">
@@ -229,6 +233,16 @@ export default function ScatterUQDemoDashboard({ files }: { files: DemoFile[] })
         setFilters={setFilters}
         toggleFilter={toggleFilter}
       />
+
+      <div className="box">
+        <SamplesTable
+          {...table}
+          classConfidenceThreshold={CLASS_CONFIDENCE_THRESHOLD}
+          inDistributionThreshold={IN_DISTRO_THRESHOLD}
+          modelType={modelType}
+          numSamples={globalUmapData.samples.length}
+        />
+      </div>
 
       <FilteredTable
         data={filteredTableData}

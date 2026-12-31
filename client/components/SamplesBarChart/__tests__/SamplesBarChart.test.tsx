@@ -23,7 +23,7 @@ test("the demo counts each sample for its most likely class and its verdict", as
     ["All classes", "15", "6", "19"],
   ])
 
-  expect(Array.from(page.querySelectorAll("table th[scope=row]")).map(th => th.textContent)).toStrictEqual(rows(page).slice(1).map(([name]) => name))
+  expect(Array.from(page.querySelectorAll("table[class*=samplesBarChart] th[scope=row]")).map(th => th.textContent)).toStrictEqual(rows(page).slice(1).map(([name]) => name))
 
   //show only the unfamiliar sandals
   const label = (text: string) => Array.from(page.querySelectorAll("label")).find(l => l.textContent?.trim()===text)
