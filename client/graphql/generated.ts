@@ -167,6 +167,7 @@ export type Sample = {
 export type StartTrainingResult = {
   __typename?: 'StartTrainingResult';
   success: Scalars['Boolean']['output'];
+  warnings: Array<Scalars['String']['output']>;
 };
 
 export type UploadFileResult = {

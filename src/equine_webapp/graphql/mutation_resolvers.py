@@ -1,8 +1,16 @@
 # Copyright (c) 2026 Massachusetts Institute of Technology
 # SPDX-License-Identifier: MIT
+import multiprocessing
+import os
 import re
+import signal
+import threading
 import time
+import warnings
+from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from contextlib import contextmanager
+from functools import lru_cache
 
 import torch
 import equine as eq
@@ -102,12 +110,71 @@ def resolve_train_model(_, info, sample_filenames, new_model_name, train_model_t
         if X.dim() != 2:
             raise ValueError(f"The training data has shape {tuple(X.shape)}. Upload one row of features for each example.")
         Y, label_names = index_labels(Y)
-        num_classes = len(label_names)
-        if num_classes < 2:
+        if len(label_names) < 2:
             raise ValueError(f"All the training data has the label {label_names[0]}. Upload examples of at least 2 classes.")
 
-    dataset = torch.utils.data.TensorDataset(X.to(torch.float32), Y)
-    if emb_out_dim == 0: emb_out_dim = max(num_classes, 3)
+    if emb_out_dim == 0: emb_out_dim = max(len(label_names), 3)
+    return {
+        "success": True,
+        "warnings": run_in_training_process(
+            train_model, save_path, train_model_type, X.to(torch.float32).numpy(), Y.numpy(), label_names,
+            sample_dataset.filenames, hidden_sizes, activation, emb_out_dim, episodes, support_size,
+        ),
+    }
+
+
+training_processes_lock = threading.Lock()
+
+@lru_cache
+def get_training_processes():
+    """Get the pool of processes for trainings. It starts a process when a training finds none that is free, and keeps it."""
+    return ProcessPoolExecutor(mp_context=multiprocessing.get_context("spawn"), initializer=end_with_server)
+
+
+def end_with_server():
+    """End this process when the server's process ends, and without a traceback on Ctrl-C."""
+    def wait_for_server():
+        multiprocessing.parent_process().join()
+        os._exit(1)
+
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+    threading.Thread(target=wait_for_server, daemon=True).start()
+
+
+def run_in_training_process(function, *args):
+    """Run a function in a process that runs nothing else meanwhile, and return its result."""
+    try:
+        with training_processes_lock: # trainings that come at the same time get the same pool
+            training = get_training_processes().submit(function, *args)
+        return training.result()
+    except BrokenProcessPool as error:
+        get_training_processes.cache_clear()
+        raise RuntimeError(
+            "The training stopped before its end and saved no model. If the server's computer ran out of memory, "
+            "upload fewer examples or choose smaller hidden layer sizes. If it did not, look for the cause in the server's terminal."
+        ) from error
+
+
+@contextmanager
+def refusals_about(argument, explain=str):
+    """Explain a ValueError and name the argument of the request that it is about, unless it already names one."""
+    try:
+        yield
+    except ValueError as error:
+        if hasattr(error, "extensions"):
+            raise
+        refusal = ValueError(explain(str(error)))
+        refusal.extensions = {"argument": argument} # the GraphQL response holds the extensions of an error
+        raise refusal from error
+
+
+def train_model(save_path, model_type, X, Y, label_names, filenames, hidden_sizes, activation, emb_out_dim, episodes, support_size):
+    """Train a model on the examples X with the class indices Y, save it and return EQUINE's warnings about it. This
+    records the warnings of the whole process, so nothing else may run in the process meanwhile."""
+    X, Y = torch.from_numpy(X), torch.from_numpy(Y)
+    dataset = torch.utils.data.TensorDataset(X, Y)
+    num_classes = len(label_names)
+    held_out = torch.zeros(len(Y), dtype=torch.bool)
 
     def new_network():
         with refusals_about("hiddenSizes", explain_network_refusal):
@@ -132,8 +199,12 @@ def resolve_train_model(_, info, sample_filenames, new_model_name, train_model_t
         )
         return model
 
-    with refusals_about("sampleFilenames", lambda message: explain_refusal(message, label_names)):
-        if train_model_type == "EquineProtonet":
+    with (
+        refusals_about("sampleFilenames", lambda message: explain_refusal(message, label_names)),
+        warnings.catch_warnings(record=True) as caught,
+    ):
+        warnings.filterwarnings("always", category=UserWarning, module=re.escape(__name__))
+        if model_type == "EquineProtonet":
             model = eq.EquineProtonet(new_network(), emb_out_dim, use_temperature=True, label_names=label_names)
             model.train_model(
                 dataset,
@@ -154,20 +225,34 @@ def resolve_train_model(_, info, sample_filenames, new_model_name, train_model_t
 
     model.save(save_path)
 
-    return {"success": True}
+    for warning in caught: # show them in the server's terminal too
+        warnings.showwarning(warning.message, warning.category, warning.filename, warning.lineno)
+    # EQUINE names the caller of its methods as the place of a warning
+    messages = dict.fromkeys(str(warning.message) for warning in caught if warning.filename == __file__)
+    rows = held_out.nonzero()[:, 0].tolist()
+    return [explain_warning(message, label_names, filenames, rows) for message in messages]
 
 
-@contextmanager
-def refusals_about(argument, explain=str):
-    """Explain a ValueError and name the argument of the request that it is about, unless it already names one."""
-    try:
-        yield
-    except ValueError as error:
-        if hasattr(error, "extensions"):
-            raise
-        refusal = ValueError(explain(str(error)))
-        refusal.extensions = {"argument": argument} # the GraphQL response holds the extensions of an error
-        raise refusal from error
+def name_classes(message, label_names):
+    """Replace the class indices in a message of EQUINE by the labels of the uploaded data."""
+    return re.sub(r"\b([Cc]lass) (\d+)\b", lambda match: f"{match[1]} {label_names[int(match[2])]}", message)
+
+
+def explain_warning(message, label_names, filenames, rows):
+    """Put a warning from EQUINE's training into the terms of the uploaded data. The rows are the indices in the uploaded
+    data of the examples that are set aside for calibration, if they are known."""
+    def name_first(match):
+        if not rows:
+            return ""
+        index = rows[int(match[1])]
+        number = index - filenames.index(filenames[index]) + 1
+        return f" (the first is example {number} of {filenames[index]}, counting from 1)"
+
+    message = re.sub(r" \(the first in row (\d+)\)", name_first, name_classes(message, label_names))
+    message = re.sub(r"\bcalibration (examples?)\b", r"\1 set aside for calibration", message)
+    message = message.replace("the temperature's fit", "the fit of the temperature")
+    message = re.sub(r"\b[Tt]he temperature\b", r"\g<0> (which sets how confident the model is)", message, count=1)
+    return message.replace("call calibrate_temperature with more examples, not used for training", "upload more examples and train again")
 
 
 def explain_network_refusal(message):
@@ -181,8 +266,7 @@ def explain_network_refusal(message):
 
 def explain_refusal(message, label_names):
     """Put a refusal from EQUINE's training into the terms of the uploaded data."""
-    # EQUINE numbers the classes; show the labels instead
-    message = re.sub(r"\b([Cc]lass) (\d+)\b", lambda match: f"{match[1]} {label_names[int(match[2])]}", message)
+    message = name_classes(message, label_names)
     if "NaN or infinite" in message:
         return "The training reached numbers that are too large to compute with. Give the columns a smaller scale, such as 0 to 1, and upload the data again."
     alike = re.match(r"(?:Every calibration example of|The OOD distances of) (class \S+) .*(?:same OOD distance|differ too little)", message)
