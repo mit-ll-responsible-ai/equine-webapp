@@ -76,6 +76,11 @@ test("numbers of all sizes are readable, and different numbers look different", 
     ["zero", "0", "0"],
   ])
   expect((await renderMeasurements(["mass"], [3], {cat: [[1], [2]]})).textContent).toContain("The measurement is outside the range of the 2 cat examples in the plot.")
+  const limits = await renderMeasurements(["gap", "bytes"], [0.00099999, 1000000000], {cat: [[0.001, 1000000064], [0.002, 1000000064]]})
+  expect(cells(limits).slice(1)).toStrictEqual([
+    ["gap", "9.9999e-4", "0.001 to 0.002 ▼ sample is below"],
+    ["bytes", "1e+9", "1.0000001e+9 ▼ sample is below"],
+  ])
   const close = await renderMeasurements(["mass"], [1.00005], {cat: [[1.00001], [1.00002]]})
   expect(cells(close)[1]).toStrictEqual(["mass", "1.00005", "1.00001 to 1.00002 ▲ sample is above"])
 })

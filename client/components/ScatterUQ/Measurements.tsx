@@ -89,12 +89,18 @@ function getRows(sample: FeatureData, examplesOfClasses: FeatureData[][]) {
 
 /** Write numbers with 4 significant digits, or as many more as it takes to tell them apart */
 function formatNumbers(numbers: number[], digits=4): Map<number, string> {
-  const texts = new Map(numbers.map(n => [n, formatNumber(n, digits)]))
-  return new Set(texts.values()).size < texts.size ? formatNumbers(numbers, digits + 1) : texts
+  const rounded = numbers.map(n => round(n, digits))
+  if(new Set(rounded).size < new Set(numbers).size) return formatNumbers(numbers, digits + 1)
+  return new Map(numbers.map((n, i) => [n, formatNumber(rounded[i])]))
 }
 
-function formatNumber(n: number, digits: number) {
+/** Round a number to these significant digits, but keep the digits before the point of a number below 1e9 */
+function round(n: number, digits: number) {
   const size = Math.abs(n)
-  if((size < 0.001 && size > 0) || size >= 1e9) return Number(n.toPrecision(digits)).toExponential()
-  return n.toLocaleString("en", {maximumSignificantDigits: Math.max(digits, `${Math.trunc(size)}`.length)})
+  return Number(n.toPrecision(size < 1e9 ? Math.max(digits, `${Math.trunc(size)}`.length) : digits))
+}
+
+function formatNumber(n: number) {
+  const size = Math.abs(n)
+  return (size < 0.001 && size > 0) || size >= 1e9 ? n.toExponential() : n.toLocaleString("en", {maximumSignificantDigits: 17})
 }
