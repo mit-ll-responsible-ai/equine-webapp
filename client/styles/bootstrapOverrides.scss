@@ -8,17 +8,25 @@
   max-width: none;
 }
 
-/* TEXT IN DARK MODE */
-.dark {
-  --bs-danger-rgb: 234, 134, 143;
-  --bs-link-color-rgb: 110, 168, 254;
-  --bs-link-hover-color-rgb: 139, 185, 254;
+.btn {
+  --bs-btn-focus-box-shadow: var(--focus-ring);
 
-  .form-text {
-    color: inherit;
+  /* The text of a button that cannot run yet says what is missing */
+  &:disabled, &.disabled {
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: var(--control-edge);
+    --bs-btn-disabled-color: var(--bs-secondary-color);
+    --bs-btn-disabled-opacity: 1;
+    border-style: dashed;
   }
+}
+
+/* TEXT IN DARK MODE */
+[data-bs-theme=dark] {
+  --bs-danger-rgb: 234, 134, 143;
 
   .btn-outline-primary, .btn-outline-secondary {
+    --bs-btn-border-color: var(--control-edge);
     --bs-btn-color: white;
   }
 }

@@ -5,20 +5,22 @@ import React from "react"
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   faLink,
-  faMoon,
 } from '@fortawesome/free-solid-svg-icons'
 import { Alert, Container, Form } from "react-bootstrap";
 
 import RemoveResults from "@/components/RemoveResults";
 
 import { useAppDispatch, useAppSelector } from "@/redux/reduxHooks";
-import { setServerUrl, setDarkMode } from "@/redux/uiSettings";
+import { setServerUrl, setTheme } from "@/redux/uiSettings";
+import { THEMES } from "@/utils/theme";
+
+
+const THEME_NAMES = {system: "Same as the system", light: "Light", dark: "Dark"}
 
 
 export default function Settings() {
-  const darkMode = useAppSelector(state => state.uiSettings.darkMode)
   const notice = useAppSelector(state => state.inferenceSettings.notice)
-  const serverUrl = useAppSelector(state => state.uiSettings.serverUrl)
+  const { serverUrl, theme: chosenTheme } = useAppSelector(state => state.uiSettings)
 
   const dispatch = useAppDispatch()
 
@@ -40,16 +42,22 @@ export default function Settings() {
           </Form.Group>
 
           <br/>
-          
-          <Form.Group>
-            <Form.Check 
-              checked={darkMode}
-              id="dark-mode-switch"
-              label={<>Dark Mode <FontAwesomeIcon icon={faMoon}/></>}
-              onChange={() => dispatch(setDarkMode(!darkMode))}
-              type="switch"
-            />
-          </Form.Group>
+
+          <fieldset>
+            <legend className="fs-6">Colors</legend>
+            {THEMES.map(theme => (
+              <Form.Check
+                checked={theme === chosenTheme}
+                id={`theme-${theme}`}
+                inline
+                key={theme}
+                label={THEME_NAMES[theme]}
+                name="theme"
+                onChange={() => dispatch(setTheme(theme))}
+                type="radio"
+              />
+            ))}
+          </fieldset>
         </Form>
 
         <br/>

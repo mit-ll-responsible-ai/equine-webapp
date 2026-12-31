@@ -1,4 +1,4 @@
-import 'bootstrap/dist/css/bootstrap.min.css'
+import '@/styles/bootstrap.scss'
 import "@/styles/app.scss"
 import "@/styles/icon.scss"
 import '@/styles/bootstrapOverrides.scss'

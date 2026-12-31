@@ -5,16 +5,17 @@ import { createSlice, PayloadAction } from '@reduxjs/toolkit'
 import setLocalStorageItem from "@/utils/localStorage/setLocalStorageItem"
 import LOCAL_STORAGE_KEYS from '@/utils/localStorage/localStorageKeys'
 import getLocalStorageItem from '@/utils/localStorage/getLocalStorageItem'
+import { getStoredTheme, Theme } from "@/utils/theme"
 
 export interface ReduxUiSettingsState {
-  darkMode: boolean,
   serverUrl: string,
+  theme: Theme, //what the user chose
 }
 
-export function setupInitialState() {
+export function setupInitialState(): ReduxUiSettingsState {
   return {
-    darkMode: false,
     serverUrl: getLocalStorageItem(LOCAL_STORAGE_KEYS.serverUrl, process.env.NEXT_PUBLIC_SERVER_URL || "http://127.0.0.1:8080"),
+    theme: getStoredTheme(),
   }
 }
 
@@ -29,12 +30,12 @@ const uiSettingsSlice = createSlice({
       state.serverUrl = action.payload
       setLocalStorageItem(LOCAL_STORAGE_KEYS.serverUrl, state.serverUrl)
     },
-    setDarkMode: (state, action: PayloadAction<boolean>) => {
-      state.darkMode = action.payload
-      setLocalStorageItem(LOCAL_STORAGE_KEYS.darkMode, state.darkMode)
+    setTheme: (state, action: PayloadAction<Theme>) => {
+      state.theme = action.payload
+      setLocalStorageItem(LOCAL_STORAGE_KEYS.darkMode, state.theme)
     },
   },
 })
 
-export const { setServerUrl, setDarkMode } = uiSettingsSlice.actions
+export const { setServerUrl, setTheme } = uiSettingsSlice.actions
 export default uiSettingsSlice.reducer

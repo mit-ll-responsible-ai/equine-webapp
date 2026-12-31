@@ -12,6 +12,7 @@ import store from "@/redux/store"
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
 
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } //elements keep their initial size
+globalThis.matchMedia ??= () => Object.assign(new EventTarget(), {matches: false}) as MediaQueryList //the system uses light colors
 Element.prototype.scrollIntoView = () => {} //jsdom has none
 
 let root: Root | undefined

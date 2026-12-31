@@ -192,7 +192,7 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
     }
 
     return (
-      <div id={styles.isData}>
+      <>
         <DocumentTitle title="Dashboard"/>
         <div className="box">
           <h2>Results for model: {modelName}</h2>
@@ -275,8 +275,7 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
             />
           )}
         </div>
-        
-      </div>
+      </>
     )
   }
 

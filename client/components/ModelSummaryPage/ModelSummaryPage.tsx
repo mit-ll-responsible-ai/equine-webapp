@@ -11,6 +11,8 @@ import { faChartBar, faHome, faUndo } from '@fortawesome/free-solid-svg-icons'
 
 import { useAppDispatch, useAppSelector } from '@/redux/reduxHooks';
 
+import useDarkMode from "@/hooks/useDarkMode"
+
 import InfoTooltip from "@/components/InfoTooltip/InfoTooltip"
 import ScatterUQ from '@/components/ScatterUQ/ScatterUQ';
 import ScatterUQDataWrapper from '@/components/ScatterUQ/ScatterUQDataWrapper';
@@ -21,7 +23,6 @@ import setDocumentTitle from "@/utils/setDocumentTitle"
 
 import { useModelSummaryQuery, useGetPrototypeSupportEmbeddingsQuery } from '@/graphql/generated'
 
-import styles from "./ModelSummaryPage.module.scss"
 import { useRouter } from 'next/router';
 import { INPUT_DATA_TYPES, setSelectedInputDataType } from '@/redux/inferenceSettings';
 import { isIn } from '@/utils/isIn';
@@ -37,7 +38,8 @@ const ModelSummaryPage = () => {
     samples,
     selectedInputDataType: inputDataType,
   } = useAppSelector(state => state.inferenceSettings)
-  const { darkMode, serverUrl } = useAppSelector(state => state.uiSettings)
+  const darkMode = useDarkMode()
+  const serverUrl = useAppSelector(state => state.uiSettings.serverUrl)
 
   const router = useRouter()
   const modelName = typeof router.query.modelName === "string" ? router.query.modelName : ""
@@ -139,7 +141,7 @@ const ModelSummaryPage = () => {
   }
 
   return (
-    <div id={styles.modelSummaryPage}>
+    <>
       <div className="box">
         <h2>Summary for {modelName}</h2>
 
@@ -171,7 +173,7 @@ const ModelSummaryPage = () => {
       </div>
       
       {getContent()}
-    </div>
+    </>
   )
 }
 
