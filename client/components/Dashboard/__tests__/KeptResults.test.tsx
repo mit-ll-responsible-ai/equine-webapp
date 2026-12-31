@@ -8,6 +8,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import SettingsForm from "@/components/Landing/SettingsForm/SettingsForm"
 import Settings from "@/components/Settings/Settings"
 import useOtherTabs from "@/hooks/useOtherTabs"
+import useRefresh from "@/hooks/useRefresh"
 import { Results, clearResults, setSelectedInputDataType } from "@/redux/inferenceSettings"
 import store from "@/redux/store"
 import { setServerUrl } from "@/redux/uiSettings"
@@ -112,8 +113,8 @@ test("only the latest run is kept", async () => {
 })
 
 test.each([
-  ["full storage", "writeError", new DOMException("", "QuotaExceededError"), /cannot keep these results, because its storage for this page is full.*lost when you reload or close this tab.*[Dd]ownload them/],
-  ["blocked storage", "openError", new DOMException("Access is denied.", "SecurityError"), /cannot keep these results, because it does not let this page store data \(Access is denied.\).*lost when you reload/],
+  ["full storage", "putError", new DOMException("", "QuotaExceededError"), /cannot keep these results, because its storage for this page is full.*lost when you reload or close this tab.*[Dd]ownload them/],
+  ["blocked storage", "openError", new DOMException("Access is denied.", "SecurityError"), /cannot keep these results, because its storage for this page does not work \(Access is denied.\).*lost when you reload/],
 ] as const)("%s leaves the results on the page, with a warning", async (_, moment, error, warning) => {
   browser[moment] = error
   await analyze()
@@ -123,7 +124,34 @@ test.each([
   expect(page.textContent).not.toContain("This browser keeps these results")
 
   reload()
-  await waitForText(await openDashboard(), moment === "openError" ? /does not let this page store data.*You don't have any data/ : /results that this tab showed are not in this browser.*You don't have any data/)
+  await waitForText(await openDashboard(), moment === "openError" ? /its storage for this page does not work.*You don't have any data/ : /^You don't have any data/)
+})
+
+test.each([
+  ["are removed", undefined, "It does not keep the results of an earlier run either.", /^You don't have any data/],
+  ["stay if they cannot be removed", new Error("disk"), "The results of an earlier run can still be in this browser.", /Results for model/],
+])("if new results cannot be stored, the ones of an earlier run %s, and never look like the latest ones", async (_, removeError, notice, afterReload) => {
+  await analyze()
+  runId = 8
+  Object.assign(browser, {putError: new DOMException("", "QuotaExceededError"), removeError})
+  await analyze()
+  await waitForText(await openDashboard(), notice)
+  expect([state().runId, sessionStorage.length, browser.values.size]).toStrictEqual([8, 0, removeError ? 1 : 0])
+  reload()
+  const page = await openDashboard()
+  await waitForText(page, afterReload)
+  expect(page.textContent).not.toMatch(/latest/)
+})
+
+test("results that cannot be removed stay on the page, which says so", async () => {
+  await analyze()
+  const page = await openDashboard()
+  await waitForText(page, "This browser keeps these results")
+  browser.removeError = new DOMException("The disk is full.", "UnknownError")
+  await click(page, "Remove These Results")
+  await waitForText(page, /This browser could not remove the results.*The disk is full/)
+  expect(page.textContent).toMatch(/Results for model.*3 of 3 samples/)
+  expect(state().isKept).toBe(true)
 })
 
 test("the results keep their input data type when another one is selected for the next analysis", async () => {
@@ -139,6 +167,32 @@ test("the results keep their input data type when another one is selected for th
   const download = vi.spyOn(downloadFile, "downloadStringAsFile").mockImplementation(() => {})
   await act(async () => page.querySelector<HTMLElement>("button[aria-label='Download all data as JSON file']")!.click())
   expect(JSON.parse(download.mock.lastCall![0]!).inputDataType).toBe("Image")
+})
+
+test("a model that is stored under the same name removes the results of the one before, in all tabs", async () => {
+  await analyze()
+  reload()
+  function Refresher() {
+    const refresh = useRefresh()
+    return <button onClick={() => refresh(nextModel)}>New model</button>
+  }
+  const messages: unknown[] = []
+  const otherTab = new BroadcastChannel("equine-results")
+  otherTab.onmessage = ({data}) => messages.push(data)
+  const {serverUrl} = store.getState().uiSettings
+  let nextModel = "other.eq"
+  await click(await render(<Refresher/>), "New model")
+  nextModel = "m.eq"
+  store.dispatch(setServerUrl("http://other:1"))
+  await click(await render(<Refresher/>), "New model")
+  store.dispatch(setServerUrl(serverUrl))
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)) })
+  expect([browser.values.size, messages]).toStrictEqual([1, []])
+
+  await click(await render(<Refresher/>), "New model")
+  await vi.waitFor(() => expect([browser.values.size, messages]).toStrictEqual([0, [null]]))
+  otherTab.close()
+  await waitForText(await openDashboard(), /The results of the model m.eq are removed, because another model was stored under its name.*You don't have any data/)
 })
 
 test("results that another version of the page stored are not shown, and the page says what to do", async () => {
@@ -202,7 +256,7 @@ test("a later run of another tab does not show up as the run of this one", async
   const page = await renderWithRouter(<DashboardOfApp/>, "/dashboard")
   await waitForText(page, "This browser keeps these results")
   await inAnotherTab(1, storeRun9)
-  await waitForText(page, /Another tab stored later results.*lost when you reload or close this tab/)
+  await waitForText(page, /does not keep these results anymore, because another tab has later ones.*lost when you reload or close this tab/)
   expect([state().runId, page.textContent?.includes("3 of 3 samples"), page.textContent?.includes("This browser keeps these results")]).toStrictEqual([7, true, false])
   await click(page, "Remove These Results") //the results of this tab, not the ones of the other tab
   expect(browser.values.size).toBe(1)
@@ -228,7 +282,7 @@ test("results that another tab removes leave this one too", async () => {
   const page = await renderWithRouter(<DashboardOfApp/>, "/dashboard")
   await waitForText(page, "This browser keeps these results")
   await inAnotherTab(null, () => browser.values.clear())
-  await waitForText(page, /Another tab removed the results from this browser.*You don't have any data/)
+  await waitForText(page, /not in this browser anymore, because another tab removed them.*You don't have any data/)
 })
 
 test("the Settings page says what the browser stores and removes the results", async () => {

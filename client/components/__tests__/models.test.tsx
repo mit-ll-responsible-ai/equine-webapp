@@ -60,7 +60,7 @@ test.each([
 ])("%s forgets what the pages loaded, and the run of the model that it replaces", async (_, Form, button) => {
   const cached = ["ModelSummary", {modelName: NAME}]
   for(const [lastModel, samplesLeft] of [["Other.eq", 1], [NAME, 0]] as const) {
-    store.dispatch(setResults({inputDataType: "Tabular", modelName: lastModel, runId: 1, samples: [SAMPLE], serverUrl: ""}))
+    store.dispatch(setResults({inputDataType: "Tabular", modelName: lastModel, runId: 1, samples: [SAMPLE], serverUrl: store.getState().uiSettings.serverUrl}))
     const queryClient = new QueryClient()
     queryClient.setQueryData(cached, "old")
 

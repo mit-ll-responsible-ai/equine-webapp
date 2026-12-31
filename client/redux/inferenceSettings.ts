@@ -69,20 +69,27 @@ export const rawSampleSchema = { //TODO
 }
 
 
+//the state without results, but with the last model and the choice for the next analysis
+const clear = ({modelName, selectedInputDataType}: ReduxInferenceSettingsState, notice: string) => ({...INITIAL_STATE, modelName, notice, selectedInputDataType})
+
 const inferenceSettingsSlice = createSlice({
   name: 'inferenceSettings',
   initialState: INITIAL_STATE,
   reducers: {
-    //clear the run if it comes from this model
-    clearRunOf: (state, action: PayloadAction<string>) => {
-      if(state.modelName === action.payload) {
-        state.runId = INITIAL_STATE.runId
-        state.samples = INITIAL_STATE.samples
-      }
-    },
     //remove the results from this tab, and say why
-    clearResults: (state, action: PayloadAction<string>) => ({...INITIAL_STATE, notice: action.payload, selectedInputDataType: state.selectedInputDataType}),
+    clearResults: (state, action: PayloadAction<string>) => clear(state, action.payload),
+    //the same, if the results come from this model
+    clearRunOf: (state, {payload}: PayloadAction<{modelName: string, notice: string, serverUrl: string}>) => (
+      state.samples.length > 0 && state.modelName === payload.modelName && state.serverUrl === payload.serverUrl ? clear(state, payload.notice) : state
+    ),
+    //say why this tab has no results, if it has none
+    explainNoResults: (state, action: PayloadAction<string>) => {
+      if(state.samples.length === 0) state.notice = action.payload
+    },
     setKept: (state, action: PayloadAction<{isKept: boolean, notice: string}>) => ({...state, ...action.payload}),
+    setNotice: (state, action: PayloadAction<string>) => {
+      state.notice = action.payload
+    },
     setResults: (state, action: PayloadAction<Results>) => ({...action.payload, notice: "", selectedInputDataType: state.selectedInputDataType}),
     setSelectedInputDataType: (state, action: PayloadAction<InputDataType>) => {
       state.selectedInputDataType = action.payload
@@ -90,5 +97,5 @@ const inferenceSettingsSlice = createSlice({
   },
 })
 
-export const { clearResults, clearRunOf, setKept, setResults, setSelectedInputDataType } = inferenceSettingsSlice.actions
+export const { clearResults, clearRunOf, explainNoResults, setKept, setNotice, setResults, setSelectedInputDataType } = inferenceSettingsSlice.actions
 export default inferenceSettingsSlice.reducer

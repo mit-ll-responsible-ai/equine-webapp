@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 import Button from "react-bootstrap/Button"
 
-import { clearResults } from "@/redux/inferenceSettings"
+import { clearResults, setNotice } from "@/redux/inferenceSettings"
 import { useAppDispatch } from "@/redux/reduxHooks"
 import { removeResults } from "@/utils/keptResults"
 
@@ -13,8 +13,8 @@ import { removeResults } from "@/utils/keptResults"
 export default function RemoveResults({isKept}: {isKept?: boolean}) {
   const dispatch = useAppDispatch()
   const remove = async () => {
-    const notice = isKept ? await removeResults() : "The results are removed from this tab."
-    dispatch(clearResults(notice))
+    const {isRemoved, notice} = isKept ? await removeResults() : {isRemoved: true, notice: "The results are removed from this tab."}
+    dispatch(isRemoved ? clearResults(notice) : setNotice(notice))
   }
   return <Button disabled={isKept === undefined} onClick={remove} size="sm" variant="outline-secondary">Remove These Results</Button>
 }

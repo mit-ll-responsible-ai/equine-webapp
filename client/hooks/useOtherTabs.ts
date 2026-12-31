@@ -14,8 +14,8 @@ export default function useOtherTabs() {
   useEffect(() => {
     if(!isKept) return
     return followOtherTabs(change => dispatch(change === "removed"
-      ? clearResults("Another tab removed the results from this browser.")
-      : setKept({isKept: false, notice: "Another tab stored later results in this browser, which keeps only the latest ones. The results here are lost when you reload or close this tab, so download them if you need them."})
+      ? clearResults("The results are not in this browser anymore, because another tab removed them or stored another model under the name of their model.")
+      : setKept({isKept: false, notice: "This browser does not keep these results anymore, because another tab has later ones. They are lost when you reload or close this tab, so download them if you need them."})
     ))
   }, [dispatch, isKept])
 }

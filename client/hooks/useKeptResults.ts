@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 import { useEffect, useState } from "react"
 
-import { clearResults, setKept, setResults } from "@/redux/inferenceSettings"
+import { explainNoResults, setKept, setResults } from "@/redux/inferenceSettings"
 import { useAppDispatch } from "@/redux/reduxHooks"
 import { loadResults } from "@/utils/keptResults"
 
@@ -24,7 +24,7 @@ export default function useKeptResults(hasResults: boolean) {
         dispatch(setResults(results))
         dispatch(setKept({isKept: true, notice}))
       }
-      else if(notice) dispatch(clearResults(notice))
+      else if(notice) dispatch(explainNoResults(notice))
       setIsLoading(false)
     })
     return () => { isCurrent = false }
