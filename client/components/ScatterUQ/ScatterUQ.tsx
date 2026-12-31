@@ -7,6 +7,7 @@ import getMostLikelyClass from '@/utils/getMostLikelyClass'
 
 import Axes from './Axes'
 import Contours from './Contours'
+import Measurements from './Measurements'
 import MetricsHelp from './MetricsHelp'
 import chooseImages from './chooseImages'
 import getInitialFocusPoints from './getInitialFocusPoints'
@@ -151,102 +152,113 @@ export default function ScatterUQ({
 
 
   return (
-    <div className={`${styles["uq-viz-container"]} ${isStacked ? styles.stacked : ""}`} ref={containerRef}>
-      <div className={styles["uq-viz-sidebar"]} style={{width: sidebarWidth, "--panel-class": getClassColor(leftFocusPoint?.label)} as React.CSSProperties}>
-        {leftFocusPoint && leftFocusPoint.msg}
-      </div>
+    <>
+      <div className={`${styles["uq-viz-container"]} ${isStacked ? styles.stacked : ""}`} ref={containerRef}>
+        <div className={styles["uq-viz-sidebar"]} style={{width: sidebarWidth, "--panel-class": getClassColor(leftFocusPoint?.label)} as React.CSSProperties}>
+          {leftFocusPoint && leftFocusPoint.msg}
+        </div>
 
-      <div className={styles["uq-viz-plot"]}>
-        <div style={{position: "relative"}}>
-          <svg
-            aria-label={`Scatter plot of ${samples ? `${samples.length} inference sample(s) and ` : ""}the training examples and prototypes of ${prototypeSupportEmbeddings.getPrototypeSupportEmbeddings.map(l => l.label).join(", ")}`}
-            role="img"
-            style={{ width: svgWidth, height: svgHeight }}
-            // onClick={onClickInvertSvgPixelSpace}
-          >
-            <defs>
-              <linearGradient id={halfFilledId} x1="0" x2="0" y1="1" y2="0">
-                <stop offset="50%" stopColor="var(--sample)"/>
-                <stop offset="50%" stopColor="var(--box-background)"/>
-              </linearGradient>
-            </defs>
+        <div className={styles["uq-viz-plot"]}>
+          <div style={{position: "relative"}}>
+            <svg
+              aria-label={`Scatter plot of ${samples ? `${samples.length} inference sample(s) and ` : ""}the training examples and prototypes of ${prototypeSupportEmbeddings.getPrototypeSupportEmbeddings.map(l => l.label).join(", ")}`}
+              role="img"
+              style={{ width: svgWidth, height: svgHeight }}
+              // onClick={onClickInvertSvgPixelSpace}
+            >
+              <defs>
+                <linearGradient id={halfFilledId} x1="0" x2="0" y1="1" y2="0">
+                  <stop offset="50%" stopColor="var(--sample)"/>
+                  <stop offset="50%" stopColor="var(--box-background)"/>
+                </linearGradient>
+              </defs>
 
-            <Axes scaleX={scaleX} scaleY={scaleY} svgHeight={svgHeight} usedHeight={usedHeight} usedWidth={usedWidth}/>
+              <Axes scaleX={scaleX} scaleY={scaleY} svgHeight={svgHeight} usedHeight={usedHeight} usedWidth={usedWidth}/>
 
-            <Contours
-              colors={points.prototypes.map(({label}) => getClassColor(label))}
-              scaleX={scaleX}
-              scaleY={scaleY}
-              structuredEmbeddings={structuredEmbeddings}
-              svgHeight={svgHeight}
-              svgWidth={svgWidth}
-              thresholds={thresholds}
-            />
+              <Contours
+                colors={points.prototypes.map(({label}) => getClassColor(label))}
+                scaleX={scaleX}
+                scaleY={scaleY}
+                structuredEmbeddings={structuredEmbeddings}
+                svgHeight={svgHeight}
+                svgWidth={svgWidth}
+                thresholds={thresholds}
+              />
 
-            {!isStacked && leftFocusPoint && <line className={styles.panelLine} x1={0} x2={leftFocusPoint.x} y1={leftFocusPoint.y} y2={leftFocusPoint.y}/>}
-            {!isStacked && rightFocusPoint && <line className={styles.panelLine} x1={rightFocusPoint.x} x2={svgWidth} y1={rightFocusPoint.y} y2={rightFocusPoint.y}/>}
+              {!isStacked && leftFocusPoint && <line className={styles.panelLine} x1={0} x2={leftFocusPoint.x} y1={leftFocusPoint.y} y2={leftFocusPoint.y}/>}
+              {!isStacked && rightFocusPoint && <line className={styles.panelLine} x1={rightFocusPoint.x} x2={svgWidth} y1={rightFocusPoint.y} y2={rightFocusPoint.y}/>}
 
-            {points.trainingExamples.map((examples, labelIdx) => (
-              <g key={labelIdx}>
-                {examples.map((point, i) => images.has(point) ? (
-                  <PointImage key={i} {...getMarkProps(point)} color={getClassColor(point.label)} size={imageSize} src={point.imageSrc}/>
+              {points.trainingExamples.map((examples, labelIdx) => (
+                <g key={labelIdx}>
+                  {examples.map((point, i) => images.has(point) ? (
+                    <PointImage key={i} {...getMarkProps(point)} color={getClassColor(point.label)} size={imageSize} src={point.imageSrc}/>
+                  ) : (
+                    <circle
+                      key={i}
+                      {...getMarkProps(point)}
+                      className={`point ${styles["training-example-point"]}`}
+                      fill={getClassColor(point.label)}
+                      stroke="white"
+                      strokeWidth="2"
+                    />
+                  ))}
+                </g>
+              ))}
+
+              {prototypes.map((point, labelIdx) => (
+                <g key={labelIdx}>
+                  <circle
+                    {...getMarkProps(point)}
+                    className={`point ${styles["prototype-point"]}`}
+                    fill="black"
+                    stroke="white"
+                    strokeWidth="2"
+                  />
+                </g>
+              ))}
+
+              <g>
+                {points.samples.map((point, i) => images.has(point) ? (
+                  <PointImage key={i} {...getMarkProps(point)} color="var(--sample)" size={imageSize} src={point.imageSrc}/>
                 ) : (
                   <circle
                     key={i}
                     {...getMarkProps(point)}
-                    className={`point ${styles["training-example-point"]}`}
-                    fill={getClassColor(point.label)}
-                    stroke="white"
-                    strokeWidth="2"
+                    className={`point ${styles["inference-sample-point"]}`}
+                    fill={sampleFills[sampleConditions![i]]}
+                    stroke="var(--sample)"
+                    strokeWidth="3"
                   />
                 ))}
               </g>
-            ))}
 
-            {prototypes.map((point, labelIdx) => (
-              <g key={labelIdx}>
-                <circle
-                  {...getMarkProps(point)}
-                  className={`point ${styles["prototype-point"]}`}
-                  fill="black"
-                  stroke="white"
-                  strokeWidth="2"
-                />
-              </g>
-            ))}
-
-            <g>
-              {points.samples.map((point, i) => images.has(point) ? (
-                <PointImage key={i} {...getMarkProps(point)} color="var(--sample)" size={imageSize} src={point.imageSrc}/>
-              ) : (
-                <circle
-                  key={i}
-                  {...getMarkProps(point)}
-                  className={`point ${styles["inference-sample-point"]}`}
-                  fill={sampleFills[sampleConditions![i]]}
-                  stroke="var(--sample)"
-                  strokeWidth="3"
-                />
+              {points.prototypes.map(({label}, i) => (
+                <text key={i} className={styles.className} textAnchor={names[i].textAnchor} x={points.prototypes[i].x} y={names[i].baseline}>{label}</text>
               ))}
-            </g>
+            </svg>
 
-            {points.prototypes.map(({label}, i) => (
-              <text key={i} className={styles.className} textAnchor={names[i].textAnchor} x={points.prototypes[i].x} y={names[i].baseline}>{label}</text>
-            ))}
-          </svg>
-
-          <div style={{position: "absolute", top: "-1.25rem", right: 0}}>
-            <MetricsHelp continuity={continuity} scree={scree} srho={srho} stress={stress} trustworthiness={trustworthiness}/>
+            <div style={{position: "absolute", top: "-1.25rem", right: 0}}>
+              <MetricsHelp continuity={continuity} scree={scree} srho={srho} stress={stress} trustworthiness={trustworthiness}/>
+            </div>
           </div>
+
+          {!isOneSample && <p className="small">Click a dot to show it in the first panel, or point at it to show it in the second. Blue dots are training examples of the class in the first panel, green dots of the class in the second, and gray dots of the other classes.</p>}
         </div>
 
-        {!isOneSample && <p className="small">Click a dot to show it in the first panel, or point at it to show it in the second. Blue dots are training examples of the class in the first panel, green dots of the class in the second, and gray dots of the other classes.</p>}
+        <div className={styles["uq-viz-sidebar"]} style={{width: sidebarWidth, "--panel-class": getClassColor(rightFocusPoint?.label)} as React.CSSProperties}>
+          {rightFocusPoint && rightFocusPoint.msg}
+        </div>
       </div>
 
-      <div className={styles["uq-viz-sidebar"]} style={{width: sidebarWidth, "--panel-class": getClassColor(rightFocusPoint?.label)} as React.CSSProperties}>
-        {rightFocusPoint && rightFocusPoint.msg}
-      </div>
-    </div>
+      {isOneSample && inputDataType === "Tabular" && (
+        <Measurements
+          getInferenceSampleTabularData={getInferenceSampleTabularData}
+          getSupportExampleTabularData={getSupportExampleTabularData}
+          prototypeSupportEmbeddings={prototypeSupportEmbeddings}
+          sample={samples[0]}
+        />
+      )}
+    </>
   )
 }
 

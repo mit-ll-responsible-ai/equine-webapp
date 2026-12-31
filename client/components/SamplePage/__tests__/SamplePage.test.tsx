@@ -183,6 +183,7 @@ test("the links of the demo name its examples", async () => {
   await vi.waitFor(() => expect(page.querySelectorAll("svg[aria-label^=Scatter]").length).toBe(1))
   expect(page.textContent).toContain("Unfamiliar: chat?")
   expect(document.title).toBe("EQUI(NE)² - Sample 9, Unfamiliar: chat?")
+  await vi.waitFor(() => expect(page.textContent).toContain("9 of the 16 measurements are outside the range of the 20 chat examples in the plot."))
   await follow(page, "All samples")
   expect(example()).toBe("VNAT Example")
 

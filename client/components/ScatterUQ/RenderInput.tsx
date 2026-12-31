@@ -73,7 +73,8 @@ function QueryAndRenderInputAsTabular(query:FeatureDataQuery) {
   else if(data) {
     const formattedData = data.columnHeaders.reduce((acc, heading, i) => {
       if(i < data.featureData.length) {
-        acc[heading] = parseFloat(data.featureData[i].toFixed(2))
+        const value = data.featureData[i]
+        acc[heading] = parseFloat(Math.abs(value) < 1 ? value.toPrecision(4) : value.toFixed(2))
       }
       return acc
     }, {} as {[key:string]: number})
