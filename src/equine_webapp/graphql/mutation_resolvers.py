@@ -1,20 +1,21 @@
 # Copyright (c) 2026 Massachusetts Institute of Technology
 # SPDX-License-Identifier: MIT
 import re
-import time
 import warnings
+from collections import Counter
 from contextlib import contextmanager
 
 import torch
 import equine as eq
 from equine.architectures import MAX_HIDDEN_LAYERS
+from equine.utils import generate_model_metrics
 
 from equine_webapp.architectures import TransformersEncoder, to_buffer_name
 from equine_webapp.encoders import get_encoder_folder, read_encoder, save_encoder
 from equine_webapp.media import get_classes, list_media, read_media
 from equine_webapp.training_processes import run_in_training_process
 from equine_webapp.utils import (
-    SERVER_CONFIG, combine_data_files, get_class_names, get_file_path, get_upload_path, load_model, read_samples, save_run, save_upload
+    SERVER_CONFIG, combine_data_files, get_class_names, get_file_path, get_upload_path, index_labels, load_model, new_run_id, read_samples, save_run, save_upload
 )
 
 # What startTraining uses for each model type when the request does not say
@@ -45,13 +46,13 @@ def resolve_upload_encoder(_, info, name, files):
     return {"input_types": save_encoder(name, files)}
 
 def resolve_run_inference(_, info, model_name, sample_filenames):
-    run_id = int(time.time()) #TODO Better way to generate ID?
-    
+    run_id = new_run_id()
+
     # load the model
     model = load_model(model_name)
 
     # run inference on the samples
-    sample_dataset, inputs = read_samples(sample_filenames, model)
+    sample_dataset, inputs, _ = read_samples(sample_filenames, model)
     predictions = model.predict(inputs)
 
     # get the string names of the labels that the model was trained on
@@ -83,6 +84,40 @@ def resolve_run_inference(_, info, model_name, sample_filenames):
         "samples": samples_json,
         "version": eq.__version__,
         "run_id" : run_id
+    }
+
+
+def resolve_test_model(_, info, model_name, filenames):
+    run_id = new_run_id()
+    model = load_model(model_name)
+    class_names = get_class_names(model)
+    names = list(class_names.values()) # in the order of the columns of the predictions
+    labels = {name: label for label, name in class_names.items()}
+
+    sample_dataset, inputs, true_names = read_samples(filenames, model, is_labeled=True)
+    unknown = sorted(set(true_names) - set(names))
+    if unknown:
+        raise ValueError(f"The files have examples of classes that the model does not know, such as {', '.join(unknown[:5])}. It knows {', '.join(names)}. Name the classes as in the training files, and leave out the examples of other classes.")
+
+    predictions = model.predict(inputs)
+    metrics = generate_model_metrics(predictions, torch.tensor([labels[name] for name in true_names]), label_order=list(class_names))
+    counts = Counter(true_names)
+    save_run(run_id, sample_dataset)
+
+    return {
+        "brier_score": metrics["brierScore"],
+        "brier_skill_score": metrics["brierSkillScore"],
+        "confusion_matrix": metrics["confusionMatrix"],
+        "expected_calibration_error": metrics["expectedCalibrationError"],
+        "num_test_examples": [{"label": name, "num_examples": counts[name]} for name in names],
+        "run_id": run_id,
+        "samples": [{
+            "confidence": predictions.classes[index, column],
+            "input_data": {"file": sample_dataset.filenames[index], "data_index": index},
+            "ood": predictions.ood_scores[index],
+            "predicted_label": names[column],
+            "true_label": true_names[index],
+        } for index, column in enumerate(predictions.classes.argmax(dim=1).tolist())],
     }
 
 
@@ -302,16 +337,3 @@ def choose_a_fifth(labels):
         examples = torch.nonzero(labels == label)[:, 0]
         chosen[examples[torch.randperm(len(examples))[:len(examples) // 5]]] = True
     return chosen
-
-
-def index_labels(labels):
-    """Replace labels by their class indices, 0 to C-1, and return them with the label of each class as text."""
-    if labels.dim() != 1:
-        raise ValueError(f"The labels have shape {tuple(labels.shape)}. Upload one whole number for each example.")
-    if labels.is_floating_point():
-        refused = labels[~((labels == labels.round()) & (labels.abs() < 2**53))]
-        if len(refused) > 0:
-            raise ValueError(f"The labels must be whole numbers below 2**53, and one is {refused[0].item()}. Give each class a whole number.")
-        labels = labels.long()
-    classes, indices = torch.unique(labels, return_inverse=True)
-    return indices, [str(label) for label in classes.tolist()]

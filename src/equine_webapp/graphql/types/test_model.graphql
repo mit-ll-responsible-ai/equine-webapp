@@ -1,0 +1,26 @@
+# Copyright (c) 2026 Massachusetts Institute of Technology
+# SPDX-License-Identifier: MIT
+type TestedSample {
+    confidence: Float! # in the predicted class
+    inputData: InputData!
+    ood: Float!
+    predictedLabel: String!
+    trueLabel: String!
+}
+
+type TestModelResult {
+    brierScore: Float!
+    brierSkillScore: Float!
+    confusionMatrix: [[Int!]!]! # a row for each true class and a column for each predicted class, in the order of numTestExamples
+    expectedCalibrationError: Float!
+    numTestExamples: [LabelExamplesType!]! # all the classes of the model
+    runId: Int! # what the pages call the data of the files, as after runInference
+    samples: [TestedSample!]!
+}
+
+extend type Mutation {
+    testModel(
+        modelName: String!,
+        filenames: [String!]! # labeled like those of startTraining
+    ): TestModelResult!
+}

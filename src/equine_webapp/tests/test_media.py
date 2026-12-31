@@ -22,7 +22,7 @@ from transformers import AutoConfig, AutoModel
 from equine_webapp import architectures, encoders, media, utils
 from equine_webapp.architectures import Reader, cut_padding
 from equine_webapp.graphql import mutation_resolvers
-from equine_webapp.tests.utils import post_graphql, upload
+from equine_webapp.tests.utils import TEST_MODEL, assert_test_matches_inference, post_graphql, upload
 from equine_webapp.utils import SERVER_CONFIG, load_model
 
 START_TRAINING = """
@@ -36,7 +36,7 @@ START_TRAINING = """
 RUN = """
     mutation Test($files: [String]!) {
       runInference(modelName: "trained", sampleFilenames: $files) {
-        runId samples { inputData { file dataIndex } labels { label confidence } }
+        runId samples { inputData { file dataIndex } labels { label confidence } ood }
       }
     }
 """
@@ -197,6 +197,31 @@ def test_an_encoder_of_each_family_makes_a_model_that_opens_again(client, tmp_pa
     inputs = utils.get_sample_from_data_index(run["runId"], 0)[1].dataset.tensors[0]
     shown = torch.tensor([[label["confidence"] for label in sample["labels"]] for sample in run["samples"]])
     torch.testing.assert_close(run_in_a_new_process(inputs, tmp_path / "inputs.pt"), shown, atol=1e-5, rtol=0)
+
+
+@pytest.mark.parametrize("model_type", ["EquineGP", "EquineProtonet"])
+def test_a_test_reads_the_classes_from_the_folders(client, tmp_path, model_type):
+    upload_encoder(client, write_encoder(tmp_path))
+    train(client, model=model_type)
+    data = {f"new/{name}/{i}.png": make_picture(i) for name, i in [("even", 100), ("even", 102), ("even", 103), ("odd", 101), ("odd", 105)]} # 103 is an odd one
+    upload(client, "uploadFile", "new.zip", make_zip(data))
+    result = post_graphql(client, TEST_MODEL, modelName="trained", filenames=["new.zip"])["data"]["testModel"]
+    samples = post_graphql(client, RUN, files=["new.zip"])["data"]["runInference"]["samples"]
+    assert_test_matches_inference(result, samples, [name.split("/")[1] for name in data], ["even", "odd"], [f"new.zip/{name}" for name in data])
+    assert client.get(f"/api/render-image/inference/{result['runId']}/0").content_type == "image/png"
+
+
+@pytest.mark.parametrize("data, message", [
+    ({"cats/1.png": b""}, "classes that the model does not know, such as cats. It knows even, odd."),
+    ({"1.png": b""}, "'new.zip/1.png' has no class"),
+    ({"even/1.txt": b""}, "'new.zip' has no pictures"),
+])
+def test_files_that_cannot_test_a_model_are_refused(client, tmp_path, data, message):
+    upload_encoder(client, write_encoder(tmp_path))
+    train(client)
+    upload(client, "uploadFile", "new.zip", make_zip({name: content or make_picture(0) for name, content in data.items()}))
+    error, = post_graphql(client, TEST_MODEL, modelName="trained", filenames=["new.zip"])["errors"]
+    assert message in error["message"]
 
 
 @pytest.mark.parametrize("family", FAMILIES)

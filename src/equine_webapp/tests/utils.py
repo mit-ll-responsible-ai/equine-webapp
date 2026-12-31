@@ -3,7 +3,9 @@
 import io
 import json
 import math
+from collections import Counter
 
+import pytest
 import torch
 
 from equine_webapp.tests.train_model_for_testing import TEST_MODEL_CONFIG
@@ -33,6 +35,16 @@ RUN_INFERENCE = """
     mutation Test($modelName: String!, $sampleFilenames: [String]!) {
       runInference(modelName: $modelName, sampleFilenames: $sampleFilenames) {
         samples { ood labels { label confidence } }
+      }
+    }
+"""
+TEST_MODEL = """
+    mutation Test($modelName: String!, $filenames: [String!]!) {
+      testModel(modelName: $modelName, filenames: $filenames) {
+        brierScore brierSkillScore confusionMatrix expectedCalibrationError
+        numTestExamples { label numExamples }
+        runId
+        samples { confidence inputData { dataIndex file } ood predictedLabel trueLabel }
       }
     }
 """
@@ -121,3 +133,27 @@ def assert_labels_are_consistent(client, model_name, X, true_names):
     response = post_graphql(client, RUN_INFERENCE, modelName=model_name, sampleFilenames=["blobs.pt"])
     assert_most_are_right(response["data"]["runInference"]["samples"], true_names)
     return [entry["label"] for entry in support]
+
+
+def assert_test_matches_inference(result, samples, true_names, class_names, filenames):
+    """Compare the answer of testModel with counts of what runInference says about the same examples."""
+    likeliest = [max(sample["labels"], key=lambda label: label["confidence"]) for sample in samples]
+    assert result["samples"] == [{
+        "confidence": best["confidence"],
+        "inputData": {"dataIndex": index, "file": filename},
+        "ood": sample["ood"],
+        "predictedLabel": best["label"],
+        "trueLabel": true_name,
+    } for index, (best, filename, sample, true_name) in enumerate(zip(likeliest, filenames, samples, true_names, strict=True))]
+
+    pairs = Counter((true_name, best["label"]) for true_name, best in zip(true_names, likeliest))
+    matrix = [[pairs[true_name, name] for name in class_names] for true_name in class_names]
+    assert result["confusionMatrix"] == matrix
+    assert result["numTestExamples"] == [{"label": name, "numExamples": sum(row)} for name, row in zip(class_names, matrix)]
+
+    assert 0 < sum(row[index] for index, row in enumerate(matrix)) < len(samples) # some answers are right and some are wrong
+
+    brier = sum((label["confidence"] - (label["label"] == true_name))**2 for sample, true_name in zip(samples, true_names) for label in sample["labels"]) / len(samples)
+    assert result["brierScore"] == pytest.approx(brier, abs=1e-5)
+    assert result["brierSkillScore"] == pytest.approx(1 - brier / (1 - 1 / len(class_names)), abs=1e-5)
+    assert 0 <= result["expectedCalibrationError"] <= 1
