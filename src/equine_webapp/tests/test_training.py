@@ -393,7 +393,7 @@ FAR_EXAMPLES = (
     ),
     (
         f"1 of 200 calibration examples (the first in row 3) are left out of the temperature's fit: {FAR_EXAMPLES}",
-        [], # the rows of an EquineProtonet
+        [], # with no rows given, the example is not named
         "1 of 200 examples set aside for calibration are left out of the fit of the temperature (which sets how "
         f"confident the model is): {FAR_EXAMPLES}",
     ),

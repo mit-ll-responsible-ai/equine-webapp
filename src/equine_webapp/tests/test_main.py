@@ -20,6 +20,6 @@ def test_other_machines_reach_the_server_only_if_asked(monkeypatch, capsys, argu
 
 
 def test_a_training_process_of_the_development_server_does_not_load_the_app():
-    # multiprocessing runs the main file under this name in each process that it starts
+    # run the file as multiprocessing does in a process that it starts
     names = runpy.run_path(str(Path(__file__).parents[3] / "start_dev_server.py"), run_name="__mp_main__")
     assert "start_dev_server" not in names

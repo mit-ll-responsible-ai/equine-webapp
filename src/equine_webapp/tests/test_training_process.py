@@ -9,6 +9,7 @@ import threading
 import time
 import warnings
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from contextlib import suppress
 
 import pytest
@@ -68,8 +69,10 @@ def test_a_training_finds_a_new_process_when_an_idle_one_has_died():
     died = run_in_training_process(os.getpid)
     processes = get_processes()
     os.kill(died, signal.SIGKILL)
-    while not processes._broken:
-        time.sleep(0.01)
+    deadline = time.monotonic() + 20
+    with pytest.raises(BrokenProcessPool): # the pool refuses work once it has seen that the process died
+        while time.monotonic() < deadline:
+            processes.submit(abs, -1).result(timeout=20)
     assert run_in_training_process(os.getpid) != died
 
 
