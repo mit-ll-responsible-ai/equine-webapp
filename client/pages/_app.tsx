@@ -10,7 +10,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import type { AppProps } from 'next/app'
 import FeedbackModal from '@/components/FeedbackModal/FeedbackModal'
-import Sidebar from '@/components/Sidebar/Sidebar'
+import Navigation from '@/components/Navigation/Navigation'
 import TrainingNotice from '@/components/Training/TrainingNotice'
 import TrainingProvider from '@/components/Training/TrainingProvider'
 import Typeface from '@/components/Typeface'
@@ -44,12 +44,11 @@ export default function App({ Component, pageProps }: AppProps) {
             <meta name="twitter:image" content="https://mit-ll-responsible-ai.github.io/equine-webapp/ood.png"/>
           </Head>
           <Typeface/>
+          <Navigation/>
           <TrainingProvider>
-            <div id="content">
+            <main id="content" tabIndex={-1}>
               <Component {...pageProps} />
-            </div>
-
-            <div id="sidebarContainer"><Sidebar/></div>
+            </main>
 
             <TrainingNotice/>
           </TrainingProvider>

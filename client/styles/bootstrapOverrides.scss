@@ -21,6 +21,11 @@
   }
 }
 
+/* A hidden file input does not make a narrow page wider */
+.btn-check {
+  width: 1px;
+}
+
 /* TEXT IN DARK MODE */
 [data-bs-theme=dark] {
   --bs-danger-rgb: 234, 134, 143;

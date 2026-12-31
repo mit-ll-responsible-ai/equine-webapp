@@ -28,7 +28,7 @@ export default function Settings() {
   return (
     <div style={{padding: "1em"}}>
       <Container>
-        <h2 style={{textAlign:"center"}}>Settings</h2>
+        <h1 style={{textAlign:"center"}}>Settings</h1>
         <br/>
         <Form>
           <Form.Group controlId="formBasicEmail">
@@ -61,7 +61,7 @@ export default function Settings() {
         </Form>
 
         <br/>
-        <h3>Stored in This Browser</h3>
+        <h2>Stored in This Browser</h2>
         <p>This browser stores the settings on this page, your two thresholds on the dashboard, and the results of your latest analysis or uploaded JSON file: the scores and the embedding of each sample, and the names of the model and the files. Everyone who uses this browser on this computer can open them. If you remove them, the files that you analyzed stay on the server.</p>
         <div role="status">{notice && <Alert variant="info">{notice}</Alert>}</div>
         <RemoveResults isKept/>

@@ -121,7 +121,7 @@ export default function SettingsForm() {
 
   return (
     <div id={styles.settingsForm}>
-      <h2>Analysis Settings</h2>
+      <h1>Analysis Settings</h1>
 
       <br/>
 

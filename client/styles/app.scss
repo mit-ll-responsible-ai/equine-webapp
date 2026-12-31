@@ -1,7 +1,5 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
-@use "../utils/variables" as *;
-
 :root {
   --control-edge: #8b8095;
   --focus-ring: 0 0 0 2px var(--bs-body-bg), 0 0 0 5px var(--bs-body-color);
@@ -14,34 +12,15 @@
   --runner-up-class: #006b3a;
   --sample: #7f3f98;
 
+  accent-color: var(--sample);
   height: 100vh;
   overflow-y: auto;
   position: relative;
   width: 100vw;
   overflow-x: hidden;
 
-  #sidebarContainer {
-    position: fixed;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    width: $sidebar-width;
-    z-index: 99;
-  }
   #content {
-    margin-left: $sidebar-width;
-    height: 100%;
-  }
-
-  @media screen and (max-width: 768px) {
-    #sidebarContainer {
-      left: -$mobile-sidebar-offset;
-    }
-    #content {
-      margin-left: 0;
-      margin-top: $mobile-navbar-height;
-      height: calc(100% - #{$mobile-navbar-height});
-    }
+    outline: none;
   }
 }
 [data-bs-theme=dark] #app {
