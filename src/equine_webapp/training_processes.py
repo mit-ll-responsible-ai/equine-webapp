@@ -22,19 +22,22 @@ def get_processes():
 
 
 def prepare_process():
-    """Leave Ctrl-C to the server's process, end when that ends, and lock progress bars within this process only."""
+    """End this process without a message on Ctrl-C and when the server's process ends, and lock progress bars within
+    this process only."""
     def wait_for_server():
         multiprocessing.parent_process().join()
         os._exit(1)
 
-    signal.signal(signal.SIGINT, signal.SIG_IGN)
     tqdm.set_lock(threading.RLock())
     threading.Thread(target=wait_for_server, daemon=True).start()
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+    if hasattr(signal, "pthread_sigmask"):
+        signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGINT})
 
 
 def submit(function, *args):
-    """Give a function to the pool. If this starts a process, Ctrl-C is blocked in it from its start, where the system
-    can do that."""
+    """Give a function to the pool. If this starts a process, a Ctrl-C reaches it only after prepare_process, where the
+    system can hold it back."""
     processes = get_processes()
     if not hasattr(signal, "pthread_sigmask"):
         return processes.submit(function, *args)

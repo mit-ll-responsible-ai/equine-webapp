@@ -9,6 +9,7 @@ import threading
 import time
 import warnings
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 
 import pytest
 
@@ -72,47 +73,56 @@ def test_a_training_finds_a_new_process_when_an_idle_one_has_died():
     assert run_in_training_process(os.getpid) != died
 
 
-# A server that has trained a model, or trains one. It prints "ready" from the training process.
+# A server whose training process starts, trains or is idle when it prints this state
 SERVER = """
-import logging, threading, time
+import logging, sys, threading, time
 from equine_webapp.training_processes import end_on_ctrl_c, run_in_training_process
 
-def train(seconds):
+state, handles_ctrl_c = sys.argv[1], sys.argv[2] == "True"
+if __name__ == "__mp_main__" and state == "starting":
+    print(state, flush=True)
+    time.sleep(1)
+
+def train():
     try:
-        run_in_training_process(exec, f"import time, tqdm; list(tqdm.tqdm([])); print('ready', flush=True); time.sleep({seconds})")
+        run_in_training_process(exec, "import tqdm; list(tqdm.tqdm([]))")
+        if state == "idle":
+            print(state, flush=True)
+        else:
+            run_in_training_process(exec, f"import time; print('{state}', flush=True); time.sleep(60)")
     except RuntimeError:
         logging.exception("the server logs the errors of requests")
 
-end_on_ctrl_c()
-threading.Thread(target=train, args=(SECONDS,), daemon=True).start()
-try:
-    time.sleep(60)
-except KeyboardInterrupt:
-    pass
+if __name__ == "__main__":
+    if handles_ctrl_c:
+        end_on_ctrl_c()
+    threading.Thread(target=train, daemon=True).start()
+    try:
+        time.sleep(60)
+    except KeyboardInterrupt:
+        pass
 """
 
 
 @pytest.mark.skipif(not hasattr(os, "killpg"), reason="sends signals to a group of processes")
-@pytest.mark.parametrize("seconds", [0, 60])
-@pytest.mark.parametrize("ending", ["Ctrl-C", "kill"])
-def test_training_processes_end_with_the_server(ending, seconds):
+@pytest.mark.parametrize("state", ["starting", "training", "idle"])
+@pytest.mark.parametrize("ending, handles_ctrl_c", [("Ctrl-C", True), ("Ctrl-C", False), ("kill", False)])
+def test_training_processes_end_with_the_server(tmp_path, state, ending, handles_ctrl_c):
+    (tmp_path / "server.py").write_text(SERVER)
     server = subprocess.Popen(
-        [sys.executable, "-c", SERVER.replace("SECONDS", str(seconds))], text=True, start_new_session=True,
+        [sys.executable, tmp_path / "server.py", state, str(handles_ctrl_c)], text=True, start_new_session=True,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE,
     )
-    assert server.stdout.readline() == "ready\n"
-    time.sleep(0.2) # an idle process is idle by now
-    if ending == "kill":
-        server.kill()
-    else:
-        os.killpg(server.pid, signal.SIGINT)
-    # the output ends when the last process that can write it has ended
-    _, printed = server.communicate(timeout=20)
-    if ending == "Ctrl-C":
+    try:
+        assert server.stdout.readline() == f"{state}\n"
+        if ending == "kill":
+            server.kill()
+        else:
+            os.killpg(server.pid, signal.SIGINT)
+        # the output ends when the last process that can write it has ended
+        _, printed = server.communicate(timeout=10)
+    finally:
+        with suppress(OSError):
+            os.killpg(server.pid, signal.SIGKILL)
+    if handles_ctrl_c:
         assert (server.returncode, [line for line in printed.splitlines() if "it/s]" not in line and line]) == (0, [])
-
-
-@pytest.mark.skipif(not hasattr(signal, "pthread_sigmask"), reason="the system cannot block a signal")
-def test_ctrl_c_is_blocked_in_a_training_process_from_its_start():
-    assert signal.SIGINT in run_in_training_process(signal.pthread_sigmask, signal.SIG_BLOCK, [])
-    assert signal.SIGINT not in signal.pthread_sigmask(signal.SIG_BLOCK, [])
