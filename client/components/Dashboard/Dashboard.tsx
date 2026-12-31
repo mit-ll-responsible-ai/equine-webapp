@@ -29,7 +29,7 @@ import useSampleTable, { SampleRow } from "@/hooks/useSampleTable"
 import determineSampleCondition from "@/utils/determineSampleCondition"
 import { downloadStringAsFile } from "@/utils/downloadFile"
 import getSampleNumber from "@/utils/getSampleNumber"
-import getLocalStorageItem from "@/utils/localStorage/getLocalStorageItem"
+import getThresholds from "@/utils/localStorage/getThresholds"
 import { ROUTES } from "@/utils/routes"
 import setLocalStorageItem from "@/utils/localStorage/setLocalStorageItem"
 
@@ -69,8 +69,8 @@ const Loading = () => <div className="box"><DocumentTitle title="Dashboard"/><p>
 //the address can name a sample and its run
 function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, linkedSample: string | null}) {
   //initialize state from local storage
-  const [classConfidenceThreshold, setClassConfidenceThreshold] = useState<number>(getLocalStorageItem("confidenceThreshold", 70))
-  const [inDistributionThreshold, setInDistributionThreshold] = useState<number>(getLocalStorageItem("inDistributionThreshold", 95))
+  const [classConfidenceThreshold, setClassConfidenceThreshold] = useState<number>(() => getThresholds().classConfidenceThreshold)
+  const [inDistributionThreshold, setInDistributionThreshold] = useState<number>(() => getThresholds().inDistributionThreshold)
 
   const dispatch = useAppDispatch()
   const {

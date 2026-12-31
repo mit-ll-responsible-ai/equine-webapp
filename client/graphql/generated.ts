@@ -91,6 +91,7 @@ export type Mutation = {
   __typename?: 'Mutation';
   runInference: RunPipelineResult;
   startTraining: StartTrainingResult;
+  testModel: TestModelResult;
   uploadEncoder: UploadEncoderResult;
   uploadFile?: Maybe<UploadFileResult>;
   uploadModel?: Maybe<UploadModelResult>;
@@ -114,6 +115,12 @@ export type MutationStartTrainingArgs = {
   sampleFilenames: Array<Scalars['String']['input']>;
   supportSize?: InputMaybe<Scalars['Int']['input']>;
   trainModelType: Scalars['String']['input'];
+};
+
+
+export type MutationTestModelArgs = {
+  filenames: Array<Scalars['String']['input']>;
+  modelName: Scalars['String']['input'];
 };
 
 
@@ -208,6 +215,26 @@ export type StartTrainingResult = {
   warnings: Array<Scalars['String']['output']>;
 };
 
+export type TestModelResult = {
+  __typename?: 'TestModelResult';
+  brierScore: Scalars['Float']['output'];
+  brierSkillScore: Scalars['Float']['output'];
+  confusionMatrix: Array<Array<Scalars['Int']['output']>>;
+  expectedCalibrationError: Scalars['Float']['output'];
+  numTestExamples: Array<LabelExamplesType>;
+  runId: Scalars['Int']['output'];
+  samples: Array<TestedSample>;
+};
+
+export type TestedSample = {
+  __typename?: 'TestedSample';
+  confidence: Scalars['Float']['output'];
+  inputData: InputData;
+  ood: Scalars['Float']['output'];
+  predictedLabel: Scalars['String']['output'];
+  trueLabel: Scalars['String']['output'];
+};
+
 export type UploadEncoderResult = {
   __typename?: 'UploadEncoderResult';
   inputTypes: Array<InputType>;
@@ -230,6 +257,14 @@ export type RunInferenceMutationVariables = Exact<{
 
 
 export type RunInferenceMutation = { __typename?: 'Mutation', runInference: { __typename?: 'RunPipelineResult', runId: number, version: string, samples: Array<{ __typename?: 'Sample', coordinates: Array<number>, ood: number, inputData: { __typename?: 'InputData', file?: string | null, dataIndex: number }, labels: Array<{ __typename?: 'PredictiveConfidence', label: string, confidence: number }> }> } };
+
+export type TestModelMutationVariables = Exact<{
+  modelName: Scalars['String']['input'];
+  filenames: Array<Scalars['String']['input']> | Scalars['String']['input'];
+}>;
+
+
+export type TestModelMutation = { __typename?: 'Mutation', testModel: { __typename?: 'TestModelResult', brierScore: number, brierSkillScore: number, confusionMatrix: Array<Array<number>>, expectedCalibrationError: number, runId: number, numTestExamples: Array<{ __typename?: 'LabelExamplesType', label: string, numExamples: number }>, samples: Array<{ __typename?: 'TestedSample', confidence: number, ood: number, predictedLabel: string, trueLabel: string, inputData: { __typename?: 'InputData', dataIndex: number, file?: string | null } }> } };
 
 export type StartTrainingMutationVariables = Exact<{
   activation: Scalars['String']['input'];
@@ -355,6 +390,40 @@ export const useRunInferenceMutation = <
     useMutation<RunInferenceMutation, TError, RunInferenceMutationVariables, TContext>(
       ['RunInference'],
       (variables?: RunInferenceMutationVariables) => fetcher<RunInferenceMutation, RunInferenceMutationVariables>(RunInferenceDocument, variables)(),
+      options
+    );
+export const TestModelDocument = `
+    mutation TestModel($modelName: String!, $filenames: [String!]!) {
+  testModel(modelName: $modelName, filenames: $filenames) {
+    brierScore
+    brierSkillScore
+    confusionMatrix
+    expectedCalibrationError
+    numTestExamples {
+      label
+      numExamples
+    }
+    runId
+    samples {
+      confidence
+      inputData {
+        dataIndex
+        file
+      }
+      ood
+      predictedLabel
+      trueLabel
+    }
+  }
+}
+    `;
+export const useTestModelMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(options?: UseMutationOptions<TestModelMutation, TError, TestModelMutationVariables, TContext>) =>
+    useMutation<TestModelMutation, TError, TestModelMutationVariables, TContext>(
+      ['TestModel'],
+      (variables?: TestModelMutationVariables) => fetcher<TestModelMutation, TestModelMutationVariables>(TestModelDocument, variables)(),
       options
     );
 export const StartTrainingDocument = `

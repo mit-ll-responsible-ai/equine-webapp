@@ -5,6 +5,7 @@ import { InputDataType, SampleType } from '@/redux/inferenceSettings'
 import { GetPrototypeSupportEmbeddingsQuery, RenderInferenceFeatureDataDocument, RenderInferenceFeatureDataQuery, RenderInferenceFeatureDataQueryVariables, RenderSupportFeatureDataDocument, RenderSupportFeatureDataQuery, RenderSupportFeatureDataQueryVariables, fetcher, useDimensionalityReductionQuery } from '@/graphql/generated'
 
 import { SAMPLE_CONDITIONS } from '@/utils/determineSampleCondition'
+import getInferenceSampleUrl from '@/utils/getInferenceSampleUrl'
 import { ROUTES } from '@/utils/routes'
 
 import { Coordinate2DType, ScatterUQDataProps, StructuredDimRedOutputType, WeightedCoordinate2DType } from './types'
@@ -64,7 +65,7 @@ export default function ScatterUQDataWrapper({
   else if (dimRedQueryData && prototypeSupportEmbeddings && structuredEmbeddings.labels.length > 0) {
     const childProps:ScatterUQDataProps = {
       continuity: dimRedQueryData.dimensionalityReduction.continuity,
-      getInferenceSampleImageSrc: (dataIndex: number) => `${serverUrl}${inputDataType==="Sound" ? ROUTES.API_INFERENCE_SOUND : ROUTES.API_INFERENCE_IMAGE}/${runId}/${dataIndex}`,
+      getInferenceSampleImageSrc: (dataIndex: number) => getInferenceSampleUrl(serverUrl, inputDataType, runId, dataIndex),
       getInferenceSampleTabularData: (dataIndex: number) => ({
         queryKey: ["RenderInferenceFeatureData", {dataIndex, modelName, runId}],
         queryFn: async () => (await fetcher<RenderInferenceFeatureDataQuery, RenderInferenceFeatureDataQueryVariables>(
