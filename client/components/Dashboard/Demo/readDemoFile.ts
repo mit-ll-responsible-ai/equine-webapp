@@ -35,7 +35,7 @@ export default function readDemoFile(file: DemoFile) {
       const classes = prototypeSupportEmbeddings.getPrototypeSupportEmbeddings
       const {embeddings, ...metrics} = file.plots[i][classes.length - 1]
       const structuredEmbeddings = restructureVectors(embeddings as [number, number][], classes, [sample], [sampleConditions[i]], IN_DISTRO_THRESHOLD)
-      return {...metrics, inDistributionThreshold: IN_DISTRO_THRESHOLD, prototypeSupportEmbeddings, sampleConditions: [sampleConditions[i]], samples: [sample], structuredEmbeddings}
+      return {...metrics, prototypeSupportEmbeddings, sampleConditions: [sampleConditions[i]], samples: [sample], structuredEmbeddings}
     }),
     getInferenceSampleImageSrc: (dataIndex: number) => file.sampleInputs[dataIndex] as string,
     getInferenceSampleTabularData: (dataIndex: number): FeatureDataQuery => ({queryKey: ["DemoSample", {dataIndex, name: file.name}], queryFn: async () => file.sampleInputs[dataIndex] as FeatureData}),

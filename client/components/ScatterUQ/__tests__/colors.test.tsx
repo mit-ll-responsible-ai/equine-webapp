@@ -19,7 +19,7 @@ const makeSample = (classProbabilities: SampleType["classProbabilities"]) => ({c
 /** Render a plot of these classes, with one training example for each */
 const renderPlot = (labels: string[], samples?: SampleType[]) => render(<ScatterUQ
   continuity={1} getInferenceSampleImageSrc={() => ""} getInferenceSampleTabularData={vi.fn()} getSupportExampleImageSrc={() => ""} getSupportExampleTabularData={vi.fn()}
-  inDistributionThreshold={95} inputDataType="Image" sampleConditions={samples?.map(() => SAMPLE_CONDITIONS.IN_DISTRO_CONFIDENT)} samples={samples} srho={1} stress={0} trustworthiness={1}
+  inputDataType="Image" sampleConditions={samples?.map(() => SAMPLE_CONDITIONS.IN_DISTRO_CONFIDENT)} samples={samples} srho={1} stress={0} trustworthiness={1}
   prototypeSupportEmbeddings={{getPrototypeSupportEmbeddings: labels.map((label, i) => ({label, prototype: [], trainingExamples: [{coordinates: [i + 1], inputData: {dataIndex: i}, labels: [], ood: 0}]}))}}
   structuredEmbeddings={{
     labels: labels.map((_, i) => ({prototype: {weight: 1, x: i, y: i}, trainingExamples: [{weight: 1, x: i, y: 1 - i}]})),

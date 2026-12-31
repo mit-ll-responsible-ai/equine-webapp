@@ -1,19 +1,17 @@
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { axisBottom, axisLeft, contourDensity, geoPath, ScaleLinear, scaleLinear, select } from 'd3'
+import React, { useId, useMemo, useState } from 'react'
+import { extent, scaleLinear } from 'd3'
 
-import { InputDataType, SampleType } from '@/redux/inferenceSettings'
-
-import { Sample, GetPrototypeSupportEmbeddingsQuery } from '@/graphql/generated'
-
-import InfoTooltip from '@/components/InfoTooltip/InfoTooltip'
-import Verdict from '@/components/Verdict/Verdict'
 import useWidth from '@/hooks/useWidth'
 import { SAMPLE_CONDITIONS } from '@/utils/determineSampleCondition'
 import getMostLikelyClass from '@/utils/getMostLikelyClass'
 
-import RenderInput from './RenderInput'
+import Axes from './Axes'
+import Contours from './Contours'
+import MetricsHelp from './MetricsHelp'
+import getInitialFocusPoints from './getInitialFocusPoints'
 import getPlotSize, { PADDING } from './getPlotSize'
-import { Coordinate2DType, ScatterUQDataProps, StructuredDimRedOutputType, WeightedCoordinate2DType } from './types'
+import getPoints, { Point } from './getPoints'
+import { ScatterUQDataProps } from './types'
 
 import styles from "./ScatterUQ.module.scss"
 
@@ -23,13 +21,6 @@ type Props = ScatterUQDataProps & {
   thresholds?: number,
 }
 
-type FocusPointType = { label: string, msg:React.ReactNode, x: number, y: number } //label is the class that the panel shows
-
-const contourToPath = geoPath()
-const getX = (d:Coordinate2DType | WeightedCoordinate2DType) => d.x
-const getY = (d:Coordinate2DType | WeightedCoordinate2DType) => d.y
-const getWeight = (d:WeightedCoordinate2DType) => d.weight //used for weighing points in the contours
-
 export default function ScatterUQ({
   // classConfidenceThreshold,
   continuity,
@@ -38,7 +29,6 @@ export default function ScatterUQ({
   getSupportExampleImageSrc,
   getSupportExampleTabularData,
   height=400,
-  inDistributionThreshold,
   inputDataType,
   modelType,
   stress,
@@ -62,21 +52,14 @@ export default function ScatterUQ({
 
   //calculate the domain of the data, ie the min and max values for the data of the x and y axes
   const { domainX, domainY } = useMemo(() => {
-    const domainX:[number,number] = [0,0]
-    const domainY:[number,number] = [0,0]
-
-    //update the domains based on the training examples
-    structuredEmbeddings.labels.forEach((label, i) => {
-      updateDomains(domainX,domainY,getX(label.prototype),getY(label.prototype), i===0)
-      label.trainingExamples.forEach(p => updateDomains(domainX,domainY,getX(p),getY(p)))
-    })
-
-    //update the domains based on the inference samples
-    structuredEmbeddings.samples.forEach(s => {
-      updateDomains(domainX,domainY,getX(s),getY(s))
-    })
-    
-    return { domainX, domainY }
+    const coordinates = [
+      ...structuredEmbeddings.labels.flatMap(l => [l.prototype, ...l.trainingExamples]),
+      ...structuredEmbeddings.samples,
+    ]
+    return {
+      domainX: extent(coordinates, d => d.x) as [number, number],
+      domainY: extent(coordinates, d => d.y) as [number, number],
+    }
   }, [structuredEmbeddings])
 
   const { isStacked, sidebarWidth, svgHeight, svgWidth, usedHeight, usedTop, usedWidth } = getPlotSize(
@@ -85,7 +68,7 @@ export default function ScatterUQ({
     (domainX[1]-domainX[0]) / (domainY[1]-domainY[0]),
   )
 
-  /* Scales, Axes, Contours */
+  /* Scales, Points */
   const scaleX = useMemo(() => {
     return scaleLinear().domain(domainX).range([PADDING.l, PADDING.l + usedWidth])
   }, [domainX, usedWidth])
@@ -93,58 +76,34 @@ export default function ScatterUQ({
     return scaleLinear().domain(domainY).range([usedTop + usedHeight, usedTop])
   }, [domainY, usedHeight, usedTop])
   
-  const xAxisRef = useRef<SVGGElement | null>(null)
-  useEffect(() => {
-    const xAxis = axisBottom(scaleX).ticks(Math.max(5, usedWidth/100))
-    xAxisRef.current?.replaceChildren()
-    select(xAxisRef.current).append("g").call(xAxis)
-  }, [scaleX, usedWidth])
-
-  const yAxisRef = useRef<SVGGElement | null>(null)
-  useEffect(() => {
-    const yAxis = axisLeft(scaleY).ticks(Math.min(5, usedHeight/20))
-    yAxisRef.current?.replaceChildren()
-    select(yAxisRef.current).append("g").call(yAxis)
-  }, [scaleY, usedHeight])
-
-  const contours = useMemo(() => {
-    return structuredEmbeddings.labels.map(l => ( //concat the prototype and training examples into one array
-      [l.prototype].concat(l.trainingExamples)
-    )).map(labelPoints => { //for each label
-      //initialize a contour function for this label
-      const contourFunction = contourDensity<WeightedCoordinate2DType>().size([svgWidth, svgHeight])
-      .cellSize(4).thresholds(thresholds).bandwidth(40).weight(getWeight).x(getX).y(getY)
-      
-      return contourFunction( //calculate the contours for all the points for this label
-        //transform all the UMAP points into the svg pixel space
-        labelPoints.map(d => ({
-          //it's important that we weight the contours by how confident the model was for each point (prototypes have weight 1)
-          weight: getWeight(d),
-          x: scaleX(getX(d)),
-          y: scaleY(getY(d)),
-        }))
-      )
-    })
-  }, [scaleX, scaleY, structuredEmbeddings, thresholds, svgHeight, svgWidth])
-  
-  const opacityScales = contours.map(c => (
-    scaleLinear().domain([0, c.length]).range([0.08, 0.5])
-  ))
+  const points = useMemo(() => getPoints({
+    getInferenceSampleImageSrc, getInferenceSampleTabularData,
+    getSupportExampleImageSrc, getSupportExampleTabularData,
+    inputDataType, modelType, prototypeSupportEmbeddings, sampleConditions, samples,
+    scaleX, scaleY, structuredEmbeddings,
+  }), [
+    getInferenceSampleImageSrc, getInferenceSampleTabularData,
+    getSupportExampleImageSrc, getSupportExampleTabularData,
+    inputDataType, modelType, prototypeSupportEmbeddings, sampleConditions, samples,
+    scaleX, scaleY, structuredEmbeddings,
+  ])
 
 
 
   /* Focus Interactions */
-  const [leftFocusPoint, setLeftFocusPoint] = useState<FocusPointType | null>(null)
-  const [rightFocusPoint, setRightFocusPoint] = useState<FocusPointType | null>(null)
-  const onMouseEnterPoint = useCallback((x: number, y: number, label: string, msg: React.ReactNode) => {
-    setRightFocusPoint({ label, msg, x, y }) //only update the right focus point
-  }, [])
-  const onClickPoint = useCallback((x: number, y: number, label: string, msg: React.ReactNode) => {
-    if(!samples || samples.length > 1) { //if there are multiple samples (ex dashboard global view) or no samples (ex model summary page)
-      setLeftFocusPoint({ label, msg, x, y }) //update the left hover point
-    }
-    //else there is only one sample, don't do anything
-  }, [samples])
+  const [leftFocusPoint, setLeftFocusPoint] = useState<Point | undefined>()
+  const [rightFocusPoint, setRightFocusPoint] = useState<Point | undefined>()
+  const getMarkProps = (point: Point) => ({
+    cx: point.x,
+    cy: point.y,
+    onClick: () => {
+      if(!samples || samples.length > 1) { //if there are multiple samples (ex dashboard global view) or no samples (ex model summary page)
+        setLeftFocusPoint(point) //update the left hover point
+      }
+      //else there is only one sample, don't do anything
+    },
+    onMouseEnter: () => setRightFocusPoint(point), //only update the right focus point
+  })
 
 
 
@@ -160,89 +119,10 @@ export default function ScatterUQ({
 
 
   /* The initial content for the focus points */
-  const initialFocusPoints = useMemo(() => {
-    const points: {left: FocusPointType | null, right: FocusPointType | null} = {left: null, right: null}
-    //if the data is now ready or has changed
-    if(prototypeSupportEmbeddings && structuredEmbeddings.labels.length>0) {
-      if(inDistributionThreshold !== undefined && sampleConditions && samples) { //if there are samples (ex dashboard)
-        //the left focus point will always be the first sample
-        points.left = getSampleFocusPointDetails({
-          sampleIndex: 0, //use the first sample
-          getInferenceSampleImageSrc, getInferenceSampleTabularData, inputDataType, modelType,
-          sampleConditions, samples, scaleX, scaleY, structuredEmbeddings,
-        })
-
-        if(samples?.length > 1) { //if there are multiple samples (ex dashboard global plot), pick the next sample to highlight
-          points.right = getSampleFocusPointDetails({
-            sampleIndex: 1, //use the second sample
-            getInferenceSampleImageSrc, getInferenceSampleTabularData, inputDataType, modelType,
-            sampleConditions, samples, scaleX, scaleY, structuredEmbeddings,
-          })
-        }
-        else { //else there is only one sample (ex local sample plot), set the right focus point to the closest training example
-          const firstSample = samples[0]
-  
-          const { //find the closest training example in the high dimensional space
-            closestLabelIdx,
-            closestPointIdx,
-          } = prototypeSupportEmbeddings.getPrototypeSupportEmbeddings.reduce((acc, label, labelIdx) => {
-            label.trainingExamples.forEach((point, pointIdx) => {
-              const distance = Math.hypot( //calculate the distance between the training example and the first sample
-                ...point.coordinates.map( //spread the differences
-                  (c,i) => c-firstSample.coordinates[i] //for this dimension, calculate the distance between this training example and the first sample
-                )
-              )
-  
-              //if we should update the new closest training example
-              if(acc.closestDistance===null || acc.closestDistance>distance) {
-                acc.closestDistance = distance
-                acc.closestLabelIdx = labelIdx
-                acc.closestPointIdx = pointIdx
-              }
-            })
-            return acc
-          }, {closestLabelIdx: null, closestPointIdx: null, closestDistance: null} as {closestLabelIdx: number|null, closestPointIdx: number|null, closestDistance: number|null})
-          
-          if(closestLabelIdx!==null && closestPointIdx!==null) { //if we found a training example
-            points.right = getTrainingSampleFocusPointDetails({
-              getSupportExampleImageSrc,
-              getSupportExampleTabularData,
-              inputDataType,
-              labelIdx: closestLabelIdx,
-              pointIdx: closestPointIdx,
-              scaleX,
-              scaleY,
-              structuredEmbeddings,
-              prototypeSupportEmbeddings,
-            })
-          }
-        }
-      }
-      else { //else there are no samples, ex model summary page
-        //ASSUME there are at least two classes that each have at least one training example
-        const args = {
-          getSupportExampleImageSrc, getSupportExampleTabularData, inputDataType,
-          scaleX, scaleY, structuredEmbeddings, prototypeSupportEmbeddings
-        } as const
-        points.left = getTrainingSampleFocusPointDetails({
-          labelIdx: 0, //use the first label
-          pointIdx: 0, //use the first training example for this label
-          ...args,
-        })
-        points.right = getTrainingSampleFocusPointDetails({
-          labelIdx: 1, //use the second label
-          pointIdx: 0, //use the first training example for this label
-          ...args,
-        })
-      }
-    }
-    return points
-  }, [
-    getInferenceSampleImageSrc, getInferenceSampleTabularData,
-    getSupportExampleImageSrc, getSupportExampleTabularData,
-    inDistributionThreshold, inputDataType, modelType, sampleConditions, samples,
-    scaleX, scaleY, structuredEmbeddings, prototypeSupportEmbeddings
-  ])
+  const initialFocusPoints = useMemo(
+    () => getInitialFocusPoints(points, prototypeSupportEmbeddings, samples),
+    [points, prototypeSupportEmbeddings, samples],
+  )
 
   //set the initial content when the data loads or changes
   const [lastInitialFocusPoints, setLastInitialFocusPoints] = useState<typeof initialFocusPoints | null>(null)
@@ -275,147 +155,68 @@ export default function ScatterUQ({
               </linearGradient>
             </defs>
 
-            <g className="xAxis" ref={xAxisRef} transform={`translate(0,${svgHeight - 20})`}/>
-            <g className="yAxis" ref={yAxisRef} transform={`translate(30,0)`}/>
+            <Axes scaleX={scaleX} scaleY={scaleY} svgHeight={svgHeight} usedHeight={usedHeight} usedWidth={usedWidth}/>
 
-            {contours.map((contoursForLabel, labelIdx) => {
-              const color = getClassColor(prototypeSupportEmbeddings?.getPrototypeSupportEmbeddings[labelIdx].label)
-              const opacityScale = opacityScales[labelIdx]
-              return contoursForLabel.map((c,i) => {
-                const d = contourToPath(c) || ""
-                return (
-                  <g key={i}>
-                    <path
-                      fill={color}
-                      d={d}
-                      opacity={0.05}
-                      stroke="none"
-                      strokeWidth={0}
-                    />
-                    <path
-                      fill="none"
-                      d={d}
-                      opacity={opacityScale(i)}
-                      stroke={color}
-                      strokeDasharray={color==="var(--runner-up-class)" ? "5 3" : undefined}
-                      strokeWidth={1}
-                    />
-                  </g>
-                )
-              })
-            })}
+            <Contours
+              colors={points.prototypes.map(({label}) => getClassColor(label))}
+              scaleX={scaleX}
+              scaleY={scaleY}
+              structuredEmbeddings={structuredEmbeddings}
+              svgHeight={svgHeight}
+              svgWidth={svgWidth}
+              thresholds={thresholds}
+            />
 
-            {prototypeSupportEmbeddings?.getPrototypeSupportEmbeddings.map((label, labelIdx) => {
-              const dimRedLabel = structuredEmbeddings.labels[labelIdx]
-
-              return (
-                <g key={labelIdx}>
-                  {label.trainingExamples.map((point, pointIdx) => {
-                    const dimRedPoint = dimRedLabel.trainingExamples[pointIdx]
-
-                    const cx = scaleX(getX(dimRedPoint))
-                    const cy = scaleY(getY(dimRedPoint))
-
-                    const msg = <TrainingLabelMessage
-                      getSupportExampleImageSrc={getSupportExampleImageSrc}
-                      getSupportExampleTabularData={getSupportExampleTabularData}
-                      inputDataType={inputDataType}
-                      label={label.label}
-                      sample={point}
-                    />
-
-                    return (
-                      <circle
-                        key={pointIdx}
-    
-                        className={`point ${styles["training-example-point"]}`}
-                        cx={cx}
-                        cy={cy}
-                        fill={getClassColor(label.label)}
-                        onClick={() => onClickPoint(cx, cy, label.label, msg)}
-                        onMouseEnter={() => onMouseEnterPoint(cx, cy, label.label, msg)}
-                        // r={5}
-                        stroke="white"
-                        strokeWidth="2"
-                      />
-                    )
-                  })}
-                </g>
-              )
-            })}
-
-            {prototypeSupportEmbeddings?.getPrototypeSupportEmbeddings.map((label, labelIdx) => {
-              const dimRedPrototype = structuredEmbeddings.labels[labelIdx].prototype
-              const cx = scaleX(getX(dimRedPrototype))
-              const cy = scaleY(getY(dimRedPrototype))
-
-              const msg = <PrototypeMessage label={label.label}/>
-
-              return (
-                <g key={labelIdx}>
+            {points.trainingExamples.map((examples, labelIdx) => (
+              <g key={labelIdx}>
+                {examples.map((point, i) => (
                   <circle
-                    className={`point ${styles["prototype-point"]}`}
-                    cx={cx}
-                    cy={cy}
-                    fill="black"
-                    onClick={() => onClickPoint(cx, cy, label.label, msg)}
-                    onMouseEnter={() => onMouseEnterPoint(cx, cy, label.label, msg)}
-                    // r={5}
+                    key={i}
+                    {...getMarkProps(point)}
+                    className={`point ${styles["training-example-point"]}`}
+                    fill={getClassColor(point.label)}
                     stroke="white"
                     strokeWidth="2"
                   />
-                </g>
-              )
-            })}
+                ))}
+              </g>
+            ))}
+
+            {points.prototypes.map((point, labelIdx) => (
+              <g key={labelIdx}>
+                <circle
+                  {...getMarkProps(point)}
+                  className={`point ${styles["prototype-point"]}`}
+                  fill="black"
+                  stroke="white"
+                  strokeWidth="2"
+                />
+              </g>
+            ))}
 
             <g>
-              {sampleConditions && samples && samples.map((s,sIdx) => {
-                const dimRedSample = structuredEmbeddings.samples[sIdx]
-                const cx = scaleX(getX(dimRedSample))
-                const cy = scaleY(getY(dimRedSample))
-
-                const mostLikelyClass = getMostLikelyClass(s)
-
-                const msg = <InferenceExampleMessage
-                  getInferenceSampleImageSrc={getInferenceSampleImageSrc}
-                  getInferenceSampleTabularData={getInferenceSampleTabularData}
-                  inputDataType={inputDataType}
-                  modelType={modelType}
-                  sample={s}
-                  sampleCondition={sampleConditions[sIdx]}
+              {points.samples.map((point, i) => (
+                <circle
+                  key={i}
+                  {...getMarkProps(point)}
+                  className={`point ${styles["inference-sample-point"]}`}
+                  fill={sampleFills[sampleConditions![i]]}
+                  stroke="var(--sample)"
+                  strokeWidth="3"
                 />
-
-                return (
-                  <circle
-                    key={sIdx}
-  
-                    className={`point ${styles["inference-sample-point"]}`}
-                    cx={cx}
-                    cy={cy}
-                    fill={sampleFills[sampleConditions[sIdx]]}
-                    onClick={() => onClickPoint(cx, cy, mostLikelyClass, msg)}
-                    onMouseEnter={() => onMouseEnterPoint(cx, cy, mostLikelyClass, msg)}
-                    // r={7}
-                    stroke="var(--sample)"
-                    strokeWidth="3"
-                  />
-                )
-              })}
+              ))}
             </g>
 
-            {prototypeSupportEmbeddings?.getPrototypeSupportEmbeddings.map(({label}, labelIdx) => {
-              const { prototype } = structuredEmbeddings.labels[labelIdx]
-              const cx = scaleX(getX(prototype))
-              const cy = scaleY(getY(prototype))
-              const isBelowSample = isOneSample && scaleY(getY(structuredEmbeddings.samples[0])) < cy
+            {points.prototypes.map(({label, x, y}, labelIdx) => {
+              const isBelowSample = isOneSample && points.samples[0].y < y
 
               return (
                 <text //the name of the class next to its prototype, on the side away from a single sample
                   key={labelIdx}
                   className={styles.className}
-                  textAnchor={cx < svgWidth/4 ? "start" : cx > svgWidth*3/4 ? "end" : "middle"}
-                  x={cx}
-                  y={isBelowSample ? cy + 22 : Math.max(cy - 12, 14)}
+                  textAnchor={x < svgWidth/4 ? "start" : x > svgWidth*3/4 ? "end" : "middle"}
+                  x={x}
+                  y={isBelowSample ? y + 22 : Math.max(y - 12, 14)}
                 >
                   {label}
                 </text>
@@ -440,19 +241,7 @@ export default function ScatterUQ({
           }}/>}
           
           <div style={{position: "absolute", top: 0, right: "0.5rem"}}>
-            <InfoTooltip placement='left' tooltipContent={(
-              <div style={{textAlign: "left"}}>
-                <p><b>Dimensionality Reduction Metrics</b></p>
-                <p>Continuity, Spearman&apos;s rank and trustworthiness are best at 1, stress at 0.{scree && " The scree values are the share of the variance along each main direction of the data."}</p>
-                <div style={{width: "100%"}}>
-                  <p style={{marginBottom: "0"}}><b>Continuity:</b> <span style={{float: "right"}}>{formatConfidence(continuity, 5)}</span></p>
-                  <p style={{marginBottom: "0"}}><b>Stress: &nbsp;</b> <span style={{float: "right"}}>{formatConfidence(stress, 5)}</span></p>
-                  {scree && <p style={{marginBottom: "0"}}><b>Scree Values:</b>&nbsp;<span style={{float: "right"}}>[{scree.map(s => s.toFixed(2)).join(", ")}]</span></p>}
-                  <p style={{marginBottom: "0"}}><b>Spearman&apos;s Rank:</b> <span style={{float: "right"}}>{formatConfidence(srho, 5)}</span></p>
-                  <p style={{marginBottom: "0"}}><b>Trustworthiness:</b> <span style={{float: "right"}}>{formatConfidence(trustworthiness, 5)}</span></p>
-                </div>
-              </div>
-            )}/>
+            <MetricsHelp continuity={continuity} scree={scree} srho={srho} stress={stress} trustworthiness={trustworthiness}/>
           </div>
         </div>
 
@@ -464,235 +253,4 @@ export default function ScatterUQ({
       </div>
     </div>
   )
-}
-
-
-const TrainingLabelMessage = ({
-  getSupportExampleImageSrc,
-  getSupportExampleTabularData,
-  inputDataType,
-  label,
-  sample,
-}:{
-  getSupportExampleImageSrc: ScatterUQDataProps["getSupportExampleImageSrc"],
-  getSupportExampleTabularData: ScatterUQDataProps["getSupportExampleTabularData"],
-  inputDataType: InputDataType,
-  label: string,
-  sample: Sample,
-}) => {
-  const pedictiveLabels = [...sample.labels].sort((a,b) => Math.sign(b.confidence-a.confidence))
-  return (
-    <div>
-      <RenderInput
-        dataIndex={sample.inputData.dataIndex}
-        getSupportExampleImageSrc={getSupportExampleImageSrc}
-        getSupportExampleTabularData={getSupportExampleTabularData}
-        inputDataType={inputDataType}
-      />
-
-      <div style={{padding: "0.5em"}}>
-        <p>This is an example from training with a true label of <LabelAndCircle label={label}/></p>
-        <p><b>Class Confidence Scores</b></p>
-        <div className={styles["uq-sidebar-table-container"]}>
-          <table>
-            <tbody>
-              {pedictiveLabels.map(({label,confidence}) => (
-                <tr key={label}>
-                  <td style={{textAlign:"left"}}><b>{label}:</b></td>
-                  <td style={{textAlign:"right"}}>{formatConfidence(confidence)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <hr/>
-
-        <p><b>Outlier Score:</b> {(sample.ood).toFixed(2)}</p>
-      </div>
-    </div>
-  )
-}
-
-const InferenceExampleMessage = ({
-  getInferenceSampleImageSrc,
-  getInferenceSampleTabularData,
-  inputDataType,
-  modelType,
-  sample,
-  sampleCondition,
-}:{
-  getInferenceSampleImageSrc: ScatterUQDataProps["getInferenceSampleImageSrc"],
-  getInferenceSampleTabularData: ScatterUQDataProps["getInferenceSampleTabularData"],
-  inputDataType: InputDataType,
-  modelType?: string,
-  sample:SampleType,
-  sampleCondition: SAMPLE_CONDITIONS,
-}) => {
-  return (
-    <div>
-      <RenderInput
-        dataIndex={sample.inputData.dataIndex}
-        getInferenceSampleImageSrc={getInferenceSampleImageSrc}
-        getInferenceSampleTabularData={getInferenceSampleTabularData}
-        inputDataType={inputDataType}
-      />
-      
-      <div style={{padding: "0.5em"}}>
-        <p>This is an inference sample, marked as <b><Verdict condition={sampleCondition} modelType={modelType}/></b></p>
-        <p>Its most likely class is <LabelAndCircle label={getMostLikelyClass(sample)}/></p>
-        <p><b>Class Confidence Scores</b></p>
-        <div className={styles["uq-sidebar-table-container"]}>
-          <table>
-            <tbody>
-              {Object.entries(sample.classProbabilities).sort(
-                ([,aValue],[,bValue]) => Math.sign(bValue-aValue)
-              ).map(([label,confidence]) => (
-                <tr key={label}>
-                  <td style={{textAlign:"left"}}><b>{label}:</b></td>
-                  <td style={{textAlign:"right"}}>{formatConfidence(confidence)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <hr/>
-
-        <p><b>Outlier Score:</b> {(sample.ood).toFixed(2)}</p>
-      </div>
-    </div>
-  )
-}
-
-function PrototypeMessage({label}:{label: string}) {
-  return (
-    <div style={{padding: "0.5em"}}>
-      <p>This is the prototype for the label <LabelAndCircle label={label}/>.</p>
-      <p>There is no input associated with the prototype.</p>
-    </div>
-  )
-}
-
-
-const LabelAndCircle = ({label}:{label:string}) => (
-  <b>{label} <span className={styles.circle}></span></b>
-)
-
-/**
- * updates the min and max values for the x and y domains in place
- * @param domainX [min x value, max x value]
- * @param domainY [min y value, max y value]
- * @param x       the point's x value
- * @param y       the point's y value
- * @param force   whether to force an update, ex to take the values from the very first point
- */
-function updateDomains(
-  domainX: [number, number], 
-  domainY: [number, number], 
-  x: number,
-  y: number,
-  force:boolean=false,
-) {
-  domainX[0] = force ? x : Math.min(domainX[0],x)
-  domainX[1] = force ? x : Math.max(domainX[1],x)
-  domainY[0] = force ? y : Math.min(domainY[0],y)
-  domainY[1] = force ? y : Math.max(domainY[1],y)
-}
-
-function formatConfidence(n:number, toFixedValue:number=2) {
-  const toFixed = n.toFixed(toFixedValue)
-  if(toFixed === "0.00") {
-    return n.toExponential(1)
-  }
-  return toFixed
-}
-
-/**
- * This function is used to get the details necessary for focusing on a sample point and displaying the info 
- * @param sampleIndex 
- * @param sampleConditions 
- * @param samples 
- * @param scaleX 
- * @param scaleY 
- * @param structuredEmbeddings 
- * @returns 
- */
-function getSampleFocusPointDetails({
-  getInferenceSampleImageSrc,
-  getInferenceSampleTabularData,
-  inputDataType,
-  modelType,
-  sampleConditions,
-  sampleIndex,
-  samples,
-  scaleX,
-  scaleY,
-  structuredEmbeddings,
-
-}: {
-  getInferenceSampleImageSrc: ScatterUQDataProps["getInferenceSampleImageSrc"],
-  getInferenceSampleTabularData: ScatterUQDataProps["getInferenceSampleTabularData"],
-  inputDataType: InputDataType,
-  modelType?: string,
-  sampleConditions: SAMPLE_CONDITIONS[],
-  sampleIndex: number,
-  samples: SampleType[],
-  scaleX: ScaleLinear<number, number, never>,
-  scaleY: ScaleLinear<number, number, never>,
-  structuredEmbeddings: StructuredDimRedOutputType,
-
-}) {
-  const firstSampleDimRed = structuredEmbeddings.samples[sampleIndex]
-  const firstSampleCx = scaleX(getX(firstSampleDimRed))
-  const firstSampleCy = scaleY(getY(firstSampleDimRed))
-  return { //set the initial content for the focus point
-    label: getMostLikelyClass(samples[sampleIndex]), x: firstSampleCx, y: firstSampleCy,
-    msg: <InferenceExampleMessage
-      getInferenceSampleImageSrc={getInferenceSampleImageSrc}
-      getInferenceSampleTabularData={getInferenceSampleTabularData}
-      inputDataType={inputDataType}
-      modelType={modelType}
-      sample={samples[sampleIndex]}
-      sampleCondition={sampleConditions[sampleIndex]}
-    />
-  }
-}
-
-function getTrainingSampleFocusPointDetails({
-  getSupportExampleImageSrc,
-  getSupportExampleTabularData,
-  inputDataType,
-  labelIdx,
-  pointIdx,
-  scaleX,
-  scaleY,
-  structuredEmbeddings,
-  prototypeSupportEmbeddings,
-}:{
-  getSupportExampleImageSrc: ScatterUQDataProps["getSupportExampleImageSrc"],
-  getSupportExampleTabularData: ScatterUQDataProps["getSupportExampleTabularData"],
-  inputDataType: InputDataType,
-  labelIdx: number,
-  pointIdx: number,
-  scaleX: ScaleLinear<number, number, never>,
-  scaleY: ScaleLinear<number, number, never>,
-  structuredEmbeddings: StructuredDimRedOutputType,
-  prototypeSupportEmbeddings: GetPrototypeSupportEmbeddingsQuery,
-
-}) {
-  const dimRedPoint = structuredEmbeddings.labels[labelIdx].trainingExamples[pointIdx]
-  const cx = scaleX(getX(dimRedPoint))
-  const cy = scaleY(getY(dimRedPoint))
-  const label = prototypeSupportEmbeddings.getPrototypeSupportEmbeddings[labelIdx]
-
-  return { //set the initial content for the focus point
-    label: label.label, x: cx, y: cy,
-    msg: <TrainingLabelMessage
-      getSupportExampleImageSrc={getSupportExampleImageSrc}
-      getSupportExampleTabularData={getSupportExampleTabularData}
-      inputDataType={inputDataType}
-      label={label.label}
-      sample={label.trainingExamples[pointIdx]}
-    />
-  }
 }

@@ -26,7 +26,6 @@ export type ScatterUQDataProps = {
   getInferenceSampleTabularData: (dataIndex: number) => FeatureDataQuery,
   getSupportExampleImageSrc: (dataIndex: number) => string,
   getSupportExampleTabularData: (dataIndex: number) => FeatureDataQuery,
-  inDistributionThreshold?: number, //possibly undefined from the model summary page
   inputDataType: InputDataType,
   stress: number,
   sampleConditions?: SAMPLE_CONDITIONS[], //possibly undefined from the model summary page
