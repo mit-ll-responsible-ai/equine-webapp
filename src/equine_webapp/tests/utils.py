@@ -32,7 +32,7 @@ SUPPORT_FEATURES = """
 RUN_INFERENCE = """
     mutation Test($modelName: String!, $sampleFilenames: [String]!) {
       runInference(modelName: $modelName, sampleFilenames: $sampleFilenames) {
-        samples { labels { label confidence } }
+        samples { ood labels { label confidence } }
       }
     }
 """

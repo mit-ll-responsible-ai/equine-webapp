@@ -10,7 +10,7 @@ import torch
 
 from equine_webapp.graphql.mutation_resolvers import index_labels
 from equine_webapp.tests.utils import (
-    assert_labels_are_consistent, get_summary, make_blobs, post_graphql, upload, upload_dataset
+    RUN_INFERENCE, assert_labels_are_consistent, get_summary, make_blobs, post_graphql, upload, upload_dataset
 )
 from equine_webapp.utils import SERVER_CONFIG, load_model
 
@@ -125,10 +125,46 @@ def test_the_defaults_of_training(client, model_type, defaults):
     }
 
 
-def test_an_equine_gp_trains_on_few_rows(client):
-    X, Y = make_blobs([0, 1], [6, 5])
+def get_samples(client, X):
+    upload_dataset(client, "samples.pt", X)
+    return post_graphql(client, RUN_INFERENCE, modelName="trained", sampleFilenames=["samples.pt"])["data"]["runInference"]["samples"]
+
+
+@pytest.mark.parametrize("model_type, num_classes, rows, noise, episodes", [("EquineProtonet", 3, 600, 5, 600), ("EquineGP", 20, 40, 1.5, 100)])
+def test_a_model_is_as_confident_as_it_is_accurate(client, model_type, num_classes, rows, noise, episodes):
+    generator = torch.Generator().manual_seed(0)
+    centers = torch.randn(num_classes, 64, generator=generator)
+    Y = torch.arange(num_classes).repeat_interleave(rows)
+    X = centers[Y] + noise * torch.randn(len(Y), 64, generator=generator)
+    test = torch.arange(len(Y)) % 2 == 0
+    upload_dataset(client, "train.pt", X[~test], Y[~test])
+    assert start_training(client, model_type, "train.pt", hiddenSizes=[64], episodes=episodes, supportSize=10)["data"]["startTraining"]["success"]
+    if model_type == "EquineGP": # the final model trains on every example
+        assert sum(count["numExamples"] for count in get_summary(client, "trained.eq")["numTrainExamples"]) == 400
+
+    best = [max(sample["labels"], key=lambda label: label["confidence"]) for sample in get_samples(client, X[test])]
+    accuracy = sum(label["label"] == str(true.item()) for label, true in zip(best, Y[test])) / len(best)
+    assert accuracy > 0.6
+    assert abs(sum(label["confidence"] for label in best) / len(best) - accuracy) < 0.07
+
+
+@pytest.mark.parametrize("rows", [[4, 3], [6, 5]])
+def test_an_equine_gp_trains_on_few_rows(client, rows):
+    X, Y = make_blobs([0, 1], rows)
     upload_dataset(client, "train.pt", X, Y)
     assert start_training(client, "EquineGP", "train.pt", episodes=1)["data"]["startTraining"]["success"]
+
+
+@pytest.mark.parametrize("model_type", ["EquineProtonet", "EquineGP"])
+def test_samples_have_the_predictions_of_equine(client, model_type):
+    X, Y = make_blobs([0, 1, 2], [40, 40, 40])
+    upload_dataset(client, "train.pt", X, Y)
+    assert start_training(client, model_type, "train.pt", episodes=5)["data"]["startTraining"]["success"]
+    X = torch.cat([X[::10], -3 * X[::10]])
+    samples, expected = get_samples(client, X), load_model("trained").predict(X)
+    assert [sample["ood"] for sample in samples] == pytest.approx(expected.ood_scores.tolist())
+    confidences = [label["confidence"] for sample in samples for label in sample["labels"]]
+    assert confidences == pytest.approx(expected.classes.flatten().tolist())
 
 
 def test_several_files_are_joined(client):
