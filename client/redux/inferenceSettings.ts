@@ -20,6 +20,7 @@ export type Results = {
 export interface ReduxInferenceSettingsState extends Results {
   isKept?: boolean, //whether the browser stores the results, undefined until it is done
   notice: string, //what happened to the results of this tab, for the user
+  selectedInputDataType: InputDataType, //of the files of the next analysis
 }
 
 const INITIAL_STATE: ReduxInferenceSettingsState = {
@@ -28,6 +29,7 @@ const INITIAL_STATE: ReduxInferenceSettingsState = {
   notice: "",
   runId: -1,
   samples: [],
+  selectedInputDataType: "Tabular",
   serverUrl: "",
 }
 
@@ -79,14 +81,14 @@ const inferenceSettingsSlice = createSlice({
       }
     },
     //remove the results from this tab, and say why
-    clearResults: (state, action: PayloadAction<string>) => ({...INITIAL_STATE, inputDataType: state.inputDataType, notice: action.payload}),
-    setInputDataType: (state, action: PayloadAction<InputDataType>) => {
-      state.inputDataType = action.payload
-    },
+    clearResults: (state, action: PayloadAction<string>) => ({...INITIAL_STATE, notice: action.payload, selectedInputDataType: state.selectedInputDataType}),
     setKept: (state, action: PayloadAction<{isKept: boolean, notice: string}>) => ({...state, ...action.payload}),
-    setResults: (_, action: PayloadAction<Results>) => ({...action.payload, notice: ""}),
+    setResults: (state, action: PayloadAction<Results>) => ({...action.payload, notice: "", selectedInputDataType: state.selectedInputDataType}),
+    setSelectedInputDataType: (state, action: PayloadAction<InputDataType>) => {
+      state.selectedInputDataType = action.payload
+    },
   },
 })
 
-export const { clearResults, clearRunOf, setInputDataType, setKept, setResults } = inferenceSettingsSlice.actions
+export const { clearResults, clearRunOf, setKept, setResults, setSelectedInputDataType } = inferenceSettingsSlice.actions
 export default inferenceSettingsSlice.reducer

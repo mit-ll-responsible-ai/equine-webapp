@@ -3,7 +3,7 @@
 import { act } from "react-dom/test-utils"
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { SampleType, setInputDataType, setResults } from "@/redux/inferenceSettings"
+import { SampleType, setResults, setSelectedInputDataType } from "@/redux/inferenceSettings"
 import store from "@/redux/store"
 import { change, render } from "@/utils/__tests__/render"
 
@@ -118,11 +118,11 @@ test("an uploaded file whose samples have no place in the analyzed files is refu
 })
 
 test("an uploaded file brings its input data type, and a file of an earlier version takes the selected one", async () => {
-  for(const [inputDataType, expected] of [["Image", "Image"], [undefined, "Image"], ["Tabular", "Tabular"]]) {
+  store.dispatch(setSelectedInputDataType("Image"))
+  for(const [inputDataType, expected] of [["Tabular", "Tabular"], [undefined, "Image"], ["Image", "Image"]]) {
     await uploadSamples([CONFIDENT], {inputDataType, runId: 2})
     await vi.waitFor(() => expect(store.getState().inferenceSettings).toMatchObject({inputDataType: expected, runId: 2}))
     showSamples([])
-    if(inputDataType === "Image") store.dispatch(setInputDataType("Image"))
   }
 })
 

@@ -23,7 +23,7 @@ import { useModelSummaryQuery, useGetPrototypeSupportEmbeddingsQuery } from '@/g
 
 import styles from "./ModelSummaryPage.module.scss"
 import { useRouter } from 'next/router';
-import { INPUT_DATA_TYPES, setInputDataType } from '@/redux/inferenceSettings';
+import { INPUT_DATA_TYPES, setSelectedInputDataType } from '@/redux/inferenceSettings';
 import { isIn } from '@/utils/isIn';
 
 
@@ -33,9 +33,9 @@ const formatTime = timeFormat("%B %d, %Y %H:%M:%S")
 const ModelSummaryPage = () => {
   const dispatch = useAppDispatch()
   const {
-    inputDataType,
     runId,
     samples,
+    selectedInputDataType: inputDataType,
   } = useAppSelector(state => state.inferenceSettings)
   const { darkMode, serverUrl } = useAppSelector(state => state.uiSettings)
 
@@ -45,7 +45,7 @@ const ModelSummaryPage = () => {
   useEffect(() => {
     //if there is an input data type in the URL query AND it's different AND it's a valid input data type
     if(queryInputDataType && queryInputDataType!==inputDataType && isIn(INPUT_DATA_TYPES,queryInputDataType)) {
-      dispatch(setInputDataType(queryInputDataType))
+      dispatch(setSelectedInputDataType(queryInputDataType))
     }
   }, [dispatch, queryInputDataType, inputDataType])
 

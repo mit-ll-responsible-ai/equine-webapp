@@ -8,11 +8,11 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import SettingsForm from "@/components/Landing/SettingsForm/SettingsForm"
 import Settings from "@/components/Settings/Settings"
 import useOtherTabs from "@/hooks/useOtherTabs"
-import { Results, clearResults, setInputDataType } from "@/redux/inferenceSettings"
+import { Results, clearResults, setSelectedInputDataType } from "@/redux/inferenceSettings"
 import store from "@/redux/store"
 import { setServerUrl } from "@/redux/uiSettings"
 import fakeIndexedDB from "@/utils/__tests__/fakeIndexedDB"
-import { render } from "@/utils/__tests__/render"
+import { change, render } from "@/utils/__tests__/render"
 import { renderWithRouter } from "@/utils/__tests__/renderWithRouter"
 import * as downloadFile from "@/utils/downloadFile"
 
@@ -47,7 +47,7 @@ beforeEach(() => {
 /** Forget what a tab forgets when it is reloaded */
 function reload() {
   store.dispatch(clearResults(""))
-  store.dispatch(setInputDataType("Tabular"))
+  store.dispatch(setSelectedInputDataType("Tabular"))
 }
 
 const state = () => store.getState().inferenceSettings
@@ -69,7 +69,7 @@ async function analyze() {
 }
 
 test("the results are there after a reload, and a link opens its sample", async () => {
-  store.dispatch(setInputDataType("Image"))
+  store.dispatch(setSelectedInputDataType("Image"))
   await analyze()
   const {samples} = state()
   reload()
@@ -126,6 +126,21 @@ test.each([
   await waitForText(await openDashboard(), moment === "openError" ? /does not let this page store data.*You don't have any data/ : /results that this tab showed are not in this browser.*You don't have any data/)
 })
 
+test("the results keep their input data type when another one is selected for the next analysis", async () => {
+  store.dispatch(setSelectedInputDataType("Image"))
+  await analyze()
+  const form = await render(<RouterContext.Provider value={{push: vi.fn(), query: {}} as unknown as NextRouter}><SettingsForm/></RouterContext.Provider>)
+  const select = Array.from(form.querySelectorAll("select")).find(s => s.value === "Image")!
+  await change(select, "Tabular")
+  expect([select.value, state().inputDataType]).toStrictEqual(["Tabular", "Image"])
+  const page = await openDashboard()
+  await waitForText(page, "3 of 3 samples")
+  expect(page.querySelector("a[href*=inputDataType]")?.getAttribute("href")).toContain("inputDataType=Image")
+  const download = vi.spyOn(downloadFile, "downloadStringAsFile").mockImplementation(() => {})
+  await act(async () => page.querySelector<HTMLElement>("button[aria-label='Download all data as JSON file']")!.click())
+  expect(JSON.parse(download.mock.lastCall![0]!).inputDataType).toBe("Image")
+})
+
 test("results that another version of the page stored are not shown, and the page says what to do", async () => {
   await analyze()
   const [[key, value]] = Array.from(browser.values)
@@ -147,7 +162,7 @@ test.each([
 
   const download = vi.spyOn(downloadFile, "downloadStringAsFile").mockImplementation(() => {})
   await act(async () => page.querySelector<HTMLElement>("button[aria-label='Download all data as JSON file']")!.click())
-  expect(JSON.parse(download.mock.calls[0][0]!)).toMatchObject({inputDataType: "Tabular", modelName: "m.eq", runId: 7, samples: [{ood: 0.1}, {ood: 0.2}, {ood: 0.97}]})
+  expect(JSON.parse(download.mock.lastCall![0]!)).toMatchObject({inputDataType: "Tabular", modelName: "m.eq", runId: 7, samples: [{ood: 0.1}, {ood: 0.2}, {ood: 0.97}]})
   await click(page, "Remove These Results")
   await waitForText(page, "You don't have any data")
 })

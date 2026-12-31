@@ -26,7 +26,7 @@ type InvalidScoreTrackerType = {
 export function useSetResults() {
   const dispatch = useAppDispatch()
   const queryClient = useQueryClient()
-  const selectedInputDataType = useAppSelector(state => state.inferenceSettings.inputDataType)
+  const selectedInputDataType = useAppSelector(state => state.inferenceSettings.selectedInputDataType)
   const serverUrl = useAppSelector(state => state.uiSettings.serverUrl)
 
   return async ({inputDataType=selectedInputDataType, modelName, runId, samples}: {inputDataType?: InputDataType, modelName: string, runId: number, samples: SampleType[]}) => {
