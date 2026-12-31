@@ -3,7 +3,7 @@
 import { act } from "react-dom/test-utils"
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { setModelName, setSamples } from "@/redux/inferenceSettings"
+import { setModelName, setRunId, setSamples } from "@/redux/inferenceSettings"
 import store from "@/redux/store"
 import { change, render } from "@/utils/__tests__/render"
 
@@ -39,6 +39,7 @@ beforeEach(() => {
     return answer({dimensionalityReduction: {continuity: 1, embeddings: variables.data.map((_: number[], i: number) => [i, i]), srho: 1, stress: 0, trustworthiness: 1}})
   })
   store.dispatch(setModelName("m.eq"))
+  store.dispatch(setRunId(1))
   store.dispatch(setSamples([CONFIDENT, BETWEEN, MARKED]))
 })
 afterEach(() => localStorage.clear())
@@ -50,7 +51,7 @@ async function openDashboard() {
   return page
 }
 const open = async (page: HTMLElement, number: number) => {
-  await act(async () => { location.hash = `run=-1&sample=${number}` })
+  await act(async () => { location.hash = `run=1&sample=${number}` })
   await vi.waitFor(() => expect(page.querySelector("h2")?.textContent).toBe(`Sample ${number}`))
 }
 const slider = (page: HTMLElement, name: string) => page.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)
@@ -99,13 +100,24 @@ test.each(["OOD", "CLASS_CONFUSION", "IN_DISTRO_CONFIDENT"])("a confident sample
   expect(plotted).toContainEqual([[11], CONFIDENT.coordinates])
 })
 
-test("an uploaded sample without classes is refused with a way to repair the file", async () => {
+async function uploadSamples(samples: object[]) {
   const page = await render(<EmptyDashboard/>)
   const input = page.querySelector<HTMLInputElement>("input[type=file]")!
-  const data = {modelName: "m.eq", runId: 1, samples: [CONFIDENT, {...MARKED, classProbabilities: {}}], version: "0.1.0"}
+  const data = {modelName: "m.eq", runId: 1, samples, version: "0.1.0"}
   Object.defineProperty(input, "files", {value: [new File([JSON.stringify(data)], "data.json")]})
   await act(async () => input.dispatchEvent(new Event("change", {bubbles: true})))
+}
+
+test("an uploaded sample without classes is refused with a way to repair the file", async () => {
+  await uploadSamples([CONFIDENT, {...MARKED, classProbabilities: {}}])
   await vi.waitFor(() => expect(store.getState().modal.body).toBe("Sample 2 of the uploaded file has no class probabilities. Download the data again from the dashboard, or delete this sample from the file."))
+})
+
+test("the warning about scores that do not add up names the sample like the table", async () => {
+  await uploadSamples([CONFIDENT, {...BETWEEN, classProbabilities: {Boot: 0.4, Bag: 0.3}}])
+  await vi.waitFor(() => expect(store.getState().modal.header).toContain("Invalid Prediction Scores"))
+  const cells = (await render(<>{store.getState().modal.body}</>)).querySelectorAll("th, td")
+  expect(Array.from(cells).map(cell => cell.textContent)).toStrictEqual(["Sample", "Sum of Class Confidence Scores", "2", "0.7"])
 })
 
 test("the filters stay when a threshold changes", async () => {

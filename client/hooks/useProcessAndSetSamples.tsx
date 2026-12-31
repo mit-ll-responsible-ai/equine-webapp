@@ -135,7 +135,7 @@ function RenderInvalidScoresError({
       <table style={{width:"100%"}}>
         <thead>
           <tr>
-            <th>Sample Index</th>
+            <th>Sample</th>
             {showLabel && <th>Label</th>}
             <th>{valueColumnHeading}</th>
             {newScore && <th>New Score</th>}
@@ -145,7 +145,7 @@ function RenderInvalidScoresError({
         <tbody>
           {invalidScores.map(({index,label,score}, i) => (
             <tr key={i}>
-              <td>{index}</td>
+              <td>{index + 1}</td>
               {showLabel && <td>{label}</td>}
               <td><code>{score}</code></td>
               {newScore && <td>{newScore}</td>}
