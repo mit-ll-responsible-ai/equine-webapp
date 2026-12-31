@@ -5,11 +5,6 @@ type LabelExamplesType {
     numExamples: Int!
 }
 
-type LabelFilesType {
-    files: [String!]!
-    label: String!
-}
-
 type ModelSummaryType {
     # accuracy: Float!
     # brierScore: Float!

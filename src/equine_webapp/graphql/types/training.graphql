@@ -4,14 +4,6 @@ type StartTrainingResult {
     success: Boolean!
 }
 
-type StartRetrainingResult {
-    success: Boolean!
-}
-
-extend type Query {
-    trainingProgress(modelName:String!): Float
-}
-
 extend type Mutation {
     startTraining(
         episodes: Int, # the training episodes of an EquineProtonet, by default 1000, or the epochs of an EquineGP, by default 100

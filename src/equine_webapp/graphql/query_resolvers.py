@@ -147,9 +147,3 @@ def resolve_render_support_feature_data(_, info, model_name, data_index):
     assert len(feature_data) == len(column_headers)
     
     return {"feature_data": feature_data, "column_headers": column_headers}
-
-def resolve_training_progress(_, info):
-    pass
-
-def resolve_download_model(_, info, model_name):
-    pass

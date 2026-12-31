@@ -3,7 +3,6 @@
 
 import os
 import io
-from pathlib import Path
 import json
 
 from flask import Flask, request, jsonify, send_file, send_from_directory
@@ -94,7 +93,6 @@ def index():
 @app.route('/<path:path>')
 def route_client(path):
     path = os.path.normpath(path)
-    root, ext = os.path.splitext(path)
-    if not ext:
+    if not os.path.splitext(path)[1]:
         path += ".html"
     return send_from_directory('client', path)

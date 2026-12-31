@@ -45,12 +45,6 @@ export type LabelExamplesType = {
   numExamples: Scalars['Int']['output'];
 };
 
-export type LabelFilesType = {
-  __typename?: 'LabelFilesType';
-  files: Array<Scalars['String']['output']>;
-  label: Scalars['String']['output'];
-};
-
 export type LabelPoints = {
   __typename?: 'LabelPoints';
   label: Scalars['String']['output'];
@@ -122,7 +116,6 @@ export type Query = {
   models: Array<Models>;
   renderInferenceFeatureData: FeatureData;
   renderSupportFeatureData: FeatureData;
-  trainingProgress?: Maybe<Scalars['Float']['output']>;
 };
 
 
@@ -156,11 +149,6 @@ export type QueryRenderSupportFeatureDataArgs = {
   modelName: Scalars['String']['input'];
 };
 
-
-export type QueryTrainingProgressArgs = {
-  modelName: Scalars['String']['input'];
-};
-
 export type RunPipelineResult = {
   __typename?: 'RunPipelineResult';
   runId: Scalars['Int']['output'];
@@ -174,11 +162,6 @@ export type Sample = {
   inputData: InputData;
   labels: Array<PredictiveConfidence>;
   ood: Scalars['Float']['output'];
-};
-
-export type StartRetrainingResult = {
-  __typename?: 'StartRetrainingResult';
-  success: Scalars['Boolean']['output'];
 };
 
 export type StartTrainingResult = {
