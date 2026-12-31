@@ -359,7 +359,7 @@ def test_only_warnings_of_equine_are_shown_and_each_once(client, model_type):
     train_model = model_class.train_model
 
     def warn_and_train(*args, **kwargs):
-        # EQUINE names the caller of its methods as the place of a warning
+        # one warning from the place of EQUINE's warnings, and one from another place
         warnings.warn_explicit("Class 1 shares the pooled KDE.", UserWarning, mutation_resolvers.__file__, 1)
         warnings.warn_explicit("Class 1 is on the CPU.", UserWarning, torch.__file__, 1)
         return train_model(*args, **kwargs)
@@ -393,7 +393,7 @@ FAR_EXAMPLES = (
     ),
     (
         f"1 of 200 calibration examples (the first in row 3) are left out of the temperature's fit: {FAR_EXAMPLES}",
-        [], # an EquineProtonet does not say which examples it sets aside
+        [], # the rows of an EquineProtonet
         "1 of 200 examples set aside for calibration are left out of the fit of the temperature (which sets how "
         f"confident the model is): {FAR_EXAMPLES}",
     ),

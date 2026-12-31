@@ -119,20 +119,20 @@ def resolve_train_model(_, info, sample_filenames, new_model_name, train_model_t
 
 @contextmanager
 def refusals_about(argument, explain=str):
-    """Explain a ValueError and name the argument of the request that it is about, unless it already names one."""
+    """Explain a ValueError and add the argument of the request that it is about to the response, unless it has one."""
     try:
         yield
     except ValueError as error:
         if hasattr(error, "extensions"):
             raise
         refusal = ValueError(explain(str(error)))
-        refusal.extensions = {"argument": argument} # the GraphQL response holds the extensions of an error
+        refusal.extensions = {"argument": argument}
         raise refusal from error
 
 
 def train_model(save_path, model_type, X, Y, label_names, filenames, hidden_sizes, activation, emb_out_dim, episodes, support_size):
-    """Train a model on the examples X with the class indices Y, save it and return EQUINE's warnings about it. This
-    records the warnings of the whole process, so nothing else may run in the process meanwhile."""
+    """Train a model on the examples X with the class indices Y, save it and return EQUINE's warnings about it.
+    Nothing else may run in the process meanwhile."""
     X, Y = torch.from_numpy(X), torch.from_numpy(Y)
     dataset = torch.utils.data.TensorDataset(X, Y)
     num_classes = len(label_names)
@@ -189,7 +189,7 @@ def train_model(save_path, model_type, X, Y, label_names, filenames, hidden_size
 
     for warning in caught: # show them in the server's terminal too
         warnings.showwarning(warning.message, warning.category, warning.filename, warning.lineno)
-    # EQUINE names the caller of its methods as the place of a warning
+    # each warning once that has this file as its place, as those of EQUINE do
     messages = dict.fromkeys(str(warning.message) for warning in caught if warning.filename == __file__)
     rows = held_out.nonzero()[:, 0].tolist()
     return [explain_warning(message, label_names, filenames, rows) for message in messages]
