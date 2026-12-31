@@ -7,7 +7,7 @@
     "build": "next build",
     "postbuild": "mkdir -p ../src/equine_webapp/client && cp -r out/. ../src/equine_webapp/client/",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "graphql-codegen": "env-cmd -f .env.local graphql-codegen",
     "test": "vitest"
   },
@@ -23,8 +23,6 @@
     "bootstrap": "^5.3.1",
     "chart.js": "^4.4.0",
     "d3": "^7.8.5",
-    "eslint": "8.49.0",
-    "eslint-config-next": "13.4.19",
     "next": "^16.4.5",
     "react": "18.2.0",
     "react-bootstrap": "^2.8.0",
@@ -46,6 +44,8 @@
     "@types/react-dom": "18.2.7",
     "@vitejs/plugin-react": "^6.0.1",
     "env-cmd": "^10.1.0",
+    "eslint": "10.17.0",
+    "eslint-config-next": "16.4.5",
     "jsdom": "^25.0.0",
     "vite-tsconfig-paths": "^6.1.1",
     "vitest": "^4.1.12"
