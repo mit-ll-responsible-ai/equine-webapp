@@ -119,10 +119,10 @@ export function useSetResults() {
     }
 
     const summary = await queryClient.fetchQuery({
-      queryKey: ["ModelSummary", {modelName}], //the same as in the dashboard, which does not ask again
+      queryKey: ["ModelSummary", {modelName}], //the key of useModelSummaryQuery
       queryFn: fetcher<ModelSummaryQuery, ModelSummaryQueryVariables>(ModelSummaryDocument, {modelName}),
       staleTime: Infinity,
-    }).catch(() => undefined) //the dashboard shows this error
+    }).catch(() => undefined)
     const results = {dateTrained: summary?.modelSummary?.dateTrained, inputDataType, modelName, runId, samples, serverUrl}
     dispatch(setResults(results))
     keepResults(results).then(kept => dispatch(setKept(kept)))

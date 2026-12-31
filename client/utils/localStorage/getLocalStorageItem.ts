@@ -9,7 +9,7 @@
  */
 export default function getLocalStorageItem(key:string, defaultValue:string | number | boolean | object) { //TODO add test
   let value = null
-  try { //the browser might block the storage, and the build has none
+  try { //this throws in the build, and in a browser that blocks the storage
     value = window.localStorage.getItem(key) //get the value as a string or null
   }
   catch {}
