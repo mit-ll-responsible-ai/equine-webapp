@@ -97,9 +97,12 @@ function DashboardContent() {
     ({sample, sampleCondition}) => getPlotDataForSample(sample,sampleCondition,prototypeSupportEmbeddings)
   ), [chosen, filters, prototypeSupportEmbeddings, sampleConditions, samples])
 
-  //the global plot is shown while its data are the same as at the last click on its button
+  //the global plot is shown from a click on its button until other samples or verdicts are shown
   const [globalPlotData, setGlobalPlotData] = useState<PlotDataForSample[]>()
-  const isGlobalPlotShown = globalPlotData === filteredPlotDataForSamples
+  const isGlobalPlotShown = globalPlotData?.length === filteredPlotDataForSamples.length && filteredPlotDataForSamples.every(
+    ({sample, sampleCondition}, i) => sample === globalPlotData[i].sample && sampleCondition === globalPlotData[i].sampleCondition
+  )
+  if(globalPlotData && !isGlobalPlotShown) setGlobalPlotData(undefined)
 
   const downloadData = (samples: SampleType[], runId: number, fileName: string) => {
     if(modelName === "") {
@@ -211,7 +214,7 @@ function DashboardContent() {
         <div className="box">
           <h4>Global Scatterplot with UMAP</h4>
 
-          <p>This plot shows all the samples listed above and the training examples of their classes. The server computes it only when you click the button, which can take long for many samples. If you change the filters, the thresholds or the choice on the map, click it again.</p>
+          <p>This plot shows all the samples listed above and the training examples of their classes. The server computes it only when you click the button, which can take long for many samples. Click it again when other samples or verdicts are shown.</p>
           <Button aria-disabled={isGlobalPlotShown} className={`mb-3 ${isGlobalPlotShown ? "disabled" : ""}`} disabled={filteredSamples.length === 0} onClick={() => setGlobalPlotData(filteredPlotDataForSamples)}>
             Draw Global Scatterplot ({filteredSamples.length} sample(s))
           </Button>

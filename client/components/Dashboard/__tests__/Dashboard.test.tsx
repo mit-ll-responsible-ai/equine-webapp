@@ -163,3 +163,38 @@ test.each([[0, 0, 0, 3], [0, 95, 2, 1], [70, 0, 0, 3], [99, 100, 0, 0], [0, 100,
   expect(page.textContent?.match(/This is an inference sample/g)?.length).toBe(5) //one in each plot of a sample and two in the global plot
 })
 
+test("the global scatterplot stays until other samples or verdicts are shown", async () => {
+  arePlotsSent = true
+  Element.prototype.setPointerCapture = () => {}
+  const page = await openDashboard()
+  const map = page.querySelector("[role=listbox]")!
+  const press = (key: string) => act(async () => map.dispatchEvent(new KeyboardEvent("keydown", {bubbles: true, key})))
+  const point = (type: string, x: number, y: number) => act(async () => map.dispatchEvent(new MouseEvent(type, {bubbles: true, clientX: x, clientY: y})))
+  const isShown = () => page.textContent?.includes("This plot is made with UMAP")
+  const draw = async () => {
+    await act(async () => button(page, "Draw Global Scatterplot")?.click())
+    await vi.waitFor(() => expect(isShown()).toBe(true))
+  }
+
+  await draw()
+  await press("Escape")
+  expect(isShown()).toBe(true)
+  await act(async () => button(page, "Select All")?.click())
+  expect(isShown()).toBe(true)
+  await change(slider(page, "Class Confidence Threshold"), "71")
+  await vi.waitFor(() => expect(localStorage.getItem("confidenceThreshold")).toBe("71"))
+  expect(isShown()).toBe(true)
+
+  await press("End")
+  await press("Enter")
+  expect(isShown()).toBe(false)
+  await draw()
+  await point("pointerdown", 400, 0) //drag over the chosen mark
+  await point("pointerup", 500, 420)
+  expect([page.textContent?.includes("Total Records: 1"), isShown()]).toStrictEqual([true, true])
+
+  await act(async () => label(page, "Unfamiliar (1)")?.click())
+  await act(async () => label(page, "Unfamiliar (1)")?.click())
+  expect(isShown()).toBe(false)
+  expect(globallyPlotted.length).toBe(2)
+})
