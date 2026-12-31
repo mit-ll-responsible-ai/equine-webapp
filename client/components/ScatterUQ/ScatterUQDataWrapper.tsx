@@ -238,7 +238,7 @@ function shouldWeightByOOD(
   inDistributionThreshold?: number,
 ):boolean {
   //if we have samples data
-  if(dashboardSamples && sampleConditions && inDistributionThreshold) {
+  if(dashboardSamples && sampleConditions && inDistributionThreshold !== undefined) {
     //return true if every sample is OOD
     return sampleConditions.every(sampleCondition => sampleCondition === SAMPLE_CONDITIONS.OOD)
   }

@@ -9,7 +9,7 @@ import getOutlierScoreText from "@/utils/getOutlierScoreText"
 import { render } from "@/utils/__tests__/render"
 
 import ScatterUQ from "../ScatterUQ"
-import ScatterUQDataWrapper from "../ScatterUQDataWrapper"
+import ScatterUQDataWrapper, { restructureVectors } from "../ScatterUQDataWrapper"
 import { SampleConditionText } from "../SampleConditionText"
 
 test.each([
@@ -85,4 +85,11 @@ test.each([["umap", true], [undefined, false]])("a plot made with %s says that t
   )
   await vi.waitFor(() => expect(page.textContent).toContain("plot"))
   expect(page.textContent?.includes("distances between groups are not reliable")).toBe(expected)
+})
+
+test.each([0, 95])("the shading follows the outlier scores if all samples reach a tolerance of %d", inDistributionThreshold => {
+  const example = {coordinates: [], inputData: {dataIndex: 0}, labels: [{label: "Boot", confidence: 0.9}], ood: 0.25}
+  const sample = {classProbabilities: {Boot: 1}, coordinates: [], inputData: {dataIndex: 0}, ood: 0.97}
+  const { labels } = restructureVectors([[0, 0], [1, 1], [2, 2]], [{label: "Boot", prototype: [], trainingExamples: [example]}], [sample], [SAMPLE_CONDITIONS.OOD], inDistributionThreshold)
+  expect(labels[0].trainingExamples[0].weight).toBe(0.75)
 })

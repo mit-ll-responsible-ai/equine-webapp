@@ -164,7 +164,7 @@ export default function ScatterUQ({
     const points: {left: FocusPointType | null, right: FocusPointType | null} = {left: null, right: null}
     //if the data is now ready or has changed
     if(prototypeSupportEmbeddings && structuredEmbeddings.labels.length>0) {
-      if(inDistributionThreshold && sampleConditions && samples) { //if there are samples (ex dashboard)
+      if(inDistributionThreshold !== undefined && sampleConditions && samples) { //if there are samples (ex dashboard)
         //the left focus point will always be the first sample
         points.left = getSampleFocusPointDetails({
           sampleIndex: 0, //use the first sample

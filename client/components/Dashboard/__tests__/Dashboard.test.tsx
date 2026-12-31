@@ -14,12 +14,14 @@ const [CONFIDENT, BETWEEN, MARKED] = [[0.9, 0.1, 0], [0.4, 0.5, 0], [0.1, 0.9, 0
   {classProbabilities: {Boot, Bag}, coordinates: [dataIndex], inputData: {dataIndex}, ood}
 ))
 
+let arePlotsSent: boolean
 let labels: string[]
 let modelType: string
 let plotted: number[][][] //the vectors of each requested plot of one sample
 let globallyPlotted: number[][][] //the vectors of each requested global plot
 let summary: () => Promise<unknown> //the summary is sent after this
 beforeEach(() => {
+  arePlotsSent = false
   labels = ["Boot", "Bag"]
   plotted = []
   globallyPlotted = []
@@ -32,7 +34,8 @@ beforeEach(() => {
     if(query.includes("ModelSummary")) return summary().then(() => answer({modelSummary: {modelType}}))
     if(variables.method === "umap") globallyPlotted.push(variables.data)
     else plotted.push(variables.data)
-    return new Promise(() => {}) //the plots keep loading
+    if(!arePlotsSent) return new Promise(() => {}) //the plots keep loading
+    return answer({dimensionalityReduction: {continuity: 1, embeddings: variables.data.map((_: number[], i: number) => [i, i]), srho: 1, stress: 0, trustworthiness: 1}})
   })
   store.dispatch(setModelName("m.eq"))
   store.dispatch(setSamples([CONFIDENT, BETWEEN, MARKED]))
@@ -148,3 +151,15 @@ test("the global scatterplot is requested only by its button, also after a chang
   await act(async () => button(page, "Draw Global Scatterplot (1 sample(s))")?.click())
   expect(globallyPlotted[2]).toStrictEqual([[11], MARKED.coordinates])
 })
+
+test.each([[0, 0, 0, 3], [0, 95, 2, 1], [70, 0, 0, 3], [99, 100, 0, 0], [0, 100, 3, 0]])("every plot is drawn with a confidence threshold of %d and an outlier tolerance of %d", async (confidence, tolerance, confident, unfamiliar) => {
+  arePlotsSent = true
+  localStorage.setItem("confidenceThreshold", confidence.toString())
+  localStorage.setItem("inDistributionThreshold", tolerance.toString())
+  const page = await openDashboard()
+  await act(async () => button(page, "Draw Global Scatterplot")?.click())
+  await vi.waitFor(() => expect(page.querySelectorAll("svg[aria-label^=Scatter]").length).toBe(4))
+  expect([label(page, `Confident (${confident})`), label(page, `Unfamiliar (${unfamiliar})`)]).not.toContain(undefined)
+  expect(page.textContent?.match(/This is an inference sample/g)?.length).toBe(5) //one in each plot of a sample and two in the global plot
+})
+
