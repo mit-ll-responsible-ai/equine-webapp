@@ -20,6 +20,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "ariadne",
+    "av>=18.1",
     "equine>=0.2.0",
     "flask",
     "flask-cors",
@@ -30,6 +31,7 @@ dependencies = [
     "torch>=2.14.1",
     "torchvision",
     "tqdm",
+    "transformers>=5.12,<6",
     "umap-learn",
     "waitress",
     "zadu==0.1.1"
