@@ -91,13 +91,13 @@ export default function SamplesTable({
       </p>
       {rows.length === 0 && <p><b>No sample passes the filters and your choice on the map.</b> Select more filters, or show all samples on the map.</p>}
 
-      {rows.length > 0 && <table aria-labelledby={`${id}-heading`} className={styles.samplesTable}>
-        <thead>
-          <tr>
+      {rows.length > 0 && <table aria-labelledby={`${id}-heading`} className={styles.samplesTable} role="table">
+        <thead role="rowgroup">
+          <tr role="row">
             {COLUMN_NAMES.map(column => {
               const isSorted = column === sorting.column
               return (
-                <th key={column} aria-sort={!isSorted ? undefined : sorting.isDescending ? "descending" : "ascending"} scope="col">
+                <th key={column} aria-sort={!isSorted ? undefined : sorting.isDescending ? "descending" : "ascending"} role="columnheader" scope="col">
                   <button className="btn" onClick={() => setSorting({column, isDescending: isSorted && !sorting.isDescending})} type="button">
                     {column} <FontAwesomeIcon icon={!isSorted ? faSort : sorting.isDescending ? faSortDown : faSortUp}/>
                   </button>
@@ -107,19 +107,19 @@ export default function SamplesTable({
           </tr>
         </thead>
 
-        <tbody>
+        <tbody role="rowgroup">
           {rows.slice(0, limit).map(({sample, sampleCondition}) => {
             const number = getSampleNumber(sample)
             const label = getMostLikelyClass(sample)
             const runnerUp = getRunnerUp(sample)
             return (
-              <tr key={number}>
-                <th scope="row"><Link href={getUrl(sample)} id={`sample-${number}`} prefetch={false}>Sample {number}</Link></th>
-                <td><Verdict condition={sampleCondition} modelType={modelType}/></td>
-                <td data-name="Most likely class">{label}</td>
-                <td data-name="Confidence">{formatPercent(sample.classProbabilities[label], classConfidenceThreshold)}</td>
-                <td data-name="Runner-up">{runnerUp && `${runnerUp} (${formatPercent(sample.classProbabilities[runnerUp], classConfidenceThreshold)})`}</td>
-                <td data-name="Outlier score">{formatPercent(sample.ood, inDistributionThreshold)}</td>
+              <tr key={number} role="row">
+                <th role="rowheader" scope="row"><Link href={getUrl(sample)} id={`sample-${number}`} prefetch={false}>Sample {number}</Link></th>
+                <td role="cell"><Verdict condition={sampleCondition} modelType={modelType}/></td>
+                <td role="cell" data-name="Most likely class">{label}</td>
+                <td role="cell" data-name="Confidence">{formatPercent(sample.classProbabilities[label], classConfidenceThreshold)}</td>
+                <td role="cell" data-name="Runner-up">{runnerUp && `${runnerUp} (${formatPercent(sample.classProbabilities[runnerUp], classConfidenceThreshold)})`}</td>
+                <td role="cell" data-name="Outlier score">{formatPercent(sample.ood, inDistributionThreshold)}</td>
               </tr>
             )
           })}

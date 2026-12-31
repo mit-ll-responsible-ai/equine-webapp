@@ -42,6 +42,8 @@ test("each sample has a row with its verdict, its two likeliest classes and its 
     ["Sample 4", "Between classes", "Boot", "69%", "Coat (30%)", "10%"],
   ])
   expect(page.querySelectorAll("tbody th[scope=row]").length).toBe(4)
+  //the layout for phones has no table boxes, so the roles do not depend on them
+  expect(["table", "rowgroup", "row", "columnheader", "rowheader", "cell"].map(role => page.querySelectorAll(`[role=${role}]`).length)).toStrictEqual([1, 2, 5, 6, 4, 20])
   expect(document.getElementById(page.querySelector("table")!.getAttribute("aria-labelledby")!)?.textContent).toBe("Samples")
 })
 
