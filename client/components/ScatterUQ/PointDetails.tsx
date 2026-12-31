@@ -5,6 +5,7 @@ import type { InputDataType, SampleType } from '@/redux/inferenceSettings'
 
 import Verdict from '@/components/Verdict/Verdict'
 import { SAMPLE_CONDITIONS } from '@/utils/determineSampleCondition'
+import getClassAverageName from '@/utils/getClassAverageName'
 import getMostLikelyClass from '@/utils/getMostLikelyClass'
 
 import RenderInput from './RenderInput'
@@ -110,11 +111,12 @@ export const InferenceExampleMessage = ({
   )
 }
 
-export function PrototypeMessage({label}:{label: string}) {
+export function PrototypeMessage({label, modelType}:{label: string, modelType?: string}) {
+  const average = getClassAverageName(modelType)
   return (
     <div style={{padding: "0.5em"}}>
-      <p>This is the prototype for the label <LabelAndCircle label={label}/>.</p>
-      <p>There is no input associated with the prototype.</p>
+      <p>This is the {average} for the label <LabelAndCircle label={label}/>.</p>
+      <p>There is no input associated with the {average}.</p>
     </div>
   )
 }

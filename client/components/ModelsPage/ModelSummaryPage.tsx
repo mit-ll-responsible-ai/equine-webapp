@@ -117,7 +117,7 @@ const ModelSummaryPage = () => {
               else if(prototypeSupportEmbeddingsError) {
                 return (
                   <>
-                    <p>Error getting the prototype and support example embeddings for model {modelName}:</p>
+                    <p>Error getting the training examples of the model {modelName}:</p>
                     <pre>{(prototypeSupportEmbeddingsError as Error).message}</pre>
                   </>
                 )
@@ -132,7 +132,7 @@ const ModelSummaryPage = () => {
                     prototypeSupportEmbeddings={prototypeSupportEmbeddings}
                     serverUrl={serverUrl}
                   >
-                    {props => <ScatterUQ {...props}/>}
+                    {props => <ScatterUQ modelType={modelType} {...props}/>}
                   </ScatterUQDataWrapper>
                 )
               }

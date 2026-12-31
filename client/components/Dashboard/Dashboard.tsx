@@ -290,7 +290,7 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
       <h1>Results for model: {modelName}</h1>
       {uqVizError ? (
         <>
-          <p>Error getting the prototype and support example embeddings for model {modelName}:</p>
+          <p>Error getting the training examples of the model {modelName}:</p>
           <pre className="text-wrap">{(uqVizError as Error).message}</pre>
         </>
       ) : isModelReplaced ? (

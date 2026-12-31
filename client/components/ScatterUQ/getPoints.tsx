@@ -40,8 +40,8 @@ export default function getPoints({
     prototypes: labels.map(({label}, labelIdx): Point => ({
       ...getPixels(structuredEmbeddings.labels[labelIdx].prototype),
       label,
-      msg: <PrototypeMessage label={label}/>,
-      name: `Prototype of ${label}`,
+      msg: <PrototypeMessage label={label} modelType={modelType}/>,
+      name: `${modelType === "EquineProtonet" ? "Prototype" : "Class average"} of ${label}`,
     })),
     samples: (sampleConditions && samples || []).map((sample, i): Point => ({
       ...getPixels(structuredEmbeddings.samples[i]),
