@@ -84,6 +84,13 @@
     stroke-width: 4px;
   }
 
+  /* From a point to the panel that shows it */
+  .panelLine {
+    stroke: gray;
+    stroke-dasharray: 6 4;
+    stroke-width: 4px;
+  }
+
   /* SCATTERPLOT POINT STYLING */
   .prototype-point, .training-example-point, .inference-sample-point {
     transition: 0.25s;

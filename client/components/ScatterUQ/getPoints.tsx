@@ -8,7 +8,8 @@ import getMostLikelyClass from '@/utils/getMostLikelyClass'
 import { InferenceExampleMessage, PrototypeMessage, TrainingLabelMessage } from './PointDetails'
 import type { Coordinate2DType, ScatterUQDataProps } from './types'
 
-export type Point = { label: string, msg: ReactNode, x: number, y: number } //label is the class that a panel with the message shows
+//label is the class that a panel with the message shows, and imageSrc is undefined for table data
+export type Point = { imageSrc?: string, label: string, msg: ReactNode, x: number, y: number }
 
 type Args = Omit<ScatterUQDataProps, "continuity" | "scree" | "srho" | "stress" | "trustworthiness"> & {
   modelType?: string,
@@ -32,6 +33,7 @@ export default function getPoints({
   structuredEmbeddings,
 }: Args) {
   const labels = prototypeSupportEmbeddings.getPrototypeSupportEmbeddings
+  const isImage = inputDataType === "Image"
   const getPixels = ({x, y}: Coordinate2DType) => ({x: scaleX(x), y: scaleY(y)})
 
   return {
@@ -42,6 +44,7 @@ export default function getPoints({
     })),
     samples: (sampleConditions && samples || []).map((sample, i): Point => ({
       ...getPixels(structuredEmbeddings.samples[i]),
+      imageSrc: isImage ? getInferenceSampleImageSrc(sample.inputData.dataIndex) : undefined,
       label: getMostLikelyClass(sample),
       msg: <InferenceExampleMessage
         getInferenceSampleImageSrc={getInferenceSampleImageSrc}
@@ -54,6 +57,7 @@ export default function getPoints({
     })),
     trainingExamples: labels.map(({label, trainingExamples}, labelIdx) => trainingExamples.map((example, i): Point => ({
       ...getPixels(structuredEmbeddings.labels[labelIdx].trainingExamples[i]),
+      imageSrc: isImage ? getSupportExampleImageSrc(example.inputData.dataIndex) : undefined,
       label,
       msg: <TrainingLabelMessage
         getSupportExampleImageSrc={getSupportExampleImageSrc}

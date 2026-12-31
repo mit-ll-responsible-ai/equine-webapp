@@ -8,8 +8,9 @@ import getMostLikelyClass from '@/utils/getMostLikelyClass'
 import Axes from './Axes'
 import Contours from './Contours'
 import MetricsHelp from './MetricsHelp'
+import chooseImages from './chooseImages'
 import getInitialFocusPoints from './getInitialFocusPoints'
-import getPlotSize, { PADDING } from './getPlotSize'
+import getPlotSize from './getPlotSize'
 import getPoints, { Point } from './getPoints'
 import { ScatterUQDataProps } from './types'
 
@@ -48,6 +49,8 @@ export default function ScatterUQ({
     [SAMPLE_CONDITIONS.OOD]: "var(--box-background)",
   }
 
+  const isOneSample = samples?.length === 1 //such a plot shows the most likely class of the sample and, if it is between classes, the runner-up
+
   const [containerRef, containerWidth] = useWidth()
 
   //calculate the domain of the data, ie the min and max values for the data of the x and y axes
@@ -62,16 +65,17 @@ export default function ScatterUQ({
     }
   }, [structuredEmbeddings])
 
-  const { isStacked, sidebarWidth, svgHeight, svgWidth, usedHeight, usedTop, usedWidth } = getPlotSize(
+  const { imageSize, isStacked, sidebarWidth, svgHeight, svgWidth, usedHeight, usedLeft, usedTop, usedWidth } = getPlotSize(
     containerWidth,
     height,
     (domainX[1]-domainX[0]) / (domainY[1]-domainY[0]),
+    isOneSample && inputDataType === "Image",
   )
 
   /* Scales, Points */
   const scaleX = useMemo(() => {
-    return scaleLinear().domain(domainX).range([PADDING.l, PADDING.l + usedWidth])
-  }, [domainX, usedWidth])
+    return scaleLinear().domain(domainX).range([usedLeft, usedLeft + usedWidth])
+  }, [domainX, usedLeft, usedWidth])
   const scaleY = useMemo(() => {
     return scaleLinear().domain(domainY).range([usedTop + usedHeight, usedTop])
   }, [domainY, usedHeight, usedTop])
@@ -87,6 +91,19 @@ export default function ScatterUQ({
     inputDataType, modelType, prototypeSupportEmbeddings, sampleConditions, samples,
     scaleX, scaleY, structuredEmbeddings,
   ])
+  const { images, names, prototypes } = useMemo(() => {
+    const isOnlyExample = (labelIdx: number) => { //whether the prototype and the only training example are at the same place
+      const [example, ...others] = points.trainingExamples[labelIdx], { x, y } = points.prototypes[labelIdx]
+      return example && others.length === 0 && Math.hypot(example.x - x, example.y - y) < 1
+    }
+    const names = points.prototypes.map((point, i) => getNamePlace(point, isOnlyExample(i) ? imageSize/2 : 0, points.samples, svgWidth))
+    const prototypes = points.prototypes.filter((_, i) => !isOnlyExample(i))
+    return {
+      images: imageSize > 0 ? chooseImages([...points.samples, ...points.trainingExamples.flat()], prototypes, names, imageSize) : new Set<Point>(),
+      names,
+      prototypes,
+    }
+  }, [imageSize, points, svgWidth])
 
 
 
@@ -108,7 +125,6 @@ export default function ScatterUQ({
 
 
   /* Class Colors */
-  const isOneSample = samples?.length === 1 //such a plot shows the most likely class of the sample and, if it is between classes, the runner-up
   const firstClass = isOneSample ? getMostLikelyClass(samples[0]) : leftFocusPoint?.label
   const getClassColor = (label?: string) => {
     if(label === firstClass) return "var(--likeliest-class)"
@@ -167,9 +183,14 @@ export default function ScatterUQ({
               thresholds={thresholds}
             />
 
+            {!isStacked && leftFocusPoint && <line className={styles.panelLine} x1={0} x2={leftFocusPoint.x} y1={leftFocusPoint.y} y2={leftFocusPoint.y}/>}
+            {!isStacked && rightFocusPoint && <line className={styles.panelLine} x1={rightFocusPoint.x} x2={svgWidth} y1={rightFocusPoint.y} y2={rightFocusPoint.y}/>}
+
             {points.trainingExamples.map((examples, labelIdx) => (
               <g key={labelIdx}>
-                {examples.map((point, i) => (
+                {examples.map((point, i) => images.has(point) ? (
+                  <PointImage key={i} {...getMarkProps(point)} color={getClassColor(point.label)} size={imageSize} src={point.imageSrc}/>
+                ) : (
                   <circle
                     key={i}
                     {...getMarkProps(point)}
@@ -182,7 +203,7 @@ export default function ScatterUQ({
               </g>
             ))}
 
-            {points.prototypes.map((point, labelIdx) => (
+            {prototypes.map((point, labelIdx) => (
               <g key={labelIdx}>
                 <circle
                   {...getMarkProps(point)}
@@ -195,7 +216,9 @@ export default function ScatterUQ({
             ))}
 
             <g>
-              {points.samples.map((point, i) => (
+              {points.samples.map((point, i) => images.has(point) ? (
+                <PointImage key={i} {...getMarkProps(point)} color="var(--sample)" size={imageSize} src={point.imageSrc}/>
+              ) : (
                 <circle
                   key={i}
                   {...getMarkProps(point)}
@@ -207,40 +230,12 @@ export default function ScatterUQ({
               ))}
             </g>
 
-            {points.prototypes.map(({label, x, y}, labelIdx) => {
-              const isBelowSample = isOneSample && points.samples[0].y < y
-
-              return (
-                <text //the name of the class next to its prototype, on the side away from a single sample
-                  key={labelIdx}
-                  className={styles.className}
-                  textAnchor={x < svgWidth/4 ? "start" : x > svgWidth*3/4 ? "end" : "middle"}
-                  x={x}
-                  y={isBelowSample ? y + 22 : Math.max(y - 12, 14)}
-                >
-                  {label}
-                </text>
-              )
-            })}
+            {points.prototypes.map(({label}, i) => (
+              <text key={i} className={styles.className} textAnchor={names[i].textAnchor} x={points.prototypes[i].x} y={names[i].baseline}>{label}</text>
+            ))}
           </svg>
 
-          {rightFocusPoint && !isStacked && <div style={{
-            position: "absolute",
-            top: rightFocusPoint.y - 2,
-            left: rightFocusPoint.x + 7,
-            right: 0,
-            border: "2px dashed gray",
-          }}/>}
-
-          {leftFocusPoint && !isStacked && <div style={{
-            position: "absolute",
-            top: leftFocusPoint.y - 2,
-            left: 0,
-            right: svgWidth - leftFocusPoint.x + 7,
-            border: "2px dashed gray",
-          }}/>}
-          
-          <div style={{position: "absolute", top: 0, right: "0.5rem"}}>
+          <div style={{position: "absolute", top: "-1.25rem", right: 0}}>
             <MetricsHelp continuity={continuity} scree={scree} srho={srho} stress={stress} trustworthiness={trustworthiness}/>
           </div>
         </div>
@@ -254,3 +249,23 @@ export default function ScatterUQ({
     </div>
   )
 }
+
+
+/** @returns where the name of a class is, at a distance above or below its prototype. It is below if there is no room above or a single sample is there */
+function getNamePlace({label, x, y}: Point, distance: number, samples: Point[], svgWidth: number) {
+  const textAnchor = x < svgWidth/4 ? "start" : x > svgWidth*3/4 ? "end" : "middle"
+  const isBelow = samples.length === 1 && samples[0].y < y || y - distance < 26
+  const baseline = isBelow ? y + distance + 22 : y - distance - 12
+  const width = 8*label.length //about the width of bold letters
+  return {baseline, height: 16, textAnchor, width, x: x + {start: width/2, middle: 0, end: -width/2}[textAnchor], y: baseline - 6} as const
+}
+
+const FRAME = 3 //pixels
+
+/** The image of a point, in a frame with the color of its dot */
+const PointImage = ({color, cx, cy, size, src, ...events}: {color: string, cx: number, cy: number, onClick: () => void, onMouseEnter: () => void, size: number, src?: string}) => (
+  <g className="point" {...events}>
+    <rect fill="var(--box-background)" height={size - FRAME} stroke={color} strokeWidth={FRAME} width={size - FRAME} x={cx - (size - FRAME)/2} y={cy - (size - FRAME)/2}/>
+    <image height={size - 2*FRAME} href={src} width={size - 2*FRAME} x={cx - size/2 + FRAME} y={cy - size/2 + FRAME}/>
+  </g>
+)

@@ -28,6 +28,7 @@ const renderPlot = (labels: string[], samples?: SampleType[]) => render(<Scatter
 />)
 const examples = (page: Element) => Array.from(page.querySelectorAll("circle[class*=training]"))
 const colors = (page: Element) => examples(page).map(c => c.getAttribute("fill"))
+const frames = (page: Element) => Array.from(page.querySelectorAll("svg image")).map(image => image.parentElement!.querySelector("rect")!.getAttribute("stroke"))
 const names = (page: Element) => Array.from(page.querySelectorAll("svg text[class*=className]")).map(t => t.textContent)
 const dashes = (page: Element, color: string) => Array.from(new Set(Array.from(page.querySelectorAll(`path[stroke="${color}"]`)).map(p => p.getAttribute("stroke-dasharray"))))
 const panelColors = (page: Element) => Array.from(page.querySelectorAll<HTMLElement>("[class*=sidebar_], [class$=sidebar]")).map(p => p.style.getPropertyValue("--panel-class"))
@@ -35,7 +36,7 @@ const panelColors = (page: Element) => Array.from(page.querySelectorAll<HTMLElem
 test("the plot of one sample shows its most likely class and the runner-up, in any order", async () => {
   const page = await renderPlot(["Bag", "Boot"], [makeSample({Bag: 0.4, Boot: 0.6})])
   expect(names(page)).toStrictEqual(["Bag", "Boot"])
-  expect(colors(page)).toStrictEqual([RUNNER_UP, LIKELIEST])
+  expect(frames(page)).toStrictEqual([RUNNER_UP, LIKELIEST, "var(--sample)"])
   expect(panelColors(page)).toStrictEqual([LIKELIEST, RUNNER_UP]) //the sample, and the closest training example
   expect(dashes(page, LIKELIEST)).toStrictEqual([null])
   expect(dashes(page, RUNNER_UP)).toStrictEqual(["5 3"])
