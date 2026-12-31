@@ -18,8 +18,7 @@ const CELL_SIZE = 16 //pixels
 /**
  * Join samples that are close together on the map and look the same
  * @param getPosition  the x and y pixels of a sample
- * @returns            the marks from left to right, each at the average position of its samples. This keeps it on the
- *                     same side of the limits as all of them
+ * @returns            the marks from left to right, each with samples of one verdict and at their average position
  */
 export default function getMarks(
   samples: SampleType[],
