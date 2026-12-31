@@ -14,7 +14,6 @@ import Spinner from 'react-bootstrap/Spinner'
 import InputError from "@/components/Input/InputError"
 import ValidatedInput from "@/components/Input/ValidatedInput"
 
-import getClassAverageName from "@/utils/getClassAverageName"
 import getOutlierScoreText from "@/utils/getOutlierScoreText"
 import setDocumentTitle from "@/utils/setDocumentTitle"
 import { GraphqlError } from "@/utils/graphqlFetcher"
@@ -187,7 +186,7 @@ const Training = () => {
               <Form.Group controlId="supportSize">
                 <Form.Label>Support Size (Examples per Class)</Form.Label>
                 <ValidatedInput error={supportSizeError} helpId="supportSizeHelp" inputMode="numeric" onChange={supportSize => changeForm({supportSize})} placeholder="Default for the model type" value={supportSize}/>
-                <Form.Text id="supportSizeHelp">The model keeps this many training examples of each class. The plots show them, and their average as the {getClassAverageName(trainModelType)}.</Form.Text>
+                <Form.Text id="supportSizeHelp">The model keeps this many training examples of each class. The plots show them and their average{trainModelType==="EquineProtonet" && ", which is the prototype of the class"}.</Form.Text>
               </Form.Group>
               <br/>
               {isTable && <Form.Group controlId="embOutDim">
