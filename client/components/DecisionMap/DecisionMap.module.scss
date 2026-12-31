@@ -85,10 +85,12 @@
     border: 1px solid gray;
     border-radius: 0.25rem;
     font-size: 0.875rem;
-    max-width: 16rem;
+    max-width: min(16rem, 100%);
+    overflow-wrap: anywhere;
     padding: 0.25rem 0.5rem;
     pointer-events: none;
     width: max-content;
+    z-index: 1;
   }
 
   .handle {

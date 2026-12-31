@@ -133,6 +133,27 @@ test("marks are read and chosen with the keyboard", async () => {
   expect(shown(page)).toBe("0,1,2")
 })
 
+test("the description of a mark stays inside the map, whatever its width", async () => {
+  const page = await render(<Page/>)
+  for(const mark of marks(page)) {
+    await press(map(page), "ArrowRight")
+    const { left, transform } = page.querySelector<HTMLElement>("[role=option]")!.style
+    const shift = parseFloat(transform.match(/^translateX\((-[\d.]+)%\)$/)?.[1] ?? "")/100
+    expect(left).toBe(mark.style.left)
+    for(const width of [50, 256, 490]) { //the map has a width of 500 pixels here
+      const start = parseFloat(left) + shift*width
+      expect([start >= 0, start + width <= 500]).toStrictEqual([true, true])
+    }
+  }
+})
+
+test("the description of a mark names its three most frequent classes", async () => {
+  const samples = [5, 4, 3, 2, 1].flatMap((count, i) => Array.from({length: count}, (_, j) => ({...CONFIDENT, classProbabilities: {[`C${i}`]: 0.9}, inputData: {dataIndex: 10*i + j}})))
+  const page = await render(<ControlBar chosen={new Set()} filters={getFilterLabels(samples)} samples={samples} setChosen={() => {}} classConfidenceThreshold={70} inDistributionThreshold={95} changeClassConfidenceThreshold={() => {}} changeInDistributionThreshold={() => {}}/>)
+  await press(map(page), "ArrowRight")
+  expect(option(page)?.textContent).toBe("15 samples, Confident: C0 (5), C1 (4), C2 (3), other classes (3)")
+})
+
 test("3,000 samples share few marks, each on its side of the limits", async () => {
   const samples = Array.from({length: 3000}, (_, i) => makeSample(1 - (i % 7)/20, i < 2000 ? 0.94 + (i % 100)/1000 : 1, i))
   const marks = getMarks(samples, sample => determineSampleCondition(sample, 70, 95), LABELS, new Set([samples[0]]), sample => [300*sample.ood, 300*(1 - sample.classProbabilities.Boot)])

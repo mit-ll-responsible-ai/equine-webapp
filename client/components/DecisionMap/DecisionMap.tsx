@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 import React, { useId, useMemo, useRef, useState } from "react"
 import Button from "react-bootstrap/Button"
-import { minIndex, rollup, scaleSqrt } from "d3"
+import { minIndex, rollup, scaleSqrt, sum } from "d3"
 
 import { formatPercent } from "@/components/ScatterUQ/SampleConditionText"
 import Verdict from "@/components/Verdict/Verdict"
@@ -197,7 +197,8 @@ export default function DecisionMap({
               id={`${id}-option`}
               role="option"
               style={{
-                [active.x > width/2 ? "right" : "left"]: active.x > width/2 ? width - active.x : active.x,
+                left: active.x,
+                transform: `translateX(${-100*active.x/width}%)`, //as far to the left of the mark as the mark is in the map
                 [active.y > HEIGHT/2 ? "bottom" : "top"]: 20 + (active.y > HEIGHT/2 ? HEIGHT - active.y : active.y),
               }}
             >
@@ -288,6 +289,7 @@ function describeMark({condition, samples}: Mark, classConfidenceThreshold: numb
   const verdict = getVerdictName(condition, modelType)
   if(samples.length > 1) {
     const counts = Array.from(rollup(samples, group => group.length, getMostLikelyClass)).sort(([,a], [,b]) => b - a)
+    if(counts.length > 3) counts.splice(3, Infinity, ["other classes", sum(counts.slice(3), ([, count]) => count)])
     return `${samples.length} samples, ${verdict}: ${counts.map(([label, count]) => `${label} (${count})`).join(", ")}`
   }
   const [sample] = samples
