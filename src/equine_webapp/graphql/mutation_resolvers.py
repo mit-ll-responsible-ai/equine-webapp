@@ -1,21 +1,15 @@
 # Copyright (c) 2026 Massachusetts Institute of Technology
 # SPDX-License-Identifier: MIT
-import multiprocessing
-import os
 import re
-import signal
-import threading
 import time
 import warnings
-from concurrent.futures import ProcessPoolExecutor
-from concurrent.futures.process import BrokenProcessPool
 from contextlib import contextmanager
-from functools import lru_cache
 
 import torch
 import equine as eq
 from equine.architectures import MAX_HIDDEN_LAYERS
 
+from equine_webapp.training_processes import run_in_training_process
 from equine_webapp.utils import SERVER_CONFIG, combine_data_files, get_class_names, get_file_path, get_run_path, load_model, save_upload
 
 # What startTraining uses for each model type when the request does not say
@@ -121,38 +115,6 @@ def resolve_train_model(_, info, sample_filenames, new_model_name, train_model_t
             sample_dataset.filenames, hidden_sizes, activation, emb_out_dim, episodes, support_size,
         ),
     }
-
-
-training_processes_lock = threading.Lock()
-
-@lru_cache
-def get_training_processes():
-    """Get the pool of processes for trainings. It starts a process when a training finds none that is free, and keeps it."""
-    return ProcessPoolExecutor(mp_context=multiprocessing.get_context("spawn"), initializer=end_with_server)
-
-
-def end_with_server():
-    """End this process when the server's process ends, and without a traceback on Ctrl-C."""
-    def wait_for_server():
-        multiprocessing.parent_process().join()
-        os._exit(1)
-
-    signal.signal(signal.SIGINT, signal.SIG_DFL)
-    threading.Thread(target=wait_for_server, daemon=True).start()
-
-
-def run_in_training_process(function, *args):
-    """Run a function in a process that runs nothing else meanwhile, and return its result."""
-    try:
-        with training_processes_lock: # trainings that come at the same time get the same pool
-            training = get_training_processes().submit(function, *args)
-        return training.result()
-    except BrokenProcessPool as error:
-        get_training_processes.cache_clear()
-        raise RuntimeError(
-            "The training stopped before its end and saved no model. If the server's computer ran out of memory, "
-            "upload fewer examples or choose smaller hidden layer sizes. If it did not, look for the cause in the server's terminal."
-        ) from error
 
 
 @contextmanager

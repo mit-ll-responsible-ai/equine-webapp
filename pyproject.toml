@@ -29,6 +29,7 @@ dependencies = [
     "scikit-learn>=1.8",
     "torch>=2.14.1",
     "torchvision",
+    "tqdm",
     "umap-learn",
     "waitress",
     "zadu==0.1.1"
