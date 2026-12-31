@@ -11,7 +11,6 @@ export interface ReduxInferenceSettingsState {
   inputDataType: InputDataType,
   modelName: string,
   runId: number,
-  sampleFilenames: string[],
   samples: SampleType[],
 }
 
@@ -19,7 +18,6 @@ const INITIAL_STATE: ReduxInferenceSettingsState = {
   inputDataType: "Tabular",
   modelName: "",
   runId: -1,
-  sampleFilenames: [],
   samples: [],
 }
 
@@ -74,14 +72,11 @@ const inferenceSettingsSlice = createSlice({
     setRunId: (state, action: PayloadAction<number>) => {
       state.runId = action.payload
     },
-    setSampleFileNames: (state, action: PayloadAction<string[]>) => {
-      state.sampleFilenames = action.payload
-    },
     setSamples: (state, action: PayloadAction<SampleType[]>) => {
       state.samples = action.payload
     },
   },
 })
 
-export const { clearRunOf, setInputDataType, setModelName, setRunId, setSampleFileNames, setSamples } = inferenceSettingsSlice.actions
+export const { clearRunOf, setInputDataType, setModelName, setRunId, setSamples } = inferenceSettingsSlice.actions
 export default inferenceSettingsSlice.reducer

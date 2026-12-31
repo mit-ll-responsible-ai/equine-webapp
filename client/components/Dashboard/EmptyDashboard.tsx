@@ -59,9 +59,6 @@ export default function EmptyDashboard() {
             const data = JSON.parse(evt.target.result) as DashboardDataType //try to JSON parse the string
 
             ajvValidate([rawSampleSchema,dashboardDataSchema],data,"The uploaded file has an invalid schema.")
-            // else if(!isValidVersion(data.version, packageJson.version)) {
-            //   throw new Error(`The uploaded file has a version ${data.version} which is incompatible with the current app version ${packageJson.version}`)
-            // }
             const indexWithoutClasses = data.samples.findIndex(s => Object.keys(s.classProbabilities).length === 0)
             if(data.samples.length === 0) {
               throw new Error("The uploaded file has no data")

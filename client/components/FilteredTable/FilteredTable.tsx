@@ -13,7 +13,6 @@ import NoDataMessage from "@/components/NoDataMessage"
 import ScatterUQ from "@/components/ScatterUQ/ScatterUQ";
 import ScatterUQDataWrapper from "@/components/ScatterUQ/ScatterUQDataWrapper";
 
-import styles from "./FilteredTable.module.scss"
 import { PlotDataForSample } from "@/utils/getPlotDataForSample";
 import HowToReadPlots from "../ScatterUQ/HowToReadPlots";
 import { SampleConditionText } from "../ScatterUQ/SampleConditionText";
@@ -74,7 +73,7 @@ const FilteredTable = ({
   return (
     <div className="row">
       <div className="col">
-        <div id={styles.filteredTable} className="box">
+        <div className="box">
           <div>
             <span style={{float: "right"}}>
               <OverlayTrigger

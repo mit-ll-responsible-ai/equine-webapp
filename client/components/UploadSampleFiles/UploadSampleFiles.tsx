@@ -10,8 +10,6 @@ import copyArrayThenDelete from "@/utils/copyArrayThenDelete"
 import { showModal } from "@/redux/modal"
 import { useAppDispatch } from "@/redux/reduxHooks"
 
-import styles from "./UploadSampleFiles.module.scss"
-
 
 export default function UploadSampleFiles({
   sampleFiles,
@@ -70,7 +68,7 @@ export default function UploadSampleFiles({
 
 
   return (
-    <div className={styles.uploadSampleFiles}>
+    <div>
       <div>
         {/* btn-check hides the input and shows its focus on the label after it */}
         <input id="loadSampleFiles" className="btn-check" type="file" multiple onChange={selectSampleFiles}/>
