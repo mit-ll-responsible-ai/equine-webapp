@@ -111,7 +111,7 @@ def resolve_train_model(_, info, sample_filenames, new_model_name, train_model_t
     return {
         "success": True,
         "warnings": run_in_training_process(
-            train_model, save_path, train_model_type, X.to(torch.float32).numpy(), Y.numpy(), label_names,
+            train_model, save_path, train_model_type, X.detach().to(torch.float32).numpy(), Y.numpy(), label_names,
             sample_dataset.filenames, hidden_sizes, activation, emb_out_dim, episodes, support_size,
         ),
     }

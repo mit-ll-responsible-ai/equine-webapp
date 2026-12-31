@@ -87,6 +87,13 @@ def test_whole_number_features_train(client, model_type):
     assert start_training(client, model_type, "train.pt", episodes=1)["data"]["startTraining"]["success"]
 
 
+@pytest.mark.parametrize("model_type", ["EquineProtonet", "EquineGP"])
+def test_features_and_labels_that_require_grad_train(client, model_type):
+    X, Y = make_blobs([0, 1], [50, 50])
+    upload_dataset(client, "train.pt", X.requires_grad_(), Y.float().requires_grad_())
+    assert start_training(client, model_type, "train.pt", episodes=1)["data"]["startTraining"]["success"]
+
+
 @pytest.mark.parametrize("heading", ["label", "labels"])
 def test_both_headings_of_the_label_column_are_read(client, heading):
     X, Y = make_blobs([4, 6], [40, 30])
