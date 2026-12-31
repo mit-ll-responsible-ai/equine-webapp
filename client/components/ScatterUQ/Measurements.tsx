@@ -40,7 +40,8 @@ export default memo(function Measurements({getInferenceSampleTabularData, getSup
       <p>
         {names.map((name, i) => {
           const count = rows.filter(row => row.ranges[i].side).length
-          return <span key={name}>{count || "None"} of the {rows.length} measurements {count > 1 ? "are" : "is"} outside the range of the {name} in the plot. </span>
+          const subject = rows.length === 1 ? `The measurement is ${count ? "outside" : "within"}` : `${count || "None"} of the ${rows.length} measurements ${count > 1 ? "are" : "is"} outside`
+          return <span key={name}>{subject} the range of the {name} in the plot. </span>
         })}
         {rows.some(({ranges}) => ranges.some(({side}) => side)) && "The ones outside come first. "}This compares only the data: it is not the reason for the verdict, and the training data can have more examples than the plot.
       </p>

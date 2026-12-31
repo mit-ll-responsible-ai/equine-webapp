@@ -54,7 +54,7 @@ test("a single example of a class has a value instead of a range", async () => {
   ])
   expect(page.textContent).toContain("1 of the 2 measurements is outside the range of the only cat example in the plot.")
   const inside = await renderMeasurements(["age"], [5], {cat: [[5]]})
-  expect(inside.textContent).toContain("None of the 1 measurements is outside")
+  expect(inside.textContent).toContain("The measurement is within the range of the only cat example in the plot.")
   expect(inside.textContent).not.toContain("come first")
 })
 
@@ -75,6 +75,7 @@ test("numbers of all sizes are readable, and different numbers look different", 
     ["ratio", "0.3333", "0.25 to 0.5"],
     ["zero", "0", "0"],
   ])
+  expect((await renderMeasurements(["mass"], [3], {cat: [[1], [2]]})).textContent).toContain("The measurement is outside the range of the 2 cat examples in the plot.")
   const close = await renderMeasurements(["mass"], [1.00005], {cat: [[1.00001], [1.00002]]})
   expect(cells(close)[1]).toStrictEqual(["mass", "1.00005", "1.00001 to 1.00002 ▲ sample is above"])
 })
