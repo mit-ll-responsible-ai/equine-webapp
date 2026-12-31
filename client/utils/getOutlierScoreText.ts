@@ -14,3 +14,15 @@ export default function getOutlierScoreText(modelType?: string) {
       return "The outlier score says how unusual a sample is for the model, from 0% to 100%."
   }
 }
+
+/** @returns the name of an axis for the outlier score of a model of this type */
+export function getOutlierAxisName(modelType?: string) {
+  switch(modelType) {
+    case "EquineProtonet":
+      return "Outlier score: the sample fits its class worse than this share of the examples kept out of training"
+    case "EquineGP":
+      return "Outlier score: how evenly the model spreads its confidence over the classes"
+    default:
+      return "Outlier score: how unusual a sample is for the model"
+  }
+}

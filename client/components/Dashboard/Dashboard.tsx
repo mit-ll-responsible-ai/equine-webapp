@@ -75,7 +75,7 @@ function DashboardContent() {
   const classCounts = useMemo(() => getClassCounts(samples, sampleConditions), [sampleConditions, samples])
   const labels = useMemo(() => getFilterLabels(samples), [samples])
   
-  const { filters, setFilters, toggleFilter } = useFilters(labels)
+  const { chosen, filters, setChosen, setFilters, toggleFilter } = useFilters(labels)
 
   const {
     data: prototypeSupportEmbeddings, 
@@ -90,12 +90,12 @@ function DashboardContent() {
     sample,
     sampleCondition: sampleConditions[i],
   })).filter(
-    ({sample, sampleCondition}) => sampleMatchesFilters(filters, sample, sampleCondition)
+    ({sample, sampleCondition}) => sampleMatchesFilters(filters, sample, sampleCondition, chosen)
   ).map(
     //we want to run getPlotDataForSample here, once for each sample,
     //because it's used for each local plot and for the global plot
     ({sample, sampleCondition}) => getPlotDataForSample(sample,sampleCondition,prototypeSupportEmbeddings)
-  ), [filters, prototypeSupportEmbeddings, sampleConditions, samples])
+  ), [chosen, filters, prototypeSupportEmbeddings, sampleConditions, samples])
 
   //the global plot is shown while its data are the same as at the last click on its button
   const [globalPlotData, setGlobalPlotData] = useState<PlotDataForSample[]>()
@@ -165,9 +165,13 @@ function DashboardContent() {
 
         <div className="box">
           <ControlBar
+            chosen={chosen}
             classConfidenceThreshold={classConfidenceThreshold}
+            filters={filters}
             inDistributionThreshold={inDistributionThreshold}
             modelType={modelType}
+            samples={samples}
+            setChosen={setChosen}
             changeClassConfidenceThreshold={(newThreshold: number) => {
               setLocalStorageItem("confidenceThreshold", newThreshold)
               setClassConfidenceThreshold(newThreshold)
@@ -207,9 +211,9 @@ function DashboardContent() {
         <div className="box">
           <h4>Global Scatterplot with UMAP</h4>
 
-          <p>This plot shows all the samples of the list above and the training examples of their classes. The server computes it when you click the button, which takes longer for many samples. If you change a filter or a threshold, click it again.</p>
+          <p>This plot shows all the samples listed above and the training examples of their classes. The server computes it only when you click the button, which can take long for many samples. If you change the filters, the thresholds or the choice on the map, click it again.</p>
           <Button aria-disabled={isGlobalPlotShown} className={`mb-3 ${isGlobalPlotShown ? "disabled" : ""}`} disabled={filteredSamples.length === 0} onClick={() => setGlobalPlotData(filteredPlotDataForSamples)}>
-            Draw Global Scatterplot ({filteredSamples.length} samples)
+            Draw Global Scatterplot ({filteredSamples.length} sample(s))
           </Button>
 
           {isGlobalPlotShown && (() => {

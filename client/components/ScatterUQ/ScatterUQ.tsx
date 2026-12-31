@@ -7,6 +7,7 @@ import { Sample, GetPrototypeSupportEmbeddingsQuery } from '@/graphql/generated'
 
 import InfoTooltip from '@/components/InfoTooltip/InfoTooltip'
 import Verdict from '@/components/Verdict/Verdict'
+import useWidth from '@/hooks/useWidth'
 import { SAMPLE_CONDITIONS } from '@/utils/determineSampleCondition'
 import getMostLikelyClass from '@/utils/getMostLikelyClass'
 
@@ -57,25 +58,7 @@ export default function ScatterUQ({
     [SAMPLE_CONDITIONS.OOD]: "var(--box-background)",
   }
 
-  const [containerWidth, setContainerWidth] = useState<number>(500)
-  const containerRef = useRef<HTMLDivElement | null>(null)
-  useEffect(() => {
-    if (!containerRef.current) return;
-
-    const element = containerRef.current;
-
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      setContainerWidth(entry.contentRect.width);
-    });
-
-    observer.observe(element);
-
-    return () => {
-      observer.unobserve(element);
-      observer.disconnect();
-    };
-  }, []);
+  const [containerRef, containerWidth] = useWidth()
 
   //calculate the domain of the data, ie the min and max values for the data of the x and y axes
   const { domainX, domainY } = useMemo(() => {

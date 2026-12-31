@@ -47,7 +47,7 @@ export function SampleConditionText({
  * Write a value from 0 to 1 as a rounded percentage. A value below the threshold is never rounded up to it.
  * @param threshold 0 - 100
  */
-function formatPercent(value: number, threshold: number) {
+export function formatPercent(value: number, threshold: number) {
   const percent = Math.round(value*100)
   return `${value < threshold/100 ? Math.min(percent, threshold - 1) : percent}%`
 }

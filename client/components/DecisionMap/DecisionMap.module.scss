@@ -1,0 +1,121 @@
+// Copyright (c) 2026 Massachusetts Institute of Technology
+// SPDX-License-Identifier: MIT
+.decisionMap {
+  margin-top: 1.5rem;
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .axisName {
+    font-size: 0.875rem;
+    margin-bottom: 0.25rem;
+  }
+
+  .map {
+    position: relative;
+    user-select: none;
+  }
+
+  .axes, .limit, .tickX, .tickY, .marks, .marks > *, .handle {
+    position: absolute;
+  }
+
+  .axes {
+    border: solid gray;
+    border-width: 0 0 1px 1px;
+    right: 0;
+  }
+
+  .limit {
+    border: solid;
+    border-width: 2px 0 0 2px;
+    transform: translate(-1px, -1px);
+  }
+
+  .tickX, .tickY {
+    font-size: 0.8rem;
+    line-height: 1;
+  }
+
+  .tickX {
+    bottom: 0;
+    transform: translateX(-50%);
+  }
+
+  .tickY {
+    transform: translateY(-50%);
+  }
+
+  .limitValue {
+    font-size: 0.95rem;
+    font-weight: bold;
+  }
+
+  /* A finger can scroll the page up and down on the map */
+  .marks {
+    cursor: crosshair;
+    inset: 0;
+    touch-action: pan-y pinch-zoom;
+
+    > span {
+      box-shadow: 0 0 0 1px var(--box-background);
+      transform: translate(-50%, -50%);
+    }
+
+    .dim {
+      opacity: 0.2;
+    }
+
+    .active {
+      outline: 2px solid;
+      outline-offset: 1px;
+    }
+  }
+
+  .area {
+    border: 1px dashed;
+  }
+
+  .option {
+    background: var(--box-background);
+    border: 1px solid gray;
+    border-radius: 0.25rem;
+    font-size: 0.875rem;
+    max-width: 16rem;
+    padding: 0.25rem 0.5rem;
+    pointer-events: none;
+    width: max-content;
+  }
+
+  .handle {
+    background: currentColor;
+    border: 3px solid var(--box-background);
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px;
+    cursor: grab;
+    height: 22px;
+    touch-action: none;
+    transform: translate(-50%, -50%);
+    width: 22px;
+
+    &:active {
+      cursor: grabbing;
+    }
+  }
+
+  .handle:focus-visible, .marks:focus-visible {
+    outline: 3px solid var(--likeliest-class);
+  }
+
+  .handle:focus-visible {
+    outline-offset: 3px;
+  }
+
+  .choice {
+    min-height: 2rem;
+  }
+}

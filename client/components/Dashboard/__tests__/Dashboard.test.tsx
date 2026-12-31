@@ -120,7 +120,7 @@ test("the thresholds start at 70% and 95%, and only a change by the user is stor
   expect(slider(await openDashboard(), "Class Confidence Threshold")?.value).toBe("80")
 })
 
-test("the global scatterplot is requested only by its button, also after a change of a filter or threshold", async () => {
+test("the global scatterplot is requested only by its button, also after a change of a filter, a threshold or the choice on the map", async () => {
   const page = await openDashboard()
   const changeBoth = async (threshold: string) => {
     await act(async () => label(page, "Confident (1)")?.click())
@@ -140,4 +140,11 @@ test("the global scatterplot is requested only by its button, also after a chang
   expect(globallyPlotted.length).toBe(1)
   await act(async () => button(page, "Draw Global Scatterplot")?.click())
   expect(globallyPlotted[1].slice(-3)).toStrictEqual([CONFIDENT, BETWEEN, MARKED].map(sample => sample.coordinates))
+
+  //choose the sample with the highest outlier score on the map
+  for(const key of ["End", "Enter"]) await act(async () => page.querySelector("[role=listbox]")!.dispatchEvent(new KeyboardEvent("keydown", {bubbles: true, key})))
+  expect(page.textContent).toContain("Total Records: 1")
+  expect(globallyPlotted.length).toBe(2)
+  await act(async () => button(page, "Draw Global Scatterplot (1 sample(s))")?.click())
+  expect(globallyPlotted[2]).toStrictEqual([[11], MARKED.coordinates])
 })
