@@ -9,6 +9,7 @@ import getOutlierScoreText from "@/utils/getOutlierScoreText"
 import { render } from "@/utils/__tests__/render"
 
 import ScatterUQ from "../ScatterUQ"
+import ScatterUQDataWrapper from "../ScatterUQDataWrapper"
 import { SampleConditionText } from "../SampleConditionText"
 
 test.each([
@@ -73,4 +74,15 @@ test.each([[null, false], [[0.7, 0.3], true]])("the help on the metrics says whi
   await act(async () => page.querySelector<HTMLButtonElement>("button[aria-label=Help]")!.focus())
   await vi.waitFor(() => expect(document.querySelector("[role=tooltip]")?.textContent).toContain("Continuity, Spearman's rank and trustworthiness are best at 1, stress at 0."))
   expect(document.querySelector("[role=tooltip]")?.textContent?.includes("share of the variance")).toBe(namesScree)
+})
+
+test.each([["umap", true], [undefined, false]])("a plot made with %s says that the distances between its groups are not reliable: %s", async (method, expected) => {
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify({data: {dimensionalityReduction: {embeddings: [[0, 0]]}}})))
+  const page = await render(
+    <ScatterUQDataWrapper inputDataType="Image" method={method} modelName="m.eq" prototypeSupportEmbeddings={{getPrototypeSupportEmbeddings: [{label: "Boot", prototype: [0], trainingExamples: []}]}} runId={1} serverUrl="">
+      {() => <p>plot</p>}
+    </ScatterUQDataWrapper>
+  )
+  await vi.waitFor(() => expect(page.textContent).toContain("plot"))
+  expect(page.textContent?.includes("distances between groups are not reliable")).toBe(expected)
 })

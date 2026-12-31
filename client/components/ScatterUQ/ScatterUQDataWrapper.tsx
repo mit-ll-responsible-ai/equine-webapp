@@ -90,7 +90,12 @@ export default function ScatterUQDataWrapper({
       prototypeSupportEmbeddings,
     }
 
-    return children(childProps) //call children as a function so that we can separate data fetching and rendering props
+    return (
+      <>
+        {children(childProps) /* call children as a function so that we can separate data fetching and rendering props */}
+        {method === "umap" && <p className="small mb-0">This plot is made with UMAP. Dots that are close together are similar for the model, but the distances between groups are not reliable: groups that are far apart are not always more different than groups that are near each other.</p>}
+      </>
+    )
   }
   return null
 }
