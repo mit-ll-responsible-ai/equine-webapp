@@ -7,6 +7,7 @@ import Link from "next/link"
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faHome, faUpload } from '@fortawesome/free-solid-svg-icons'
 
+import DocumentTitle from "@/components/DocumentTitle"
 import { ClassProbabilitiesType, SampleType, rawSampleSchema, setModelName, setRunId } from "@/redux/inferenceSettings"
 import { closeModal, showModal } from "@/redux/modal"
 import { useAppDispatch } from "@/redux/reduxHooks"
@@ -16,8 +17,8 @@ import { useProcessAndSetSamples } from "@/hooks/useProcessAndSetSamples"
 
 import packageJson from "@/package.json"
 import ajvValidate from "@/utils/ajvValidate"
-import { ROUTES } from "@/utils/routes"
 import getSampleNumber from "@/utils/getSampleNumber"
+import { ROUTES } from "@/utils/routes"
 
 import styles from "./Dashboard.module.scss"
 
@@ -134,6 +135,7 @@ export default function EmptyDashboard() {
 
   return (
     <div id={styles.emptyDashboard}>
+      <DocumentTitle title="Dashboard"/>
       <div>
         {linkedSample !== null && <Alert className="m-3 mx-auto" style={{maxWidth: "40rem"}} variant="warning">This link opens sample {linkedSample} of a run, but this browser tab has no results. They leave a tab when it is reloaded or closed. If you downloaded the data of the run, upload the JSON file below to open the sample. If not, analyze the files again and choose the sample in the table.</Alert>}
         <div><b>You don&apos;t have any data for the dashboard yet. You can:</b></div>

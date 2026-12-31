@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
-import React, { useEffect, useMemo } from "react"
+import React, { useMemo } from "react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
 
@@ -15,6 +15,7 @@ import useFilters, { getFilterLabels, sampleMatchesFilters } from "@/hooks/useFi
 import useSampleTable from "@/hooks/useSampleTable"
 
 import ControlBar from "@/components/ControlBar/ControlBar"
+import DocumentTitle from "@/components/DocumentTitle"
 import Filters from "@/components/Filters/Filters"
 import SamplePage from "@/components/SamplePage/SamplePage"
 import SamplesBarChart from "@/components/SamplesBarChart/SamplesBarChart"
@@ -24,7 +25,6 @@ import { FeatureDataQuery, StructuredDimRedOutputType } from "@/components/Scatt
 import determineSampleCondition from "@/utils/determineSampleCondition"
 import getSampleNumber from "@/utils/getSampleNumber"
 import { ROUTES } from "@/utils/routes"
-import setDocumentTitle from "@/utils/setDocumentTitle"
 
 import getClassCounts from "../getClassCounts"
 
@@ -160,8 +160,7 @@ export const DATA_OPTIONS = [
 
 export default function ScatterUQDemoDashboard({ files }: { files: DemoFile[] }) {
   const address = useAddress()
-  const linkedName = address.get("example"), linkedSample = address.get("sample")
-  useEffect(() => setDocumentTitle(linkedSample ? `Sample ${linkedSample}` : "Scatter UQ Demo Dashboard"))
+  const linkedName = address.get("example")
 
   const options = useMemo(() => [...DATA_OPTIONS, ...files.map(readDemoFile)], [files])
   const linkedOption = options.find(({name}) => name === linkedName)
@@ -169,7 +168,7 @@ export default function ScatterUQDemoDashboard({ files }: { files: DemoFile[] })
   return (
     <div id="isData">
       <DemoContent
-        linkedSample={linkedSample}
+        linkedSample={address.get("sample")}
         linkProblem={linkedName === null || linkedOption ? undefined : `The demo has no example named "${linkedName}". Choose one of these: ${options.map(({name}) => name).join(", ")}.`}
         option={linkedOption || options[0]}
         options={options}
@@ -246,6 +245,7 @@ function DemoContent({
   }
   return (
     <>
+      <DocumentTitle title="Scatter UQ Demo Dashboard"/>
       <div className="box">
         <h2>ScatterUQ Demo</h2>
         <p>This page is a demo for the paper <a href="https://www.computer.org/csdl/proceedings-article/vis/2023/255700a246/1T3cOAGFXbi" target="_blank"><i>ScatterUQ: Interactive Uncertainty Visualizations for Multiclass Deep Learning Problems</i></a> by Harry X. Li, Steven Jorgensen, John Holodnak and Allan B. Wollaber (IEEE VIS 2023). The paper presents plots that compare a sample with training examples, to explain why a model is confident about its class, unsure between classes, or marks it as out of distribution.</p>

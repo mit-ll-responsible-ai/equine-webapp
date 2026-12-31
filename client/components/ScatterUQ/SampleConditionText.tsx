@@ -20,24 +20,31 @@ export function SampleConditionText({
 }) {
   const [best, second] = [getMostLikelyClass(sample), getRunnerUp(sample)!].map(label => ({label, confidence: formatPercent(sample.classProbabilities[label], classConfidenceThreshold)}))
   const score = formatPercent(sample.ood, inDistributionThreshold)
-  const verdict = <Verdict condition={condition} modelType={modelType}/>
+  const heading = <h3><Verdict condition={condition} modelType={modelType}/>: {getPossibleClasses(sample, condition)}</h3>
   switch (condition) {
     case SAMPLE_CONDITIONS.IN_DISTRO_CONFIDENT:
       return <>
-        <h3>{verdict}: {best.label}</h3>
+        {heading}
         <p>The model is {best.confidence} confident that this sample is <b>{best.label}</b>, which reaches your threshold of {classConfidenceThreshold}%. Its outlier score, {score}, is within your tolerance of {inDistributionThreshold}%.</p>
       </>
     case SAMPLE_CONDITIONS.CLASS_CONFUSION:
       return <>
-        <h3>{verdict}: {best.label} or {second.label}</h3>
+        {heading}
         <p>The model is not confident about the class of this sample. Its best guesses are <b>{best.label}</b> with {best.confidence} and <b>{second.label}</b> with {second.confidence}, and your threshold is {classConfidenceThreshold}%. Its outlier score, {score}, is within your tolerance of {inDistributionThreshold}%. Check the class yourself before you use it. If you train the model, more training data for these classes or clearer labels may help.</p>
       </>
     default: //SAMPLE_CONDITIONS.OOD
       return <>
-        <h3>{verdict}: {best.label}?</h3>
+        {heading}
         <p>This sample is marked, because its outlier score, {score}, reaches your tolerance of {inDistributionThreshold}%. {getOutlierMeaning(modelType)} The best guess of the model is <b>{best.label}</b> with {best.confidence}. Check the class yourself before you use it.{modelType==="EquineProtonet" && " If you train the model, the sample may show a class that is missing in the training data."}</p>
       </>
   }
+}
+
+/** @returns the classes that the sample can have, as the verdict on it leaves them open */
+export function getPossibleClasses(sample: SampleType, condition: SAMPLE_CONDITIONS) {
+  const best = getMostLikelyClass(sample)
+  if(condition === SAMPLE_CONDITIONS.CLASS_CONFUSION) return `${best} or ${getRunnerUp(sample)}`
+  return condition === SAMPLE_CONDITIONS.OOD ? `${best}?` : best
 }
 
 /**

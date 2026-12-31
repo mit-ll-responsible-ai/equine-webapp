@@ -3,11 +3,13 @@
 import { useEffect, useRef } from "react"
 import Link from "next/link"
 
+import DocumentTitle from "@/components/DocumentTitle"
 import HowToReadPlots from "@/components/ScatterUQ/HowToReadPlots"
-import { SampleConditionText } from "@/components/ScatterUQ/SampleConditionText"
+import { SampleConditionText, getPossibleClasses } from "@/components/ScatterUQ/SampleConditionText"
 import useSampleTable, { SampleRow } from "@/hooks/useSampleTable"
 import type { SampleType } from "@/redux/inferenceSettings"
 import getSampleNumber from "@/utils/getSampleNumber"
+import getVerdictName from "@/utils/getVerdictName"
 
 type Props = {
   classConfidenceThreshold: number,
@@ -27,6 +29,7 @@ export default function SamplePage({getUrl, linkProblem, number, renderPlot, row
   if(linkProblem || !row) {
     return (
       <div className="box">
+        <DocumentTitle title="This link does not open a sample"/>
         <TopHeading>This link does not open a sample</TopHeading>
         <p>{linkProblem || `There is no sample ${number} among the ${rows.length} samples here. Choose one in the table of all samples.`}</p>
         <Link className="btn btn-primary" href={getUrl()}>All samples</Link>
@@ -38,6 +41,7 @@ export default function SamplePage({getUrl, linkProblem, number, renderPlot, row
   const neighbors = {Previous: table.rows[index - 1], Next: table.rows[index + 1]}
   return (
     <div className="box">
+      <DocumentTitle title={`Sample ${number}, ${getVerdictName(row.sampleCondition, props.modelType)}: ${getPossibleClasses(row.sample, row.sampleCondition)}`}/>
       <nav aria-label="Samples" className="align-items-center d-flex gap-2 mb-3">
         <Link className="me-auto" href={getUrl()}>All samples</Link>
         {Object.entries(neighbors).map(([name, neighbor]) => (
@@ -47,7 +51,7 @@ export default function SamplePage({getUrl, linkProblem, number, renderPlot, row
 
       <TopHeading>Sample {number}</TopHeading>
       <p>{index < 0 ? "Not in the table, because of the filters or your choice on the map." : `${index + 1} of ${table.rows.length} in the table, ${table.sortingText}.`}</p>
-      <div role="status"><SampleConditionText {...props} condition={row.sampleCondition} sample={row.sample}/></div>
+      <SampleConditionText {...props} condition={row.sampleCondition} sample={row.sample}/>
       <HowToReadPlots/>
       {renderPlot(row)}
     </div>

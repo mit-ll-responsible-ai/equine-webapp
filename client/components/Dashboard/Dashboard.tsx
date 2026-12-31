@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
-import React, { useEffect, useMemo, useState } from "react"
+import React, { useMemo, useState } from "react"
 import Button from 'react-bootstrap/Button'
 import OverlayTrigger from 'react-bootstrap/OverlayTrigger'
 import Tooltip from 'react-bootstrap/Tooltip'
@@ -14,6 +14,7 @@ import { showModal } from "@/redux/modal"
 import { useGetPrototypeSupportEmbeddingsQuery, useModelSummaryQuery } from "@/graphql/generated"
 
 import ControlBar from "@/components/ControlBar/ControlBar"
+import DocumentTitle from "@/components/DocumentTitle"
 import EmptyDashboard, { DashboardDataType } from "./EmptyDashboard"
 import Filters from "@/components/Filters/Filters"
 import SamplePage from "@/components/SamplePage/SamplePage"
@@ -29,7 +30,6 @@ import { downloadStringAsFile } from "@/utils/downloadFile"
 import getSampleNumber from "@/utils/getSampleNumber"
 import getLocalStorageItem from "@/utils/localStorage/getLocalStorageItem"
 import { ROUTES } from "@/utils/routes"
-import setDocumentTitle from "@/utils/setDocumentTitle"
 import setLocalStorageItem from "@/utils/localStorage/setLocalStorageItem"
 
 import packageJson from "@/package.json"
@@ -46,8 +46,6 @@ import { getRelevantPrototypeSupportEmbeddingsForSample } from "@/utils/getRelev
 
 export default function Dashboard() {
   const address = useAddress()
-  const linkedSample = address.get("sample")
-  useEffect(() => setDocumentTitle(linkedSample ? `Sample ${linkedSample}` : "Dashboard"))
 
   //make sure that the model name is selected (ie not empty)
   //before calling the useGetPrototypeSupportEmbeddingsQuery hook in DashboardContent
@@ -55,7 +53,7 @@ export default function Dashboard() {
 
   return (
     <div id={styles.dashboard}>
-      {modelName ? <DashboardContent linkedRun={address.get("run")} linkedSample={linkedSample}/> : <EmptyDashboard/>}
+      {modelName ? <DashboardContent linkedRun={address.get("run")} linkedSample={address.get("sample")}/> : <EmptyDashboard/>}
     </div>
   )
 }
@@ -133,11 +131,12 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
   }
 
   if(uqVizIsLoading || summaryIsLoading) {
-    return <div className="box"><p>Loading...</p></div>
+    return <div className="box"><DocumentTitle title="Dashboard"/><p>Loading...</p></div>
   }
   else if(uqVizError) {
     return (
       <div className="box">
+        <DocumentTitle title="Dashboard"/>
         <p>Error getting the prototype and support example embeddings for model {modelName}:</p>
         <pre>{(uqVizError as Error).message}</pre>
       </div>
@@ -152,7 +151,7 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
           classConfidenceThreshold={classConfidenceThreshold}
           getUrl={getUrl}
           inDistributionThreshold={inDistributionThreshold}
-          linkProblem={linkedRun === `${runId}` ? undefined : `Sample ${linkedSample} of this link belongs to another run than the results in this tab. To see it, reload this page and upload the JSON file that you downloaded for that run, or analyze its files again and choose the sample in the table. Both remove the present results from this tab, so download them first if you need them.`}
+          linkProblem={linkedRun === `${runId}` ? undefined : linkedRun === null ? `This link names sample ${linkedSample}, but not its run, so it can mean a sample of another run. Choose the sample in the table of all samples.` : `Sample ${linkedSample} of this link belongs to another run than the results in this tab. To see it, reload this page and upload the JSON file that you downloaded for that run, or analyze its files again and choose the sample in the table. Both remove the present results from this tab, so download them first if you need them.`}
           modelType={modelType}
           number={linkedSample}
           renderPlot={({sample, sampleCondition}) => (
@@ -177,6 +176,7 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
 
     return (
       <div id={styles.isData}>
+        <DocumentTitle title="Dashboard"/>
         <div className="box">
           <h2>Results for model: {modelName}</h2>
 

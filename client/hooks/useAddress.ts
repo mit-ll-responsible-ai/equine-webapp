@@ -12,10 +12,7 @@ const subscribe = (onChange: () => void) => {
   }
 }
 
-/**
- * Read the address of the page. React 18 does not hydrate a component that calls this hook and sets its own state while it renders
- * @returns the parameters after the # of the address. The browser does not send them to a server, so they work on a static site
- */
+/** @returns the parameters after the # of the address. The component renders again when they change */
 export default function useAddress() {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash, () => "")
   return new URLSearchParams(hash.slice(1))
