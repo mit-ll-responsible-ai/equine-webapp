@@ -37,7 +37,7 @@ import packageJson from "@/package.json"
 
 import getClassCounts from "./getClassCounts"
 import GlobalPlot from "./GlobalPlot"
-import { ResultsNotices, StorageText } from "./KeptResults"
+import KeptResults from "./KeptResults"
 
 import styles from "./Dashboard.module.scss"
 import Link from "next/link"
@@ -54,12 +54,10 @@ export default function Dashboard() {
   const hasResults = useAppSelector(({inferenceSettings: {modelName, samples}}) => modelName !== "" && samples.length > 0)
   const isLoading = useKeptResults(hasResults)
 
-  if(!hasResults && isLoading) return <Loading/>
-  if(!hasResults) return <EmptyDashboard/>
   return (
     <div id={styles.dashboard}>
-      <ResultsNotices/>
-      <DashboardContent linkedRun={address.get("run")} linkedSample={address.get("sample")}/>
+      <KeptResults hasResults={hasResults}/>
+      {hasResults ? <DashboardContent linkedRun={address.get("run")} linkedSample={address.get("sample")}/> : isLoading ? <Loading/> : <EmptyDashboard/>}
     </div>
   )
 }
@@ -170,7 +168,7 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
           classConfidenceThreshold={classConfidenceThreshold}
           getUrl={getUrl}
           inDistributionThreshold={inDistributionThreshold}
-          linkProblem={linkedRun === `${runId}` ? undefined : linkedRun === null ? `This link names sample ${linkedSample}, but not its run, so it can mean a sample of another run. Choose the sample in the table of all samples.` : `Sample ${linkedSample} of this link belongs to another run than the results in this browser, which keeps only the latest ones. To see it, remove these results on the page of all samples and upload the JSON file that you downloaded for that run, or analyze its files again and choose the sample in the table. Download these results first if you need them.`}
+          linkProblem={linkedRun === `${runId}` ? undefined : linkedRun === null ? `This link names sample ${linkedSample}, but not its run, so it can mean a sample of another run. Choose the sample in the table of all samples.` : `Sample ${linkedSample} of this link belongs to another run than the results in this browser, which keeps only the latest ones. To see it, remove these results and upload the JSON file that you downloaded for that run, or analyze its files again and choose the sample in the table. Download these results first if you need them.`}
           modelType={modelType}
           number={linkedSample}
           renderPlot={({sample, sampleCondition}) => (
@@ -206,7 +204,6 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
 
             {downloadButton}
           </div>
-          <StorageText/>
         </div>
 
         <div className="box">
@@ -298,7 +295,6 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
       ) : (
         <p>The model {modelName} has no training examples to compare the samples with, so this page does not show the results. Train the model on the training page, which keeps examples in it, and analyze the files again.</p>
       )}
-      <StorageText/>
     </div>
   )
 }

@@ -78,6 +78,8 @@ test("the results are there after a reload, and a link opens its sample", async 
 
   const page = await openDashboard("#run=7&sample=3")
   await waitForText(page, "Unfamiliar: Boot?")
+  expect(page.textContent).toContain("This browser keeps these results")
+  expect(Array.from(page.querySelectorAll("button")).map(b => b.textContent)).toContain("Remove These Results")
   expect(state()).toMatchObject({inputDataType: "Image", isKept: true, modelName: "m.eq", notice: "", runId: 7, samples})
   await waitForText(await openDashboard(), /3 of 3 samples/)
 })
@@ -85,9 +87,11 @@ test("the results are there after a reload, and a link opens its sample", async 
 test("one click removes the results from the browser, and the page says so", async () => {
   await analyze()
   const page = await openDashboard()
-  await waitForText(page, /This browser keeps these results until you remove them.*Everyone who uses this browser/)
+  await waitForText(page, /This browser keeps these results until you remove them.*Everyone who uses it/)
+  page.querySelector("[role=status]")!.setAttribute("data-same", "")
   await click(page, "Remove These Results")
   await waitForText(page, /The results are removed from this browser.*You don't have any data/)
+  expect(page.querySelector("[role=status][data-same]")?.textContent).toContain("The results are removed") //in a region that was there before, so that it is announced
   expect(browser.values.size).toBe(0)
   reload()
   expect((await openDashboard()).textContent).not.toContain("are not in this browser")

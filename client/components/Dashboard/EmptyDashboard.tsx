@@ -10,7 +10,7 @@ import { faHome, faUpload } from '@fortawesome/free-solid-svg-icons'
 import DocumentTitle from "@/components/DocumentTitle"
 import { ClassProbabilitiesType, INPUT_DATA_TYPES, InputDataType, SampleType, rawSampleSchema } from "@/redux/inferenceSettings"
 import { closeModal, showModal } from "@/redux/modal"
-import { useAppDispatch, useAppSelector } from "@/redux/reduxHooks"
+import { useAppDispatch } from "@/redux/reduxHooks"
 
 import useAddress from "@/hooks/useAddress"
 import { useSetResults } from "@/hooks/useSetResults"
@@ -48,7 +48,6 @@ export type DashboardDataType = {
 
 export default function EmptyDashboard() {
   const dispatch = useAppDispatch()
-  const notice = useAppSelector(state => state.inferenceSettings.notice)
   const setResults = useSetResults()
   const linkedSample = useAddress().get("sample")
 
@@ -138,10 +137,7 @@ export default function EmptyDashboard() {
     <div id={styles.emptyDashboard}>
       <DocumentTitle title="Dashboard"/>
       <div>
-        <div className="m-3 mx-auto" style={{maxWidth: "40rem"}}>
-          <div role="status">{notice && <Alert variant="info">{notice}</Alert>}</div>
-          {linkedSample !== null && <Alert variant="warning">This link opens sample {linkedSample} of a run, but this browser has no results. If you downloaded the data of the run, upload the JSON file below to open the sample. If not, analyze the files again and choose the sample in the table.</Alert>}
-        </div>
+        {linkedSample !== null && <Alert className="m-3 mx-auto" style={{maxWidth: "40rem"}} variant="warning">This link opens sample {linkedSample} of a run, but this browser has no results. If you downloaded the data of the run, upload the JSON file below to open the sample. If not, analyze the files again and choose the sample in the table.</Alert>}
         <div><b>You don&apos;t have any data for the dashboard yet. You can:</b></div>
         <br/>
         <div style={{marginBottom: "0.5em"}}>Go to the home page to run the pipeline</div>

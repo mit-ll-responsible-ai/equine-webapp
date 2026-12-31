@@ -72,7 +72,7 @@ test("no verdict has a name before the type of the model is known", async () => 
   summary = () => new Promise<void>(resolve => { send = resolve })
   const page = await render(<Dashboard/>)
   await wait(50)
-  expect(page.textContent).toBe("Loading...")
+  expect(page.textContent).toMatch(/^This browser is storing these results. Remove These ResultsLoading...$/)
   await act(async () => send())
   await vi.waitFor(() => expect(label(page, "Unfamiliar (1)")).toBeDefined())
 })
