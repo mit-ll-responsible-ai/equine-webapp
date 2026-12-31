@@ -10,4 +10,4 @@ def main():
 
     print(f"Starting equine_webapp server on {host}:8080")
     end_on_ctrl_c()
-    serve(app, host=host, port=8080)
+    serve(app, host=host, port=8080, max_request_body_size=16 * 2**30)

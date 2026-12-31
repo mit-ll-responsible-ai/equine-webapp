@@ -15,7 +15,7 @@ def test_other_machines_reach_the_server_only_if_asked(monkeypatch, capsys, argu
     monkeypatch.setattr("equine_webapp.training_processes.end_on_ctrl_c", lambda: served.update(ends_on_ctrl_c=True))
     monkeypatch.setattr("sys.argv", ["equine-webapp", *arguments])
     equine_webapp.main()
-    assert served == {"ends_on_ctrl_c": True, "host": host, "port": 8080}
+    assert served == {"ends_on_ctrl_c": True, "host": host, "max_request_body_size": 16 * 2**30, "port": 8080}
     assert f"{host}:8080" in capsys.readouterr().out
 
 
