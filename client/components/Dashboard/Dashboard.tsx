@@ -11,7 +11,7 @@ import { useAppDispatch, useAppSelector } from "@/redux/reduxHooks"
 import type { SampleType } from "@/redux/inferenceSettings"
 import { showModal } from "@/redux/modal"
 
-import { GetPrototypeSupportEmbeddingsQuery, useGetPrototypeSupportEmbeddingsQuery, useModelSummaryQuery } from "@/graphql/generated"
+import { useGetPrototypeSupportEmbeddingsQuery, useModelSummaryQuery } from "@/graphql/generated"
 
 import ControlBar from "@/components/ControlBar/ControlBar"
 import EmptyDashboard, { DashboardDataType } from "./EmptyDashboard"
@@ -35,6 +35,7 @@ import setLocalStorageItem from "@/utils/localStorage/setLocalStorageItem"
 import packageJson from "@/package.json"
 
 import getClassCounts from "./getClassCounts"
+import GlobalPlot from "./GlobalPlot"
 
 import styles from "./Dashboard.module.scss"
 import Link from "next/link"
@@ -144,7 +145,6 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
   }
   else if(samples.length>0 && prototypeSupportEmbeddings?.getPrototypeSupportEmbeddings.length) {
     const filteredSamples = filteredRows.map(d => d.sample)
-    const filteredSampleConditions = filteredRows.map(d => d.sampleCondition)
 
     if(linkedSample !== null) {
       return (
@@ -256,44 +256,18 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
             Draw Global Scatterplot ({filteredSamples.length} sample(s))
           </Button>
 
-          {isGlobalPlotShown && (() => {
-            //Each local plot has its one or two relevant prototypeSupportEmbeddings.
-            //We need to merge all of them together for the global plot.
-            //This is basically a set merging operation.
-            const mergedPrototypeSupportEmbeddings = Object.values(
-              filteredRows.reduce((acc,d) => {
-                getRelevantPrototypeSupportEmbeddingsForSample(d.sample, d.sampleCondition, prototypeSupportEmbeddings).getPrototypeSupportEmbeddings.forEach(pse => {
-                  acc[pse.label] = pse //add this relevant PSE to the set
-                })
-                return acc
-              }, {} as {[label:string]: GetPrototypeSupportEmbeddingsQuery["getPrototypeSupportEmbeddings"][number]})
-            )
-
-            return (
-              <ScatterUQDataWrapper
-                inDistributionThreshold={inDistributionThreshold}
-                inputDataType={inputDataType}
-                method="umap"
-                modelName={modelName}
-                sampleConditions={filteredSampleConditions}
-                prototypeSupportEmbeddings={{
-                  getPrototypeSupportEmbeddings: mergedPrototypeSupportEmbeddings
-                }}
-                runId={runId}
-                samples={filteredSamples}
-                serverUrl={serverUrl}
-              >
-                {props => (
-                  <ScatterUQ
-                    {...props}
-                    height={800}
-                    modelType={modelType}
-                    thresholds={5}
-                  />
-                )}
-              </ScatterUQDataWrapper>
-            )
-          })()}
+          {isGlobalPlotShown && (
+            <GlobalPlot
+              inDistributionThreshold={inDistributionThreshold}
+              inputDataType={inputDataType}
+              modelName={modelName}
+              modelType={modelType}
+              prototypeSupportEmbeddings={prototypeSupportEmbeddings}
+              rows={globalPlotRows}
+              runId={runId}
+              serverUrl={serverUrl}
+            />
+          )}
         </div>
         
       </div>
