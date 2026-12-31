@@ -18,10 +18,12 @@ const [CONFIDENT, BETWEEN, MARKED] = [makeSample(0.9, 0.1, 0), makeSample(0.4, 0
 const SAMPLES = [CONFIDENT, BETWEEN, MARKED]
 const LABELS = getFilterLabels([CONFIDENT])
 
+const capturing = new Set<Element>() //the element that gets the events of the pressed pointer
 let thresholds: number[] //the class confidence threshold and the outlier tolerance of the page
 beforeEach(() => {
-  Element.prototype.setPointerCapture = vi.fn()
-  Element.prototype.hasPointerCapture = () => true
+  capturing.clear()
+  Element.prototype.setPointerCapture = function() { capturing.add(this) }
+  Element.prototype.hasPointerCapture = function() { return capturing.has(this) }
   thresholds = [70, 95]
 })
 
@@ -46,7 +48,10 @@ const option = (page: Element) => page.querySelector("[role=option]")
 async function press(element: Element, ...keys: string[]) {
   for(const key of keys) await act(async () => element.dispatchEvent(new KeyboardEvent("keydown", {bubbles: true, key})))
 }
-const point = (element: Element, type: string, x: number, y: number) => act(async () => element.dispatchEvent(new MouseEvent(type, {bubbles: true, clientX: x, clientY: y})))
+async function point(element: Element, type: string, x: number, y: number) {
+  await act(async () => element.dispatchEvent(new MouseEvent(type, {bubbles: true, clientX: x, clientY: y})))
+  if(type === "pointerup") capturing.clear()
+}
 const position = (mark: HTMLElement) => [parseFloat(mark.style.left), parseFloat(mark.style.top)] as const
 async function click(page: Element, x: number, y: number) {
   for(const type of ["pointermove", "pointerdown", "pointerup"]) await point(map(page), type, x, y)
@@ -85,8 +90,13 @@ test("a limit on the map and its slider are the same value, with the keyboard an
   expect(values()).toStrictEqual([98, 50])
 
   const [x, y] = position(marks(page)[1]) //a confidence of 60% and an outlier score of 30%
+  await point(confidence, "pointermove", 0, y)
+  expect(values()).toStrictEqual([98, 50])
   await point(confidence, "pointerdown", 0, 0)
   await point(confidence, "pointermove", 0, y)
+  await point(confidence, "pointerup", 0, y)
+  await point(confidence, "pointermove", 0, 0)
+  await point(tolerance, "pointerdown", 0, 0)
   await point(tolerance, "pointermove", x, 0)
   expect(values()).toStrictEqual([30, 60])
   await point(tolerance, "pointermove", 9999, 0)
