@@ -101,10 +101,11 @@ export default function ScatterUQ({
     }
     const names = points.prototypes.map((point, i) => getNamePlace(point, isReplaced(i) ? imageSize/2 : 0, points.samples, svgWidth))
     const prototypes = points.prototypes.filter((_, i) => !isReplaced(i))
-    const inputs = [...points.samples, ...points.trainingExamples.flat()]
+    const examples = points.trainingExamples.flat()
+    const sizes = new Map(imageSize === 0 ? [] : [...points.samples.map(p => [p, imageSize + 8] as const), ...examples.map(p => [p, imageSize] as const)])
     return {
-      allPoints: [...inputs, ...prototypes],
-      images: imageSize > 0 ? chooseImages(inputs, prototypes, names, imageSize) : new Set<Point>(),
+      allPoints: [...points.samples, ...examples, ...prototypes],
+      images: chooseImages(sizes, prototypes, names),
       names,
       prototypes,
     }
@@ -196,7 +197,7 @@ export default function ScatterUQ({
               {points.trainingExamples.map((examples, labelIdx) => (
                 <g key={labelIdx}>
                   {examples.map((point, i) => images.has(point) ? (
-                    <PointImage key={i} {...getMarkProps(point)} color={getClassColor(point.label)} size={imageSize} src={point.imageSrc}/>
+                    <PointImage key={i} {...getMarkProps(point)} color={getClassColor(point.label)} size={images.get(point)!} src={point.imageSrc}/>
                   ) : (
                     <circle
                       key={i}
@@ -224,7 +225,7 @@ export default function ScatterUQ({
 
               <g>
                 {points.samples.map((point, i) => images.has(point) ? (
-                  <PointImage key={i} {...getMarkProps(point)} color="var(--sample)" size={imageSize} src={point.imageSrc}/>
+                  <PointImage key={i} {...getMarkProps(point)} color="var(--sample)" fill={sampleFills[sampleConditions![i]]} size={images.get(point)!} src={point.imageSrc}/>
                 ) : (
                   <circle
                     key={i}
@@ -237,7 +238,7 @@ export default function ScatterUQ({
                 ))}
               </g>
 
-              {rightFocusPoint && <Ring point={rightFocusPoint} radius={images.has(rightFocusPoint) ? imageSize/2 + 3 : 12} rx={images.has(rightFocusPoint) ? 0 : 12}/>}
+              {rightFocusPoint && <Ring imageSize={images.get(rightFocusPoint)} point={rightFocusPoint}/>}
 
               {points.prototypes.map(({label}, i) => (
                 <text key={i} className={styles.className} textAnchor={names[i].textAnchor} x={points.prototypes[i].x} y={names[i].baseline}>{label}</text>
@@ -281,17 +282,19 @@ function getNamePlace({label, x, y}: Point, distance: number, samples: Point[], 
   return {baseline, height: 16, textAnchor, width, x: x + {start: width/2, middle: 0, end: -width/2}[textAnchor], y: baseline - 6} as const
 }
 
-/** A square around a point, or a circle if its corners are as round as its radius */
-const Ring = ({point, radius, rx}: {point: Point, radius: number, rx: number}) => (
-  <rect className={styles.ring} height={2*radius} rx={rx} width={2*radius} x={point.x - radius} y={point.y - radius}/>
-)
+/** A line around the image or the dot of a point */
+const Ring = ({imageSize, point}: {imageSize?: number, point: Point}) => {
+  const radius = imageSize ? imageSize/2 + 3 : 12
+  return <rect className={styles.ring} height={2*radius} rx={imageSize ? 0 : radius} width={2*radius} x={point.x - radius} y={point.y - radius}/>
+}
 
-const FRAME = 3 //pixels
-
-/** The image of a point, in a frame with the color of its dot */
-const PointImage = ({color, cx, cy, size, src, ...events}: {color: string, cx: number, cy: number, onClick: () => void, onMouseEnter: () => void, size: number, src?: string}) => (
-  <g className="point" {...events}>
-    <rect fill="var(--box-background)" height={size - FRAME} stroke={color} strokeWidth={FRAME} width={size - FRAME} x={cx - (size - FRAME)/2} y={cy - (size - FRAME)/2}/>
-    <image height={size - 2*FRAME} href={src} width={size - 2*FRAME} x={cx - size/2 + FRAME} y={cy - size/2 + FRAME}/>
-  </g>
-)
+/** The image of a point, in a frame with the color of its dot. The frame is wider if it has a fill, which it shows between a line and the image */
+const PointImage = ({color, cx, cy, fill, size, src, ...events}: {color: string, cx: number, cy: number, fill?: string, onClick: () => void, onMouseEnter: () => void, size: number, src?: string}) => {
+  const [line, frame] = fill ? [2, 6] : [3, 3] //pixels
+  return (
+    <g className="point" {...events}>
+      <rect fill={fill || "var(--box-background)"} height={size - line} stroke={color} strokeWidth={line} width={size - line} x={cx - (size - line)/2} y={cy - (size - line)/2}/>
+      <image height={size - 2*frame} href={src} width={size - 2*frame} x={cx - size/2 + frame} y={cy - size/2 + frame}/>
+    </g>
+  )
+}

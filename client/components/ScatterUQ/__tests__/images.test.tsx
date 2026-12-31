@@ -22,18 +22,18 @@ test.each([[1, 700], [2, 700], [25, 700], [50, 700], [50, 200]])("%i images hide
   const points = Array.from({length: count}, () => ({x: random(), y: random()}))
   const dots = [{x: random(), y: random()}], names = [{height: 20, width: 80, x: random(), y: random()}]
 
-  const images = chooseImages(points, dots, names, SIZE)
+  const images = chooseImages(new Map(points.map((point, i) => [point, i === 0 ? SIZE + 8 : SIZE])), dots, names)
   expect(count > 2 || images.size === count).toBe(true)
-  points.forEach(point => {
-    const others = [...points, ...dots].filter(other => other !== point).map(other => makeBox(other, images.has(other) ? SIZE : DOT_SIZE))
-    expect([...others, ...names].every(other => isApart(makeBox(point, SIZE), other))).toBe(images.has(point))
+  points.forEach((point, i) => {
+    const others = [...points, ...dots].filter(other => other !== point).map(other => makeBox(other, images.get(other as typeof point) || DOT_SIZE))
+    expect([...others, ...names].every(other => isApart(makeBox(point, i === 0 ? SIZE + 8 : SIZE), other))).toBe(images.has(point))
   })
 })
 
 test("the first of two points that are close together gets its image", () => {
   const [sample, example] = [{x: 100, y: 100}, {x: 110 + SIZE/2, y: 100}]
-  expect(chooseImages([sample, example], [], [], SIZE)).toStrictEqual(new Set([sample]))
-  expect(chooseImages([example, sample], [], [], SIZE)).toStrictEqual(new Set([example]))
+  expect(chooseImages(new Map([[sample, SIZE], [example, SIZE]]), [], [])).toStrictEqual(new Map([[sample, SIZE]]))
+  expect(chooseImages(new Map([[example, SIZE], [sample, SIZE]]), [], [])).toStrictEqual(new Map([[example, SIZE]]))
 })
 
 test.each([[340, 28], [1340, 40]])("a plot in a container of %i px has room for images of %i px at its edges", (containerWidth, imageSize) => {
@@ -45,10 +45,10 @@ test.each([[340, 28], [1340, 40]])("a plot in a container of %i px has room for 
 
 const makeSample = (dataIndex: number): SampleType => ({classProbabilities: {Boot: 0.6, Bag: 0.4}, coordinates: [0], inputData: {dataIndex}, ood: 0})
 /** Render a plot of two classes with two training examples each, of which the last two are close together */
-const renderPlot = (samples: SampleType[], inputDataType: ScatterUQDataProps["inputDataType"] = "Image") => render(<ScatterUQ
+const renderPlot = (samples: SampleType[], inputDataType: ScatterUQDataProps["inputDataType"] = "Image", condition = SAMPLE_CONDITIONS.CLASS_CONFUSION) => render(<ScatterUQ
   continuity={1} getInferenceSampleImageSrc={i => `/sample/${i}`} getInferenceSampleTabularData={i => ({queryKey: ["sample", {i}], queryFn: async () => ({columnHeaders: [], featureData: []})})}
   getSupportExampleImageSrc={i => `/example/${i}`} getSupportExampleTabularData={i => ({queryKey: ["example", {i}], queryFn: async () => ({columnHeaders: [], featureData: []})})}
-  inputDataType={inputDataType} sampleConditions={samples.map(() => SAMPLE_CONDITIONS.CLASS_CONFUSION)} samples={samples} srho={1} stress={0} trustworthiness={1}
+  inputDataType={inputDataType} sampleConditions={samples.map(() => condition)} samples={samples} srho={1} stress={0} trustworthiness={1}
   prototypeSupportEmbeddings={{getPrototypeSupportEmbeddings: ["Boot", "Bag"].map((label, i) => ({label, prototype: [], trainingExamples: [0, 1].map(j => ({coordinates: [2*i + j + 1], inputData: {dataIndex: 2*i + j}, labels: [], ood: 0}))}))}}
   structuredEmbeddings={{
     labels: [
@@ -85,6 +85,22 @@ test.each([1, 9])("the only training example of a class has an image in place of
   const names = Array.from(page.querySelectorAll("svg text[class*=className]"))
   expect(names.length).toBe(2)
   names.forEach(name => expect(+name.getAttribute("y")!).toBeGreaterThan(14)) //below the top of the plot
+})
+
+test.each([
+  [SAMPLE_CONDITIONS.IN_DISTRO_CONFIDENT, "var(--sample)"], [SAMPLE_CONDITIONS.CLASS_CONFUSION, "linearGradient"], [SAMPLE_CONDITIONS.OOD, "var(--box-background)"],
+])("the frame of a sample with the verdict %s has the fill of its dot", async (condition, expected) => {
+  const getFill = (page: Element, mark: Element) => {
+    const fill = mark.getAttribute("fill")!
+    return fill.startsWith("url(#") ? page.querySelector(`[id="${fill.slice(5, -1)}"]`)!.tagName : fill
+  }
+  const table = await renderPlot([makeSample(7)], "Tabular", condition)
+  expect(getFill(table, table.querySelector("circle[class*=inference]")!)).toBe(expected)
+  const page = await renderPlot([makeSample(7)], "Image", condition)
+  const image = page.querySelector("image[href='/sample/7']")!, frame = image.parentElement!.querySelector("rect")!
+  expect(getFill(page, frame)).toBe(expected)
+  const [frameWidth, lineWidth, imageWidth] = [[frame, "width"], [frame, "stroke-width"], [image, "width"]].map(([mark, name]) => +(mark as Element).getAttribute(name as string)!)
+  expect((frameWidth - lineWidth - imageWidth)/2).toBeGreaterThanOrEqual(4) //the fill between the line and the image
 })
 
 test("a prototype that is apart from the only training example of its class keeps its dot", async () => {
