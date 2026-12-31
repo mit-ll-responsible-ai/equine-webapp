@@ -43,6 +43,7 @@ test("each measurement of the sample is beside its range in each class, the ones
   expect(page.textContent).toContain("2 of the 4 measurements are outside the range of the 3 cat examples in the plot.")
   expect(page.textContent).toContain("1 of the 4 measurements is outside the range of the 2 dog examples in the plot.")
   expect(page.textContent).toContain("not the reason for the verdict")
+  expect(Array.from(page.querySelectorAll("table, table *:not(b, b *)")).map(e => e.getAttribute("role"))).not.toContain(null)
 })
 
 test("a single example of a class has a value instead of a range", async () => {

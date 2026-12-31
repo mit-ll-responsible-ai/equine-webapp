@@ -45,21 +45,21 @@ export default memo(function Measurements({getInferenceSampleTabularData, getSup
         })}
         {rows.some(({ranges}) => ranges.some(({side}) => side)) && "The ones outside come first. "}This compares only the data: it is not the reason for the verdict, and the training data can have more examples than the plot.
       </p>
-      <table aria-labelledby={id} className={styles.measurements}>
-        <thead>
-          <tr>
-            <th scope="col">Measurement</th>
-            <th scope="col">This sample</th>
-            {names.map((name, i) => <th key={name} scope="col">{examplesOfClasses[i].length === 1 ? `The ${name}` : `Range of ${name}`}</th>)}
+      <table aria-labelledby={id} className={styles.measurements} role="table">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">Measurement</th>
+            <th role="columnheader" scope="col">This sample</th>
+            {names.map((name, i) => <th key={name} role="columnheader" scope="col">{examplesOfClasses[i].length === 1 ? `The ${name}` : `Range of ${name}`}</th>)}
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {rows.map(({name, ranges, value}, i) => (
-            <tr key={i}>
-              <th scope="row">{name}</th>
-              <td><b>{value}</b></td>
+            <tr key={i} role="row">
+              <th role="rowheader" scope="row">{name}</th>
+              <td role="cell"><b>{value}</b></td>
               {ranges.map(({side, text}, j) => (
-                <td key={j} data-name={classes[j].label}>{text}{side && <b> <span aria-hidden>{side === "above" ? "▲" : "▼"}</span> sample is {side}</b>}</td>
+                <td key={j} data-name={classes[j].label} role="cell">{text}{side && <b> <span aria-hidden>{side === "above" ? "▲" : "▼"}</span> sample is {side}</b>}</td>
               ))}
             </tr>
           ))}
