@@ -8,6 +8,7 @@ import { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition"
 import getOutlierScoreText from "@/utils/getOutlierScoreText"
 import { render } from "@/utils/__tests__/render"
 
+import HowToReadPlots from "../HowToReadPlots"
 import ScatterUQ from "../ScatterUQ"
 import ScatterUQDataWrapper, { restructureVectors } from "../ScatterUQDataWrapper"
 import { SampleConditionText } from "../SampleConditionText"
@@ -84,6 +85,17 @@ test.each([["umap", true], [undefined, false]])("a plot made with %s says that t
   )
   await vi.waitFor(() => expect(page.textContent).toContain("plot"))
   expect(page.textContent?.includes("distances between groups are not reliable")).toBe(expected)
+})
+
+test("the help names the method that makes the plot of a sample", async () => {
+  const fetch = vi.fn(async () => new Response(JSON.stringify({data: {dimensionalityReduction: {embeddings: [[0, 0]]}}})))
+  vi.stubGlobal("fetch", fetch)
+  const page = await render(<>
+    <HowToReadPlots/>
+    <ScatterUQDataWrapper inputDataType="Image" modelName="m.eq" prototypeSupportEmbeddings={{getPrototypeSupportEmbeddings: [{label: "Boot", prototype: [0], trainingExamples: []}]}} runId={1} serverUrl="">{() => null}</ScatterUQDataWrapper>
+  </>)
+  expect(fetch).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({body: expect.stringContaining('"method":"pca"')}))
+  expect(page.textContent).toContain("with PCA (principal component analysis)")
 })
 
 test.each([0, 95])("the shading follows the outlier scores if all samples reach a tolerance of %d", inDistributionThreshold => {
