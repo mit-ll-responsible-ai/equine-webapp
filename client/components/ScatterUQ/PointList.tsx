@@ -30,8 +30,8 @@ export default function PointList({onChoose, onEnter, point, points}: Props) {
   }
 
   return (
-    <div aria-activedescendant={point && id} aria-label="Points of the plot from left to right" className={styles.pointList} onKeyDown={onKeyDown} role="listbox" tabIndex={0}>
-      {point && <span key={index} aria-posinset={index + 1} aria-selected aria-setsize={sorted.length} className="visually-hidden" id={id} role="option">{point.name}</span>}
+    <div aria-activedescendant={point && `${id}-${index}`} aria-label="Points of the plot from left to right" className={styles.pointList} onKeyDown={onKeyDown} role="listbox" tabIndex={0}>
+      {point && <span key={index} aria-posinset={index + 1} aria-selected aria-setsize={sorted.length} className="visually-hidden" id={`${id}-${index}`} role="option">{point.name}</span>}
     </div>
   )
 }

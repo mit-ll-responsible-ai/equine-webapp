@@ -39,11 +39,13 @@ test("the arrow keys show each point in the second panel, from left to right", a
   expect(page.querySelector<HTMLElement>("[role=listbox]")!.tabIndex).toBe(0)
   expect(panels(page)).toStrictEqual(["/sample/7", "/example/0"])
   expect(option(page)).toStrictEqual(["Training example of Boot", "1", "7"])
-  const shown = []
+  const shown = [], optionIds = []
   for(const key of ["ArrowRight", "ArrowDown", "ArrowRight", "End", "ArrowRight", "ArrowUp", "ArrowLeft", "Home", "ArrowLeft"]) {
     await press(page, key)
     shown.push(panels(page)[1])
+    optionIds.push(page.querySelector("[role=listbox]")!.getAttribute("aria-activedescendant"))
   }
+  expect(new Set(optionIds).size).toBe(new Set(shown).size)
   expect(shown).toStrictEqual(["Boot", "/sample/7", "/example/1", "/example/3", "/example/3", "Bag", "/example/2", "/example/0", "/example/0"])
   await press(page, "Enter")
   await press(page, "Tab")
