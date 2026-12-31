@@ -33,7 +33,7 @@ export default function getPoints({
   structuredEmbeddings,
 }: Args) {
   const labels = prototypeSupportEmbeddings.getPrototypeSupportEmbeddings
-  const isImage = inputDataType === "Image"
+  const isImage = inputDataType === "Image" || inputDataType === "Video"
   const getPixels = ({x, y}: Coordinate2DType) => ({x: scaleX(x), y: scaleY(y)})
 
   return {

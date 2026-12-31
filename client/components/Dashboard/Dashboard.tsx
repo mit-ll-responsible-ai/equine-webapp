@@ -250,6 +250,12 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
           inDistributionThreshold={inDistributionThreshold}
           modelType={modelType}
           numSamples={samples.length}
+          renderInput={inputDataType === "Tabular" ? undefined : ({inputData}) => (
+            <div className="align-items-center d-flex fw-normal gap-2 small text-break">
+              {inputDataType !== "Sound" && <img alt="" height={48} loading="lazy" src={`${serverUrl}${ROUTES.API_INFERENCE_IMAGE}/${runId}/${inputData.dataIndex}`}/>}
+              {inputData.file}
+            </div>
+          )}
         />
 
         <div className="box">

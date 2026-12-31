@@ -299,8 +299,10 @@ def test_the_app_shows_what_the_encoder_read(client, tmp_path):
     upload(client, "uploadFile", "one.mp4", make_video(0))
     run = post_graphql(client, RUN, files=["one.mp4"])["data"]["runInference"]["runId"]
     for kind, name in (("inference", run), ("support", "trained")):
-        levels = [Image.open(io.BytesIO(client.get(f"/api/render-image/{kind}/{name}/0{query}").data)).getpixel((16, 16))[0] for query in ("?frame=0", "", "?frame=15")]
-        assert levels == sorted(set(levels)), levels # the frames get brighter, and the one in the middle comes without a number
+        middle, all_frames = (Image.open(io.BytesIO(client.get(f"/api/render-image/{kind}/{name}/0{query}").data)) for query in ("", "?frame=all"))
+        assert all_frames.size == (4 * 32, 4 * 32)
+        levels = [all_frames.getpixel((32 * column + 16, 32 * row + 16))[0] for row in range(4) for column in range(4)]
+        assert levels == sorted(set(levels)) and middle.getpixel((16, 16))[0] == levels[8] # the frames get brighter
 
     write_encoder(tmp_path / "sound", "wav2vec2")
     upload_encoder(client, tmp_path / "sound", "ears")

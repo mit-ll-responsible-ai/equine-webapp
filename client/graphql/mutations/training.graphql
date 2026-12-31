@@ -2,8 +2,10 @@
 # SPDX-License-Identifier: MIT
 mutation StartTraining(
   $activation: String!,
+  $encoder: String,
   $episodes: Int,
   $hiddenSizes: [Int!]!,
+  $inputType: InputType!,
   $newModelName: String!,
   $sampleFilenames: [String!]!,
   $trainModelType: String!,
@@ -12,8 +14,10 @@ mutation StartTraining(
 ) {
   startTraining(
     activation: $activation,
+    encoder: $encoder,
     episodes: $episodes,
     hiddenSizes: $hiddenSizes,
+    inputType: $inputType,
     newModelName: $newModelName,
     sampleFilenames: $sampleFilenames,
     trainModelType: $trainModelType,

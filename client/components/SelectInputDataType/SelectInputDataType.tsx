@@ -4,7 +4,7 @@ import React from 'react'
 
 import Form from 'react-bootstrap/Form'
 
-import { INPUT_DATA_TYPES, InputDataType, setSelectedInputDataType } from '@/redux/inferenceSettings'
+import { InputDataType, setSelectedInputDataType } from '@/redux/inferenceSettings'
 import { useAppDispatch, useAppSelector } from '@/redux/reduxHooks'
 
 export default function SelectInputDataType({
@@ -23,9 +23,8 @@ export default function SelectInputDataType({
           setSelectedInputDataType(e.target.value as InputDataType)
         )
       }>
-        {INPUT_DATA_TYPES.map(t => 
-          <option key={t} value={t}>{t}</option>
-        )}
+        <option value="Tabular">Tabular</option>
+        <option value="Image">Image</option>
       </Form.Select>
     </Form.Group>
   )

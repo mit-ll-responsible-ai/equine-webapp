@@ -20,7 +20,7 @@ import { useSetResults } from "@/hooks/useSetResults"
 import { ROUTES } from "@/utils/routes"
 import uploadModelAndSampleFiles from "@/utils/uploadModelAndSampleFiles"
 
-import { RunInferenceDocument, RunInferenceMutation, RunInferenceMutationVariables } from "@/graphql/generated"
+import { InputType, RunInferenceDocument, RunInferenceMutation, RunInferenceMutationVariables, useModelSummaryQuery } from "@/graphql/generated"
 import graphqlMultipartFormFetcher from "@/utils/graphqlMultipartFormFetcher"
 
 import SelectInputDataType from "@/components/SelectInputDataType/SelectInputDataType"
@@ -29,6 +29,14 @@ import UploadSampleFiles from "@/components/UploadSampleFiles/UploadSampleFiles"
 
 import styles from "./SettingsForm.module.scss"
 
+
+//what to upload for a model that reads these
+const FILES_OF_INPUTS = {
+  [InputType.Picture]: "pictures",
+  [InputType.Sound]: "recordings",
+  [InputType.Table]: "tables",
+  [InputType.Video]: "videos",
+}
 
 export default function SettingsForm() {
   const router = useRouter()
@@ -41,6 +49,9 @@ export default function SettingsForm() {
   const [uploadModelFile, setUploadModelFile] = useState<File | null>(null)
   const [modelSelection, setModelSelection] = useState<string>(modelName)//preset the dropdown to the value from redux
   const [sampleFiles, setSampleFiles] = useState<File[]>([])
+
+  const isOnServer = modelSelection !== "" && modelSelection !== CUSTOM_MODEL_VALUE
+  const inputType = useModelSummaryQuery({modelName: modelSelection}, {enabled: isOnServer, retry: false}).data?.modelSummary?.inputType
 
   const {mutate:runPipeline, isLoading: runPipelineIsLoading} = useMutation({
     mutationFn: async () => {
@@ -137,7 +148,7 @@ export default function SettingsForm() {
 
           <hr/>
 
-          <SelectInputDataType/>
+          {inputType ? <p className="mb-0">2) This model reads {FILES_OF_INPUTS[inputType]}. Select the files themselves, or .zip files of them.</p> : <SelectInputDataType/>}
 
           <hr/>
           

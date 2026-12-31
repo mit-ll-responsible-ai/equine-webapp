@@ -71,7 +71,7 @@ export default function ScatterUQ({
     containerWidth,
     height,
     (domainX[1]-domainX[0]) / (domainY[1]-domainY[0]),
-    isOneSample && inputDataType === "Image",
+    isOneSample && (inputDataType === "Image" || inputDataType === "Video"),
   )
 
   /* Scales, Points */

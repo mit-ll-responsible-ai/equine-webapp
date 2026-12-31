@@ -18,8 +18,12 @@ import getOutlierScoreText from "@/utils/getOutlierScoreText"
 import setDocumentTitle from "@/utils/setDocumentTitle"
 import { GraphqlError } from "@/utils/graphqlFetcher"
 import { ROUTES } from "@/utils/routes"
+import { InputType, useEncodersQuery } from "@/graphql/generated"
 
 import ElapsedTime from "./ElapsedTime"
+import LabeledDataFormat, { INPUTS } from "./LabeledDataFormat"
+import MediaClasses, { useMediaDescription } from "./MediaClasses"
+import SelectEncoder, { OWN_ENCODER } from "./SelectEncoder"
 import { useTraining } from "./TrainingProvider"
 import TrainingSuccess from "./TrainingSuccess"
 import UploadSampleFiles from "@/components/UploadSampleFiles/UploadSampleFiles"
@@ -32,6 +36,7 @@ const MAX_INT = 2147483647 //the largest number that the server reads
 
 //ids of the fields that explain what the server refuses, by the argument of the training request
 const FIELDS_OF_ARGUMENTS: {[argument: string]: string} = {
+  encoder: "encoder",
   hiddenSizes: "hiddenSizes",
   newModelName: "newModelName",
   sampleFilenames: "loadSampleFiles",
@@ -39,7 +44,7 @@ const FIELDS_OF_ARGUMENTS: {[argument: string]: string} = {
 
 const Training = () => {
   const {changeForm, error, form, isTraining, isUploading, request, showPage, startTraining, trainAnother, trainedModel} = useTraining()
-  const {activation, embOutDim, embOutDimAutoDetect, episodes, hiddenSizesText, newModelName, sampleFiles, supportSize, trainModelType} = form
+  const {activation, embOutDim, embOutDimAutoDetect, episodes, hiddenSizesText, inputType, newModelName, sampleFiles, supportSize, trainModelType} = form
   useEffect(showPage, [showPage])
 
   /* State for UI */
@@ -55,11 +60,18 @@ const Training = () => {
   const hiddenSizes = hiddenSizesText.trim()==="" ? [] : hiddenSizesText.split(",").map(size => Number(size))
   const hiddenSizesError = hiddenSizes.length <= 64 && hiddenSizes.every(size => Number.isInteger(size) && size > 0 && size <= MAX_INT) ? "" : `Hidden Layer Sizes must be at most 64 whole numbers from 1 to ${MAX_INT}, separated by commas`
 
+  /* Pictures, videos and sound */
+  const isTable = inputType===InputType.Table
+  const {data: encodersData, error: encodersError} = useEncodersQuery()
+  const encoders = encodersData?.encoders.filter(({inputTypes}) => inputTypes.includes(inputType)) ?? []
+  const encoder = form.encoder || encoders.find(({name}) => name.includes("/"))?.name || OWN_ENCODER
+  const {description, error: mediaError, isReading} = useMediaDescription(inputType, sampleFiles)
+
   /* Misc */
   useEffect(() => setDocumentTitle("Training"), []) //set the document title
 
   const {canStartTraining, buttonText} = (() => {
-    if(newModelNameError || episodesError || supportSizeError || embOutDimError || hiddenSizesError) {
+    if(newModelNameError || episodesError || supportSizeError || (isTable && (embOutDimError || hiddenSizesError)) || (!isTable && mediaError)) {
       return {
         canStartTraining: false,
         buttonText: "Correct the Errors Above",
@@ -69,6 +81,12 @@ const Training = () => {
       return {
         canStartTraining: false,
         buttonText: "Upload Labeled Data Files",
+      }
+    }
+    else if(!isTable && (encoder===OWN_ENCODER || !description || description.classes.length < 2)) {
+      return {
+        canStartTraining: false,
+        buttonText: encoder===OWN_ENCODER ? "Upload Your Encoder" : isReading ? "Reading the Files..." : "Upload Examples of at Least 2 Classes",
       }
     }
     return {
@@ -82,10 +100,12 @@ const Training = () => {
     start: Date.now(),
     variables: {
       activation,
+      encoder: isTable ? undefined : encoder,
       episodes: episodes==="" ? undefined : Number(episodes),
       hiddenSizes,
+      inputType,
       newModelName,
-      embOutDim: embOutDimAutoDetect ? 0 : Number(embOutDim),
+      embOutDim: isTable && !embOutDimAutoDetect ? Number(embOutDim) : 0,
       sampleFilenames: sampleFiles.map(s => s.name),
       supportSize: supportSize==="" ? undefined : Number(supportSize),
       trainModelType,
@@ -118,6 +138,26 @@ const Training = () => {
         <h1 id="trainingTitle">Train an EQUI(NE)² Model</h1>
         <br/>
         <Container as="fieldset" aria-labelledby="trainingTitle" disabled={isTraining}>
+          <Form.Group controlId="inputType">
+            <Form.Label>What Should the Model Learn From?</Form.Label>
+            <Form.Select value={inputType} onChange={e => {
+              const inputType = e.target.value as InputType
+              changeForm({encoder: "", inputType, sampleFiles: [], trainModelType: inputType===InputType.Table ? "EquineProtonet" : "EquineGP"})
+            }}>
+              {[InputType.Table, InputType.Picture, InputType.Video, InputType.Sound].map(type => <option key={type} value={type}>{INPUTS[type].option}</option>)}
+            </Form.Select>
+          </Form.Group>
+          <br/>
+          {!isTable && <>
+            <SelectEncoder
+              encoder={encoder}
+              encoders={encoders}
+              error={getRefusal("encoder") || (encodersError as Error | null)?.message}
+              inputType={inputType}
+              setEncoder={encoder => changeForm({encoder})}
+            />
+            <br/>
+          </>}
           <Row>
             <Col sm={12} lg={6}>
               <Form.Group controlId="newModelName">
@@ -149,7 +189,7 @@ const Training = () => {
                 <Form.Text id="supportSizeHelp">The model keeps this many training examples of each class. The plots show them, and their average is the prototype of the class.</Form.Text>
               </Form.Group>
               <br/>
-              <Form.Group controlId="embOutDim">
+              {isTable && <Form.Group controlId="embOutDim">
                 <Form.Label>Embedding Output Dimension</Form.Label>
                 <br/>
                 <div style={{display: "flex", justifyContent: "space-between", alignItems: "center"}}>
@@ -164,12 +204,13 @@ const Training = () => {
                   )}
                 </div>
                 <Form.Text id="embOutDimHelp">This is the number of deep features from the feature embedding. You can let the server choose it from the number of classes or set a custom value. Documentation is <a href={trainModelType==="EquineGP"?"https://mit-ll-responsible-ai.github.io/equine/reference/equine/equine_gp/":"https://mit-ll-responsible-ai.github.io/equine/reference/equine/equine_protonet/"} target="_blank">here</a>.</Form.Text>
-              </Form.Group>
+              </Form.Group>}
             </Col>
           </Row>
 
           <hr/>
 
+          {isTable && <>
           <Row>
             <Col sm={12} lg={6}>
               <Form.Group controlId="hiddenSizes">
@@ -189,17 +230,25 @@ const Training = () => {
               </Form.Group>
             </Col>
           </Row>
+          </>}
 
           <br/>
 
           <FormLabel>Upload Labeled Data Files</FormLabel>
-          <p>A .csv file needs headings, and one column with the heading &quot;label&quot; or &quot;labels&quot; that holds the class of each row as a whole number. All other columns must hold numbers. Give them similar scales before you upload the file: the server does not rescale them, and a column with much larger numbers than the others can make the model much less accurate.</p>
+          <p>
+            <LabeledDataFormat inputType={inputType}/>
+            {isTable && " Give them similar scales before you upload the file: the server does not rescale them, and a column with much larger numbers than the others can make the model much less accurate."}
+          </p>
           <UploadSampleFiles
-            error={getRefusal("loadSampleFiles")}
+            error={getRefusal("loadSampleFiles") || (isTable ? "" : mediaError?.message)}
             sampleFiles={sampleFiles}
             setSampleFiles={sampleFiles => changeForm({sampleFiles})}
             title="Upload Labeled Data"
           />
+          {!isTable && <div className="mt-2" role="status">
+            {isReading && <p><Spinner aria-hidden size="sm"/> Uploading and reading the files...</p>}
+            {description && <MediaClasses description={description} inputType={inputType}/>}
+          </div>}
 
           <hr/>
         </Container>

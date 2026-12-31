@@ -50,7 +50,7 @@ export default function SamplePage({getUrl, linkProblem, number, renderPlot, row
       </nav>
 
       <TopHeading>Sample {number}</TopHeading>
-      <p>{index < 0 ? "Not in the table, because of the filters or your choice on the map." : `${index + 1} of ${table.rows.length} in the table, ${table.sortingText}.`}</p>
+      <p>{index < 0 ? "Not in the table, because of the filters or your choice on the map." : `${index + 1} of ${table.rows.length} in the table, ${table.sortingText}.`}{row.sample.inputData.file && ` From the file ${row.sample.inputData.file}.`}</p>
       <SampleConditionText {...props} condition={row.sampleCondition} sample={row.sample}/>
       <HowToReadPlots/>
       {renderPlot(row)}

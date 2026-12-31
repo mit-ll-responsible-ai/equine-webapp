@@ -4,7 +4,7 @@
 import type { InputData } from "@/graphql/generated"
 import { createSlice, PayloadAction } from '@reduxjs/toolkit'
 
-export const INPUT_DATA_TYPES = ["Tabular", "Image"] as const
+export const INPUT_DATA_TYPES = ["Tabular", "Image", "Video", "Sound"] as const
 export type InputDataType = typeof INPUT_DATA_TYPES[number]
 
 //what an analysis gives, or an uploaded file. A change of this type needs a new FORMAT in utils/keptResults.ts

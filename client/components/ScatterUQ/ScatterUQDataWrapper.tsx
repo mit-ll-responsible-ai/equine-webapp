@@ -64,14 +64,14 @@ export default function ScatterUQDataWrapper({
   else if (dimRedQueryData && prototypeSupportEmbeddings && structuredEmbeddings.labels.length > 0) {
     const childProps:ScatterUQDataProps = {
       continuity: dimRedQueryData.dimensionalityReduction.continuity,
-      getInferenceSampleImageSrc: (dataIndex: number) => `${serverUrl}${ROUTES.API_INFERENCE_IMAGE}/${runId}/${dataIndex}`,
+      getInferenceSampleImageSrc: (dataIndex: number) => `${serverUrl}${inputDataType==="Sound" ? ROUTES.API_INFERENCE_SOUND : ROUTES.API_INFERENCE_IMAGE}/${runId}/${dataIndex}`,
       getInferenceSampleTabularData: (dataIndex: number) => ({
         queryKey: ["RenderInferenceFeatureData", {dataIndex, modelName, runId}],
         queryFn: async () => (await fetcher<RenderInferenceFeatureDataQuery, RenderInferenceFeatureDataQueryVariables>(
           RenderInferenceFeatureDataDocument, {dataIndex, modelName, runId}
         )()).renderInferenceFeatureData,
       }),
-      getSupportExampleImageSrc: (dataIndex: number) => `${serverUrl}${ROUTES.API_SUPPORT_IMAGE}/${encodeURIComponent(modelName)}/${dataIndex}`,
+      getSupportExampleImageSrc: (dataIndex: number) => `${serverUrl}${inputDataType==="Sound" ? ROUTES.API_SUPPORT_SOUND : ROUTES.API_SUPPORT_IMAGE}/${encodeURIComponent(modelName)}/${dataIndex}`,
       getSupportExampleTabularData: (dataIndex: number) => ({
         queryKey: ["RenderSupportFeatureData", {dataIndex, modelName}],
         queryFn: async () => (await fetcher<RenderSupportFeatureDataQuery, RenderSupportFeatureDataQueryVariables>(

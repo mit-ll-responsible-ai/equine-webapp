@@ -25,6 +25,7 @@ type Props = ReturnType<typeof useSampleTable> & {
   getUrl: (sample: SampleType) => string, //the address of a sample
   inDistributionThreshold: number,
   modelType?: string,
+  renderInput?: (sample: SampleType) => React.ReactNode, //shows a sample below its number
   numSamples: number, //also counts the samples that the table does not show
 }
 
@@ -38,6 +39,7 @@ export default function SamplesTable({
   modelType,
   numSamples,
   placeRef,
+  renderInput,
   rows,
   setLimit,
   setSorting,
@@ -114,7 +116,7 @@ export default function SamplesTable({
             const runnerUp = getRunnerUp(sample)
             return (
               <tr key={number} role="row">
-                <th role="rowheader" scope="row"><Link href={getUrl(sample)} id={`sample-${number}`} prefetch={false}>Sample {number}</Link></th>
+                <th role="rowheader" scope="row"><Link href={getUrl(sample)} id={`sample-${number}`} prefetch={false}>Sample {number}</Link>{renderInput?.(sample)}</th>
                 <td role="cell"><Verdict condition={sampleCondition} modelType={modelType}/></td>
                 <td role="cell" data-name="Most likely class">{label}</td>
                 <td role="cell" data-name="Confidence">{formatPercent(sample.classProbabilities[label], classConfidenceThreshold)}</td>
