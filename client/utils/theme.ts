@@ -16,7 +16,7 @@ export function getStoredTheme(): Theme {
   return isIn(THEMES, stored) ? stored : "system"
 }
 
-/** Gives the page its colors before the browser draws it. It runs in the head of the page, where the code of the app is not loaded yet */
+/** Gives the page its colors before the browser draws it. It runs in the head of the page */
 export const THEME_SCRIPT = `(() => {
   let stored
   try { stored = localStorage.getItem("${LOCAL_STORAGE_KEYS.darkMode}") } catch {}

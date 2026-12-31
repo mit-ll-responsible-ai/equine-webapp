@@ -115,7 +115,7 @@ function ModelsPage() {
         {/* btn-check hides the input and shows its focus on the label after it */}
         <input id="loadEquineModelFile" className="btn-check" type="file" accept=".eq" disabled={isUploading} onChange={e => {
           if(e.target.files?.[0]) uploadModel(e.target.files[0])
-          e.target.value = "" //the user can choose the same file again
+          e.target.value = "" //clear the choice of the user
         }}/>
         <label htmlFor="loadEquineModelFile" className="btn btn-primary">{isUploading ? "Uploading..." : <>Upload My Own EQUI(NE)² Model <FontAwesomeIcon icon={faUpload}/></>}</label>
         <Link className="btn btn-secondary" href={ROUTES.TRAINING}>Train a New Model</Link>
