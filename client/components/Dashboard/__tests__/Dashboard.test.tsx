@@ -109,15 +109,20 @@ async function uploadSamples(samples: object[]) {
 }
 
 test("an uploaded sample without classes is refused with a way to repair the file", async () => {
-  await uploadSamples([CONFIDENT, {...MARKED, classProbabilities: {}}])
-  await vi.waitFor(() => expect(store.getState().modal.body).toBe("Sample 2 of the uploaded file has no class probabilities. Download the data again from the dashboard, or delete this sample from the file."))
+  await uploadSamples([CONFIDENT, {...MARKED, classProbabilities: {}, inputData: {dataIndex: 4}}])
+  await vi.waitFor(() => expect(store.getState().modal.body).toBe("Sample 5 of the uploaded file has no class probabilities. Download the data again from the dashboard, or delete this sample from the file."))
+})
+
+test("an uploaded file whose samples have no place in the analyzed files is refused", async () => {
+  await uploadSamples([CONFIDENT, {...MARKED, inputData: undefined}])
+  await vi.waitFor(() => expect(store.getState().modal.body).toContain("/samples/1 must have required property 'inputData'"))
 })
 
 test("the warning about scores that do not add up names the sample like the table", async () => {
-  await uploadSamples([CONFIDENT, {...BETWEEN, classProbabilities: {Boot: 0.4, Bag: 0.3}}])
+  await uploadSamples([CONFIDENT, {...BETWEEN, classProbabilities: {Boot: 0.4, Bag: 0.3}, inputData: {dataIndex: 4}}]) //a file without the samples 2 to 4
   await vi.waitFor(() => expect(store.getState().modal.header).toContain("Invalid Prediction Scores"))
   const cells = (await render(<>{store.getState().modal.body}</>)).querySelectorAll("th, td")
-  expect(Array.from(cells).map(cell => cell.textContent)).toStrictEqual(["Sample", "Sum of Class Confidence Scores", "2", "0.7"])
+  expect(Array.from(cells).map(cell => cell.textContent)).toStrictEqual(["Sample", "Sum of Class Confidence Scores", "5", "0.7"])
 })
 
 test("the filters stay when a threshold changes", async () => {

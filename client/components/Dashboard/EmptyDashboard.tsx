@@ -17,6 +17,7 @@ import { useProcessAndSetSamples } from "@/hooks/useProcessAndSetSamples"
 import packageJson from "@/package.json"
 import ajvValidate from "@/utils/ajvValidate"
 import { ROUTES } from "@/utils/routes"
+import getSampleNumber from "@/utils/getSampleNumber"
 
 import styles from "./Dashboard.module.scss"
 
@@ -62,12 +63,12 @@ export default function EmptyDashboard() {
             const data = JSON.parse(evt.target.result) as DashboardDataType //try to JSON parse the string
 
             ajvValidate([rawSampleSchema,dashboardDataSchema],data,"The uploaded file has an invalid schema.")
-            const indexWithoutClasses = data.samples.findIndex(s => Object.keys(s.classProbabilities).length === 0)
+            const sampleWithoutClasses = data.samples.find(s => Object.keys(s.classProbabilities).length === 0)
             if(data.samples.length === 0) {
               throw new Error("The uploaded file has no data")
             }
-            else if(indexWithoutClasses >= 0) {
-              throw new Error(`Sample ${indexWithoutClasses + 1} of the uploaded file has no class probabilities. Download the data again from the dashboard, or delete this sample from the file.`)
+            else if(sampleWithoutClasses) {
+              throw new Error(`Sample ${getSampleNumber(sampleWithoutClasses)} of the uploaded file has no class probabilities. Download the data again from the dashboard, or delete this sample from the file.`)
             }
             else { //parsed data successfully
               if(data.version !== packageJson.version) {

@@ -44,10 +44,15 @@ export const rawSampleSchema = { //TODO
         type: "number", minimum: 0, maximum: 1
       }
     },
+    inputData: {
+      type: "object",
+      properties: { dataIndex: { type: "integer", minimum: 0 } },
+      required: ["dataIndex"],
+    },
     ood: { type: "number", minimum: 0, maximum: 1 },
   },
   required: [
-    "classProbabilities", "ood"
+    "classProbabilities", "inputData", "ood"
   ]
 }
 
