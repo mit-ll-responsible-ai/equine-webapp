@@ -10,11 +10,11 @@ import { expect, test, vi } from 'vitest'
 import SelectOrUploadModel from "@/components/SelectOrUploadModel/SelectOrUploadModel"
 import store from "@/redux/store"
 
-import DownloadPage from "../DownloadPage"
+import ModelsPage from "../ModelsPage"
 
 vi.mock("next/router", () => ({useRouter: () => ({query: {}})}))
 
-test("the download page and the model picker share one model list", async () => {
+test("the models page and the model picker share one model list", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
   vi.stubGlobal("fetch", async () => new Response(JSON.stringify({data: {models: []}})))
   const queryClient = new QueryClient()
@@ -22,7 +22,7 @@ test("the download page and the model picker share one model list", async () => 
   await act(async () => createRoot(document.createElement("div")).render(
     <QueryClientProvider client={queryClient}>
       <Provider store={store}>
-        <DownloadPage/>
+        <ModelsPage/>
         <SelectOrUploadModel modelName="" setModelName={() => {}} setUploadModelFile={() => {}} uploadModelFile={null} title="Model"/>
       </Provider>
     </QueryClientProvider>

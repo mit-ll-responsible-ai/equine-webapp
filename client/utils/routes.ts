@@ -4,9 +4,8 @@ export const ROUTES = {
   API_SUPPORT_IMAGE: "/api/render-image/support",
   DASHBOARD: "/dashboard",
   DEMO: "/demo",
-  DOWNLOAD_PAGE: "/download",
   LANDING: "/",
-  MODEL_SUMMARY_PAGE: "/model-summary-page",
+  MODELS: "/models",
   SETTINGS: "/settings",
   TRAINING: "/training",
 }

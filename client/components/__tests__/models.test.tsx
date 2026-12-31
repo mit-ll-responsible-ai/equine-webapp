@@ -4,10 +4,10 @@ import { act } from "react-dom/test-utils"
 import { QueryClient } from "@tanstack/react-query"
 import { beforeEach, expect, test, vi } from 'vitest'
 
-import DownloadPage from "@/components/DownloadPage/DownloadPage"
 import SettingsForm from "@/components/Landing/SettingsForm/SettingsForm"
-import ModelSummaryEmptyPage from "@/components/ModelSummaryPage/ModelSummaryEmptyPage"
-import ModelSummaryPage from "@/components/ModelSummaryPage/ModelSummaryPage"
+import ModelsPage from "@/components/ModelsPage/ModelsPage"
+import ModelSummaryPage from "@/components/ModelsPage/ModelSummaryPage"
+import MovedPage from "@/components/MovedPage"
 import ScatterUQDataWrapper from "@/components/ScatterUQ/ScatterUQDataWrapper"
 import Training from "@/components/Training/Training"
 import { setResults } from "@/redux/inferenceSettings"
@@ -17,12 +17,13 @@ import { change, render } from "@/utils/__tests__/render"
 const NAME = "A&B #2 50%.eq"
 const SAMPLE = {classProbabilities: {}, coordinates: [], inputData: {dataIndex: 0}, ood: 0}
 
-const router = {push: vi.fn(), query: {}}
+const router = {push: vi.fn(), query: {}, replace: vi.fn()}
 vi.mock("next/router", () => ({useRouter: () => router}))
 
 const ANSWERS: {[operation: string]: object} = {
   DimensionalityReduction: {dimensionalityReduction: {embeddings: [[0, 0]]}},
   StartTraining: {startTraining: {success: true, warnings: []}},
+  ModelSummary: {modelSummary: {dateTrained: "2026-12-29", modelType: "EquineProtonet", numTrainExamples: []}},
   UploadModel: {uploadModel: {success: true}},
   UploadSampleFile: {uploadFile: {success: true}},
 }
@@ -56,7 +57,7 @@ const chooseFile = (page: Element, selector: string, name: string) => act(async 
 test.each([
   ["training", Training, "Start Training"],
   ["an upload for an analysis", SettingsForm, "Analyze Files"],
-  ["an upload for a summary", ModelSummaryEmptyPage, "View Summary"],
+  ["an upload for a summary", ModelsPage, undefined],
 ])("%s forgets what the pages loaded, and the run of the model that it replaces", async (_, Form, button) => {
   const cached = ["ModelSummary", {modelName: NAME}]
   for(const [lastModel, samplesLeft] of [["Other.eq", 1], [NAME, 0]] as const) {
@@ -69,28 +70,51 @@ test.each([
     if(page.querySelector("#newModelName")) await change(page.querySelector("#newModelName"), "A&B #2 50%")
     if(page.querySelector("input[accept='.eq']")) await chooseFile(page, "input[accept='.eq']", NAME)
     if(page.querySelector("input[multiple]")) await chooseFile(page, "input[multiple]", "data.csv")
-    await click(page, button)
+    if(button) await click(page, button)
     await vi.waitFor(() => expect(queryClient.getQueryData(cached)).toBeUndefined())
     expect(store.getState().inferenceSettings.samples.length).toBe(samplesLeft)
   }
 })
 
-test("the summary of an uploaded or selected model opens under its name", async () => {
-  const link = "/model-summary-page?" + new URLSearchParams({modelName: NAME})
-  for(const offered of [[], [NAME]]) {
-    models = offered
-    const page = await render(<ModelSummaryEmptyPage/>)
-    await vi.waitFor(() => expect(page.querySelector("select")?.value).toBe(offered[0] || "custom"))
-    if(offered.length === 0) await chooseFile(page, "input[accept='.eq']", NAME)
-    await click(page, "View Summary")
-    await vi.waitFor(() => expect(router.push.mock.calls).toStrictEqual([[link]]))
-    router.push.mockClear()
-  }
+test("the models page opens the summary of a listed or an uploaded model under its name", async () => {
+  const link = "/models?" + new URLSearchParams({modelName: NAME})
+  models = [NAME]
+  const page = await render(<ModelsPage/>)
+  await vi.waitFor(() => expect(page.querySelector("tbody a")?.textContent).toBe(NAME))
+  expect(page.querySelector("tbody a")!.getAttribute("href")).toBe(link)
+  await chooseFile(page, "input[accept='.eq']", NAME)
+  await vi.waitFor(() => expect(router.push.mock.calls).toStrictEqual([[link]]))
+})
+
+test("the models page says how to get a model if the server has none", async () => {
+  const page = await render(<ModelsPage/>)
+  await vi.waitFor(() => expect(page.textContent).toContain("The server has no models. Upload one, or train a new one."))
+  expect(Array.from(page.querySelectorAll("a, label")).map(e => e.textContent!.trim())).toStrictEqual(["Upload My Own EQUI(NE)² Model", "Train a New Model"])
+})
+
+test("the summary shows the examples as the address says until the user chooses otherwise, and keeps the results as they are", async () => {
+  store.dispatch(setResults({inputDataType: "Tabular", modelName: NAME, runId: 1, samples: [SAMPLE], serverUrl: ""}))
+  const results = () => ({...store.getState().inferenceSettings, selectedInputDataType: undefined})
+  const before = results()
+  router.query = {inputDataType: "Image", modelName: NAME}
+  const page = await render(<ModelSummaryPage/>)
+  await vi.waitFor(() => expect(page.querySelector("select")?.value).toBe("Image"))
+  expect(results()).toStrictEqual(before)
+  await change(page.querySelector("select"), "Tabular")
+  expect(page.querySelector("select")!.value).toBe("Tabular")
+  await change(page.querySelector("select"), "Image")
+  expect([page.querySelector("select")!.value, results()]).toStrictEqual(["Image", before])
+})
+
+test("the earlier addresses of the models page open it with their parameters", async () => {
+  history.replaceState(null, "", "/model-summary-page?modelName=A%26B.eq&inputDataType=Image#top")
+  await render(<MovedPage/>)
+  expect(router.replace.mock.lastCall).toStrictEqual(["/models?modelName=A%26B.eq&inputDataType=Image#top"])
 })
 
 test("downloads, images and embeddings are requested under the model's name", async () => {
   models = [NAME]
-  const page = await render(<DownloadPage/>)
+  const page = await render(<ModelsPage/>)
   await vi.waitFor(() => expect(page.textContent).toContain(NAME))
   await act(async () => page.querySelector("button")?.click())
   expect(requests.at(-1)![0]).toMatch(/\/api\/models\/A%26B%20%232%2050%25\.eq$/)

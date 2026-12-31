@@ -14,7 +14,7 @@ test("the links and the download name the trained model", async () => {
 
   const [analyze, summary] = Array.from(page.querySelectorAll("a")).map(a => new URL(a.href))
   expect([analyze.pathname, analyze.searchParams.get("modelName")]).toStrictEqual(["/", "A&B #2 50%.eq"])
-  expect([summary.pathname, summary.searchParams.get("modelName")]).toStrictEqual(["/model-summary-page", "A&B #2 50%.eq"])
+  expect([summary.pathname, summary.searchParams.get("modelName")]).toStrictEqual(["/models", "A&B #2 50%.eq"])
 
   Array.from(page.querySelectorAll("button")).find(b => b.textContent?.includes("Download"))?.click()
   expect(decodeURIComponent(new URL(fetched.mock.calls[0][0]).pathname)).toBe("/api/models/A&B #2 50%.eq")

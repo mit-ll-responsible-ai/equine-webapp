@@ -148,6 +148,7 @@ test("the tab is needed until the files are uploaded, and the page not at all", 
   await settle(finishUpload)
   expect(page.querySelector("[role=status]")?.textContent?.trim()).toBe("Training My New Model")
   expect(page.textContent).toContain("You can use the other pages meanwhile")
+  expect(Array.from(page.querySelectorAll("a")).find(a => a.textContent === "Models page")?.getAttribute("href")).toBe("/models")
   expect(page.textContent).toContain("If you close or reload this tab, the server still finishes the training")
 })
 

@@ -198,9 +198,7 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
           <h2>Results for model: {modelName}</h2>
 
           <div>
-            <Link href={`${ROUTES.MODEL_SUMMARY_PAGE}?${new URLSearchParams({modelName,inputDataType})}`}>
-              <Button variant="secondary">Go to Model Summary Page <FontAwesomeIcon icon={faNewspaper}/></Button>
-            </Link>
+            <Link className="btn btn-secondary" href={`${ROUTES.MODELS}?${new URLSearchParams({modelName,inputDataType})}`}>See Model Summary <FontAwesomeIcon icon={faNewspaper}/></Link>
 
             {downloadButton}
           </div>

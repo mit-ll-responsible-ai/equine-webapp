@@ -8,7 +8,6 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   faBars,
   faChartBar,
-  faDownload,
   faGear,
   faHome,
   faMagnifyingGlassChart,
@@ -48,15 +47,9 @@ export default function Sidebar() {
             </div>
           </Link>
 
-          <Link href={ROUTES.MODEL_SUMMARY_PAGE}>
+          <Link href={ROUTES.MODELS}>
             <div className={styles.navLink}>
-              Model Summary Page <FontAwesomeIcon icon={faNewspaper}/>
-            </div>
-          </Link>
-
-          <Link href={ROUTES.DOWNLOAD_PAGE}>
-            <div className={styles.navLink}>
-              Download Page <FontAwesomeIcon icon={faDownload}/>
+              Models <FontAwesomeIcon icon={faNewspaper}/>
             </div>
           </Link>
 

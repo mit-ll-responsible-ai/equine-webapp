@@ -74,7 +74,7 @@ const TrainingSuccess = ({
           <br/>
           <Link href={`${ROUTES.LANDING}?${modelQuery}`}><Button variant="primary">Analyze files with this Model <FontAwesomeIcon icon={faHome}/></Button></Link>
           <br/><br/>
-          <Link href={`${ROUTES.MODEL_SUMMARY_PAGE}?${modelQuery}`}><Button variant="primary">See Model Summary <FontAwesomeIcon icon={faNewspaper}/></Button></Link>
+          <Link href={`${ROUTES.MODELS}?${modelQuery}`}><Button variant="primary">See Model Summary <FontAwesomeIcon icon={faNewspaper}/></Button></Link>
           <br/><br/>
           <Button variant="primary" onClick={downloadModel}>
             Download Model <FontAwesomeIcon icon={faDownload}/>
@@ -82,7 +82,7 @@ const TrainingSuccess = ({
           <br/><br/>
           <Button variant="secondary" onClick={trainAnother}>Train Another Model <FontAwesomeIcon icon={faRedo}/></Button>
           <br/><br/>
-          <Link href={ROUTES.DOWNLOAD_PAGE}><Button variant="secondary">See All Models on Server <FontAwesomeIcon icon={faDatabase}/></Button></Link>
+          <Link href={ROUTES.MODELS}><Button variant="secondary">See All Models on Server <FontAwesomeIcon icon={faDatabase}/></Button></Link>
         </div>
       </div>
     </React.Fragment>

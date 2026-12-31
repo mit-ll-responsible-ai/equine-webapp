@@ -209,7 +209,7 @@ const Training = () => {
           <h4 role="status">{isTraining && <><Spinner aria-hidden size="sm"/> {isUploading ? "Uploading the files for" : "Training"} {newModelName}</>}</h4>
           {isTraining && request && <p>
             <ElapsedTime start={request.start}/> so far. {isUploading ? "Keep this tab open until the files are uploaded." : <>
-              The server does not say how much is left. You can use the other pages meanwhile: a notice says how the training ended. If you close or reload this tab, the server still finishes the training, but the app cannot tell you how it ended. Look for the model on the <Link href={ROUTES.DOWNLOAD_PAGE}>Download Page</Link> then.
+              The server does not say how much is left. You can use the other pages meanwhile: a notice says how the training ended. If you close or reload this tab, the server still finishes the training, but the app cannot tell you how it ended. Look for the model on the <Link href={ROUTES.MODELS}>Models page</Link> then.
             </>}
           </p>}
           <InputError error={!refusedField && error?.message}/>
