@@ -9,7 +9,7 @@ import { InferenceExampleMessage, PrototypeMessage, TrainingLabelMessage } from 
 import type { Coordinate2DType, ScatterUQDataProps } from './types'
 
 //label is the class that a panel with the message shows, and imageSrc is undefined for table data
-export type Point = { imageSrc?: string, label: string, msg: ReactNode, x: number, y: number }
+export type Point = { imageSrc?: string, label: string, msg: ReactNode, name: string, x: number, y: number }
 
 type Args = Omit<ScatterUQDataProps, "continuity" | "scree" | "srho" | "stress" | "trustworthiness"> & {
   modelType?: string,
@@ -41,6 +41,7 @@ export default function getPoints({
       ...getPixels(structuredEmbeddings.labels[labelIdx].prototype),
       label,
       msg: <PrototypeMessage label={label}/>,
+      name: `Prototype of ${label}`,
     })),
     samples: (sampleConditions && samples || []).map((sample, i): Point => ({
       ...getPixels(structuredEmbeddings.samples[i]),
@@ -54,6 +55,7 @@ export default function getPoints({
         sample={sample}
         sampleCondition={sampleConditions![i]}
       />,
+      name: `Sample, most likely ${getMostLikelyClass(sample)}`,
     })),
     trainingExamples: labels.map(({label, trainingExamples}, labelIdx) => trainingExamples.map((example, i): Point => ({
       ...getPixels(structuredEmbeddings.labels[labelIdx].trainingExamples[i]),
@@ -66,6 +68,7 @@ export default function getPoints({
         label={label}
         sample={example}
       />,
+      name: `Training example of ${label}`,
     }))),
   }
 }

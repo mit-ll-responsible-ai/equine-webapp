@@ -9,6 +9,7 @@ import Axes from './Axes'
 import Contours from './Contours'
 import Measurements from './Measurements'
 import MetricsHelp from './MetricsHelp'
+import PointList from './PointList'
 import chooseImages from './chooseImages'
 import getInitialFocusPoints from './getInitialFocusPoints'
 import getPlotSize from './getPlotSize'
@@ -92,15 +93,17 @@ export default function ScatterUQ({
     inputDataType, modelType, prototypeSupportEmbeddings, sampleConditions, samples,
     scaleX, scaleY, structuredEmbeddings,
   ])
-  const { images, names, prototypes } = useMemo(() => {
+  const { allPoints, images, names, prototypes } = useMemo(() => {
     const isOnlyExample = (labelIdx: number) => { //whether the prototype and the only training example are at the same place
       const [example, ...others] = points.trainingExamples[labelIdx], { x, y } = points.prototypes[labelIdx]
       return example && others.length === 0 && Math.hypot(example.x - x, example.y - y) < 1
     }
     const names = points.prototypes.map((point, i) => getNamePlace(point, isOnlyExample(i) ? imageSize/2 : 0, points.samples, svgWidth))
     const prototypes = points.prototypes.filter((_, i) => !isOnlyExample(i))
+    const inputs = [...points.samples, ...points.trainingExamples.flat()]
     return {
-      images: imageSize > 0 ? chooseImages([...points.samples, ...points.trainingExamples.flat()], prototypes, names, imageSize) : new Set<Point>(),
+      allPoints: [...inputs, ...prototypes],
+      images: imageSize > 0 ? chooseImages(inputs, prototypes, names, imageSize) : new Set<Point>(),
       names,
       prototypes,
     }
@@ -111,15 +114,16 @@ export default function ScatterUQ({
   /* Focus Interactions */
   const [leftFocusPoint, setLeftFocusPoint] = useState<Point | undefined>()
   const [rightFocusPoint, setRightFocusPoint] = useState<Point | undefined>()
+  const showLeft = (point: Point) => {
+    if(!isOneSample) { //if there are multiple samples (ex dashboard global view) or no samples (ex model summary page)
+      setLeftFocusPoint(point) //update the left hover point
+    }
+    //else there is only one sample, don't do anything
+  }
   const getMarkProps = (point: Point) => ({
     cx: point.x,
     cy: point.y,
-    onClick: () => {
-      if(!samples || samples.length > 1) { //if there are multiple samples (ex dashboard global view) or no samples (ex model summary page)
-        setLeftFocusPoint(point) //update the left hover point
-      }
-      //else there is only one sample, don't do anything
-    },
+    onClick: () => showLeft(point),
     onMouseEnter: () => setRightFocusPoint(point), //only update the right focus point
   })
 
@@ -232,17 +236,21 @@ export default function ScatterUQ({
                 ))}
               </g>
 
+              {rightFocusPoint && <Ring point={rightFocusPoint} radius={images.has(rightFocusPoint) ? imageSize/2 + 3 : 12} rx={images.has(rightFocusPoint) ? 0 : 12}/>}
+
               {points.prototypes.map(({label}, i) => (
                 <text key={i} className={styles.className} textAnchor={names[i].textAnchor} x={points.prototypes[i].x} y={names[i].baseline}>{label}</text>
               ))}
             </svg>
+
+            <PointList onChoose={setRightFocusPoint} onEnter={showLeft} point={rightFocusPoint} points={allPoints}/>
 
             <div style={{position: "absolute", top: "-1.25rem", right: 0}}>
               <MetricsHelp continuity={continuity} scree={scree} srho={srho} stress={stress} trustworthiness={trustworthiness}/>
             </div>
           </div>
 
-          {!isOneSample && <p className="small">Click a dot to show it in the first panel, or point at it to show it in the second. Blue dots are training examples of the class in the first panel, green dots of the class in the second, and gray dots of the other classes.</p>}
+          {!isOneSample && <p className="small">Click a dot to show it in the first panel, or point at it to show it in the second. With the keyboard, use the arrow keys and Enter. A ring marks the dot of the second panel. Blue dots are training examples of the class in the first panel, green dots of the class in the second, and gray dots of the other classes.</p>}
         </div>
 
         <div className={styles["uq-viz-sidebar"]} style={{width: sidebarWidth, "--panel-class": getClassColor(rightFocusPoint?.label)} as React.CSSProperties}>
@@ -271,6 +279,11 @@ function getNamePlace({label, x, y}: Point, distance: number, samples: Point[], 
   const width = 8*label.length //about the width of bold letters
   return {baseline, height: 16, textAnchor, width, x: x + {start: width/2, middle: 0, end: -width/2}[textAnchor], y: baseline - 6} as const
 }
+
+/** A square around a point, or a circle if its corners are as round as its radius */
+const Ring = ({point, radius, rx}: {point: Point, radius: number, rx: number}) => (
+  <rect className={styles.ring} height={2*radius} rx={rx} width={2*radius} x={point.x - radius} y={point.y - radius}/>
+)
 
 const FRAME = 3 //pixels
 
