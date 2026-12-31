@@ -4,12 +4,11 @@ import { Root, createRoot } from "react-dom/client"
 import { act } from "react-dom/test-utils"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { Provider } from "react-redux"
-import { afterEach } from "vitest"
+import { afterEach, vi } from "vitest"
 
 import store from "@/redux/store"
 
-// @ts-ignore
-globalThis.IS_REACT_ACT_ENVIRONMENT = true
+vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
 
 let root: Root | undefined
 

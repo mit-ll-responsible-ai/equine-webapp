@@ -20,14 +20,14 @@ const SAMPLE = {classProbabilities: {}, coordinates: [], inputData: {dataIndex: 
 const router = {push: vi.fn(), query: {}}
 vi.mock("next/router", () => ({useRouter: () => router}))
 
-const ANSWERS: {[operation: string]: any} = {
+const ANSWERS: {[operation: string]: object} = {
   DimensionalityReduction: {dimensionalityReduction: {embeddings: [[0, 0]]}},
   StartTraining: {startTraining: {success: true}},
   UploadModel: {uploadModel: {success: true}},
   UploadSampleFile: {uploadFile: {success: true}},
 }
 let models: string[]
-let requests: [string, any][] //the name and variables of each GraphQL request, or the URL of another request
+let requests: [string, unknown][] //the name and variables of each GraphQL request, or the URL of another request
 beforeEach(() => {
   models = []
   requests = []
@@ -54,10 +54,10 @@ const chooseFile = (page: Element, selector: string, name: string) => act(async 
 })
 
 test.each([
-  ["training", <Training/>, "Start Training"],
-  ["an upload for an analysis", <SettingsForm/>, "Analyze Files"],
-  ["an upload for a summary", <ModelSummaryEmptyPage/>, "View Summary"],
-])("%s forgets what the pages loaded, and the run of the model that it replaces", async (_, form, button) => {
+  ["training", Training, "Start Training"],
+  ["an upload for an analysis", SettingsForm, "Analyze Files"],
+  ["an upload for a summary", ModelSummaryEmptyPage, "View Summary"],
+])("%s forgets what the pages loaded, and the run of the model that it replaces", async (_, Form, button) => {
   const cached = ["ModelSummary", {modelName: NAME}]
   for(const [lastModel, samplesLeft] of [["Other.eq", 1], [NAME, 0]] as const) {
     store.dispatch(setModelName(lastModel))
@@ -65,7 +65,7 @@ test.each([
     const queryClient = new QueryClient()
     queryClient.setQueryData(cached, "old")
 
-    const page = await render(form, queryClient)
+    const page = await render(<Form/>, queryClient)
     await vi.waitFor(() => expect(page.querySelector("#newModelName, input[accept='.eq']")).not.toBeNull())
     if(page.querySelector("#newModelName")) await change(page.querySelector("#newModelName"), "A&B #2 50%")
     if(page.querySelector("input[accept='.eq']")) await chooseFile(page, "input[accept='.eq']", NAME)

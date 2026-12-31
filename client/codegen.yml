@@ -11,3 +11,5 @@ generates:
           content: "export { fetcher }"
     config:
       fetcher: ../utils/graphqlFetcher#fetcher
+      scalars:
+        Upload: File

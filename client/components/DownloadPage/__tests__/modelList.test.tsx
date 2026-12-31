@@ -15,8 +15,7 @@ import DownloadPage from "../DownloadPage"
 vi.mock("next/router", () => ({useRouter: () => ({query: {}})}))
 
 test("the download page and the model picker share one model list", async () => {
-  // @ts-ignore
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
   vi.stubGlobal("fetch", async () => new Response(JSON.stringify({data: {models: []}})))
   const queryClient = new QueryClient()
 

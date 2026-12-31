@@ -30,7 +30,7 @@ const Filters = ({
 }: Props) => {
   const renderCheckbox = (filter: string, name: React.ReactNode, count: number) => (
     <>
-      <input id={filter} type="checkbox" checked={filters.includes(filter)} onChange={e => toggleFilter(filter)}/>
+      <input id={filter} type="checkbox" checked={filters.includes(filter)} onChange={() => toggleFilter(filter)}/>
       {" "}<label htmlFor={filter}>{name} ({count})</label>
     </>
   )
@@ -42,9 +42,9 @@ const Filters = ({
           <div><b>Filter Samples</b></div>
 
           <div className={styles.selectDeselectContainer}>
-            <button type="button" className={`btn p-0 ${styles.selectDeselectOption}`} onClick={e => setFilters([...labels])}>Select All</button>
+            <button type="button" className={`btn p-0 ${styles.selectDeselectOption}`} onClick={() => setFilters([...labels])}>Select All</button>
             &nbsp; /
-            &nbsp; <button type="button" className={`btn p-0 ${styles.selectDeselectOption}`} onClick={e => setFilters([])}>Deselect All</button>
+            &nbsp; <button type="button" className={`btn p-0 ${styles.selectDeselectOption}`} onClick={() => setFilters([])}>Deselect All</button>
           </div>
 
           <Row aria-label="Verdict" className="mb-2" role="group">

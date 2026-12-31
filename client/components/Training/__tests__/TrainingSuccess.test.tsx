@@ -7,7 +7,7 @@ import { render } from "@/utils/__tests__/render"
 import TrainingSuccess from "../TrainingSuccess"
 
 test("the links and the download name the trained model", async () => {
-  const fetched = vi.fn(async (url: string) => new Response())
+  const fetched = vi.fn<(url: string) => Promise<Response>>(async () => new Response())
   vi.stubGlobal("fetch", fetched)
   URL.createObjectURL = () => ""
   const page = await render(<TrainingSuccess modelName="A&B #2 50%" trainAnother={() => {}}/>)

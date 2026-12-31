@@ -113,7 +113,6 @@ export default function ScatterUQ({
   const xAxisRef = useRef<SVGGElement | null>(null)
   useEffect(() => {
     const xAxis = axisBottom(scaleX).ticks(Math.max(5, usedWidth/100))
-    //@ts-ignore
     xAxisRef.current?.replaceChildren()
     select(xAxisRef.current).append("g").call(xAxis)
   }, [scaleX, usedWidth])
@@ -121,15 +120,14 @@ export default function ScatterUQ({
   const yAxisRef = useRef<SVGGElement | null>(null)
   useEffect(() => {
     const yAxis = axisLeft(scaleY).ticks(Math.min(5, usedHeight/20))
-    //@ts-ignore
     yAxisRef.current?.replaceChildren()
     select(yAxisRef.current).append("g").call(yAxis)
   }, [scaleY, usedHeight])
 
   const contours = useMemo(() => {
-    return structuredEmbeddings.labels.map((l,i) => ( //concat the prototype and training examples into one array
+    return structuredEmbeddings.labels.map(l => ( //concat the prototype and training examples into one array
       [l.prototype].concat(l.trainingExamples)
-    )).map((labelPoints,i) => { //for each label
+    )).map(labelPoints => { //for each label
       //initialize a contour function for this label
       const contourFunction = contourDensity<WeightedCoordinate2DType>().size([svgWidth, svgHeight])
       .cellSize(4).thresholds(thresholds).bandwidth(40).weight(getWeight).x(getX).y(getY)
@@ -146,7 +144,7 @@ export default function ScatterUQ({
     })
   }, [scaleX, scaleY, structuredEmbeddings, thresholds, svgHeight, svgWidth])
   
-  const opacityScales = contours.map((c,i) => (
+  const opacityScales = contours.map(c => (
     scaleLinear().domain([0, c.length]).range([0.08, 0.5])
   ))
 
@@ -157,7 +155,7 @@ export default function ScatterUQ({
   const [rightFocusPoint, setRightFocusPoint] = useState<FocusPointType | null>(null)
   const onMouseEnterPoint = useCallback((x: number, y: number, label: string, msg: React.ReactNode) => {
     setRightFocusPoint({ label, msg, x, y }) //only update the right focus point
-  }, [samples])
+  }, [])
   const onClickPoint = useCallback((x: number, y: number, label: string, msg: React.ReactNode) => {
     if(!samples || samples.length > 1) { //if there are multiple samples (ex dashboard global view) or no samples (ex model summary page)
       setLeftFocusPoint({ label, msg, x, y }) //update the left hover point
@@ -178,28 +176,25 @@ export default function ScatterUQ({
 
 
 
-  /* Set the initial content for the focus points when the data loads or changes */
-  useEffect(() => {
+  /* The initial content for the focus points */
+  const initialFocusPoints = useMemo(() => {
+    const points: {left: FocusPointType | null, right: FocusPointType | null} = {left: null, right: null}
     //if the data is now ready or has changed
     if(prototypeSupportEmbeddings && structuredEmbeddings.labels.length>0) {
       if(inDistributionThreshold && sampleConditions && samples) { //if there are samples (ex dashboard)
         //the left focus point will always be the first sample
-        setLeftFocusPoint(
-          getSampleFocusPointDetails({
-            sampleIndex: 0, //use the first sample
+        points.left = getSampleFocusPointDetails({
+          sampleIndex: 0, //use the first sample
+          getInferenceSampleImageSrc, getInferenceSampleTabularData, inputDataType, modelType,
+          sampleConditions, samples, scaleX, scaleY, structuredEmbeddings,
+        })
+
+        if(samples?.length > 1) { //if there are multiple samples (ex dashboard global plot), pick the next sample to highlight
+          points.right = getSampleFocusPointDetails({
+            sampleIndex: 1, //use the second sample
             getInferenceSampleImageSrc, getInferenceSampleTabularData, inputDataType, modelType,
             sampleConditions, samples, scaleX, scaleY, structuredEmbeddings,
           })
-        )
-
-        if(samples?.length > 1) { //if there are multiple samples (ex dashboard global plot), pick the next sample to highlight
-          setRightFocusPoint(
-            getSampleFocusPointDetails({
-              sampleIndex: 1, //use the second sample
-              getInferenceSampleImageSrc, getInferenceSampleTabularData, inputDataType, modelType,
-              sampleConditions, samples, scaleX, scaleY, structuredEmbeddings,
-            })
-          )
         }
         else { //else there is only one sample (ex local sample plot), set the right focus point to the closest training example
           const firstSample = samples[0]
@@ -226,19 +221,17 @@ export default function ScatterUQ({
           }, {closestLabelIdx: null, closestPointIdx: null, closestDistance: null} as {closestLabelIdx: number|null, closestPointIdx: number|null, closestDistance: number|null})
           
           if(closestLabelIdx!==null && closestPointIdx!==null) { //if we found a training example
-            setRightFocusPoint(
-              getTrainingSampleFocusPointDetails({
-                getSupportExampleImageSrc,
-                getSupportExampleTabularData,
-                inputDataType,
-                labelIdx: closestLabelIdx,
-                pointIdx: closestPointIdx,
-                scaleX,
-                scaleY,
-                structuredEmbeddings,
-                prototypeSupportEmbeddings,
-              })
-            )
+            points.right = getTrainingSampleFocusPointDetails({
+              getSupportExampleImageSrc,
+              getSupportExampleTabularData,
+              inputDataType,
+              labelIdx: closestLabelIdx,
+              pointIdx: closestPointIdx,
+              scaleX,
+              scaleY,
+              structuredEmbeddings,
+              prototypeSupportEmbeddings,
+            })
           }
         }
       }
@@ -248,28 +241,33 @@ export default function ScatterUQ({
           getSupportExampleImageSrc, getSupportExampleTabularData, inputDataType,
           scaleX, scaleY, structuredEmbeddings, prototypeSupportEmbeddings
         } as const
-        setLeftFocusPoint(
-          getTrainingSampleFocusPointDetails({
-            labelIdx: 0, //use the first label
-            pointIdx: 0, //use the first training example for this label
-            ...args,
-          })
-        )
-        setRightFocusPoint(
-          getTrainingSampleFocusPointDetails({
-            labelIdx: 1, //use the second label
-            pointIdx: 0, //use the first training example for this label
-            ...args,
-          })
-        )
+        points.left = getTrainingSampleFocusPointDetails({
+          labelIdx: 0, //use the first label
+          pointIdx: 0, //use the first training example for this label
+          ...args,
+        })
+        points.right = getTrainingSampleFocusPointDetails({
+          labelIdx: 1, //use the second label
+          pointIdx: 0, //use the first training example for this label
+          ...args,
+        })
       }
     }
+    return points
   }, [
     getInferenceSampleImageSrc, getInferenceSampleTabularData,
     getSupportExampleImageSrc, getSupportExampleTabularData,
     inDistributionThreshold, inputDataType, modelType, sampleConditions, samples,
     scaleX, scaleY, structuredEmbeddings, prototypeSupportEmbeddings
   ])
+
+  //set the initial content when the data loads or changes
+  const [lastInitialFocusPoints, setLastInitialFocusPoints] = useState<typeof initialFocusPoints | null>(null)
+  if(initialFocusPoints !== lastInitialFocusPoints) {
+    setLastInitialFocusPoints(initialFocusPoints)
+    setLeftFocusPoint(initialFocusPoints.left)
+    setRightFocusPoint(initialFocusPoints.right)
+  }
 
 
 
@@ -564,7 +562,7 @@ const InferenceExampleMessage = ({
           <table>
             <tbody>
               {Object.entries(sample.classProbabilities).sort(
-                ([aKey,aValue],[bKey,bValue]) => Math.sign(bValue-aValue)
+                ([,aValue],[,bValue]) => Math.sign(bValue-aValue)
               ).map(([label,confidence]) => (
                 <tr key={label}>
                   <td style={{textAlign:"left"}}><b>{label}:</b></td>

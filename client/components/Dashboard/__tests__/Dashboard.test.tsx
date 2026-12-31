@@ -35,7 +35,7 @@ beforeEach(() => {
   store.dispatch(setSamples([CONFIDENT, BETWEEN, MARKED]))
 })
 afterEach(() => localStorage.clear())
-const answer = (data: any) => new Response(JSON.stringify({data}))
+const answer = (data: object) => new Response(JSON.stringify({data}))
 
 async function openDashboard() {
   const page = await render(<Dashboard/>)

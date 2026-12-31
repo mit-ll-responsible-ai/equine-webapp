@@ -3,6 +3,7 @@
 import React, { useEffect, useId, useState } from 'react'
 import OverlayTrigger from 'react-bootstrap/OverlayTrigger'
 import Tooltip from 'react-bootstrap/Tooltip'
+import type { OverlayInjectedProps } from 'react-bootstrap/Overlay'
 import { Placement } from 'react-bootstrap/esm/types'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faQuestionCircle } from '@fortawesome/free-solid-svg-icons'
@@ -31,7 +32,7 @@ const InfoTooltip = (props:InfoTooltipProps) => {
       delay={{ show: 100, hide: 1000 }}
       onToggle={setShow}
       show={show}
-      overlay={(bootstrapProps:any) => (
+      overlay={(bootstrapProps:OverlayInjectedProps) => (
         <Tooltip {...bootstrapProps} id={id}>
           {props.tooltipContent}
         </Tooltip>

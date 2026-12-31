@@ -57,7 +57,7 @@ export function createMultipartFormData<TVariables>(
   const formData = new FormData() //1) Create a FormData instance
 
   const map:{[key:string]: string[]} = {}
-  const variablesCopy:{[key:string]: any} = {}
+  const variablesCopy:{[key:string]: unknown} = {}
   for(const key in variables) {
     const value = variables[key]
     if(value instanceof File) { //if the value is a file
