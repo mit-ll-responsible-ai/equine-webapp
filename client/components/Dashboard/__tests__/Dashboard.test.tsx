@@ -16,11 +16,13 @@ const [CONFIDENT, BETWEEN, MARKED] = [[0.9, 0.1, 0], [0.4, 0.5, 0], [0.1, 0.9, 0
 
 let labels: string[]
 let modelType: string
-let plotted: number[][][] //the vectors of each requested plot
+let plotted: number[][][] //the vectors of each requested plot of one sample
+let globallyPlotted: number[][][] //the vectors of each requested global plot
 let summary: () => Promise<unknown> //the summary is sent after this
 beforeEach(() => {
   labels = ["Boot", "Bag"]
   plotted = []
+  globallyPlotted = []
   modelType = "EquineProtonet"
   summary = () => Promise.resolve()
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
@@ -28,7 +30,8 @@ beforeEach(() => {
     const {query, variables} = JSON.parse(body)
     if(query.includes("GetPrototypeSupportEmbeddings")) return answer({getPrototypeSupportEmbeddings: labels.map((label, i) => ({label, prototype: [10 + i], trainingExamples: []}))})
     if(query.includes("ModelSummary")) return summary().then(() => answer({modelSummary: {modelType}}))
-    plotted.push(variables.data)
+    if(variables.method === "umap") globallyPlotted.push(variables.data)
+    else plotted.push(variables.data)
     return new Promise(() => {}) //the plots keep loading
   })
   store.dispatch(setModelName("m.eq"))
@@ -45,6 +48,7 @@ async function openDashboard() {
 const slider = (page: HTMLElement, name: string) => page.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)
 
 const wait = (ms: number) => act(async () => { await new Promise(resolve => setTimeout(resolve, ms)) })
+const button = (page: HTMLElement, text: string) => Array.from(page.querySelectorAll("button")).find(b => b.textContent?.includes(text))
 const label = (page: HTMLElement, text: string) => Array.from(page.querySelectorAll("label")).find(l => l.textContent?.trim()===text)
 
 test.each([["EquineProtonet", "Unfamiliar"], ["EquineGP", "Spread over classes"]])("the samples of an %s that reach the tolerance are marked as %s", async (type, name) => {
@@ -114,4 +118,26 @@ test("the thresholds start at 70% and 95%, and only a change by the user is stor
   await change(slider(page, "Class Confidence Threshold"), "80")
   await vi.waitFor(() => expect(localStorage.getItem("confidenceThreshold")).toBe("80"))
   expect(slider(await openDashboard(), "Class Confidence Threshold")?.value).toBe("80")
+})
+
+test("the global scatterplot is requested only by its button, also after a change of a filter or threshold", async () => {
+  const page = await openDashboard()
+  const changeBoth = async (threshold: string) => {
+    await act(async () => label(page, "Confident (1)")?.click())
+    await change(slider(page, "Class Confidence Threshold"), threshold)
+    await vi.waitFor(() => expect(localStorage.getItem("confidenceThreshold")).toBe(threshold))
+    await wait(50)
+  }
+  await changeBoth("80")
+  expect([plotted.length > 0, globallyPlotted]).toStrictEqual([true, []])
+
+  await act(async () => button(page, "Draw Global Scatterplot")?.click())
+  expect(globallyPlotted.map(vectors => vectors.slice(-2))).toStrictEqual([[BETWEEN.coordinates, MARKED.coordinates]])
+  await wait(50)
+  expect(globallyPlotted.length).toBe(1)
+
+  await changeBoth("60")
+  expect(globallyPlotted.length).toBe(1)
+  await act(async () => button(page, "Draw Global Scatterplot")?.click())
+  expect(globallyPlotted[1].slice(-3)).toStrictEqual([CONFIDENT, BETWEEN, MARKED].map(sample => sample.coordinates))
 })
