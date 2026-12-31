@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 import { useState } from "react"
 import { act } from "react-dom/test-utils"
-import { NextRouter } from "next/router"
+import Router, { NextRouter } from "next/router"
 import { RouterContext } from "next/dist/shared/lib/router-context.shared-runtime"
 import { expect, test } from 'vitest'
 
@@ -48,6 +48,15 @@ test("one button opens and closes the menu of a phone, and a link in it moves on
   await click(page, "Menu")
   await click(page, "Dashboard")
   expect([isOpen(), document.activeElement!.id]).toStrictEqual(["false", "content"])
+})
+
+test("the menu of a phone closes when any link opens another page", async () => {
+  const page = await renderWithRouter(frame, "/dashboard")
+  const isOpen = () => page.querySelector("button[aria-label=Menu]")!.getAttribute("aria-expanded")
+  await click(page, "Menu")
+  expect(isOpen()).toBe("true")
+  await act(async () => { Router.events.emit("routeChangeStart") })
+  expect(isOpen()).toBe("false")
 })
 
 test("a button changes between light and dark colors", async () => {

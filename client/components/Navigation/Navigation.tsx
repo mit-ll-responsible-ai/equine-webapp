@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 import React, { useEffect, useState } from "react"
 import Link from "next/link"
-import { useRouter } from "next/router"
+import Router, { useRouter } from "next/router"
 import Container from "react-bootstrap/Container"
 import Navbar from "react-bootstrap/Navbar"
 
@@ -32,12 +32,19 @@ export default function Navigation() {
   const address = asPath.split("#")[0]
   useEffect(() => { document.getElementById("app")!.scrollTop = 0 }, [address])
 
+  //close the menu when a link opens another page
+  useEffect(() => {
+    const close = () => setIsOpen(false)
+    Router.events.on("routeChangeStart", close)
+    return () => Router.events.off("routeChangeStart", close)
+  }, [])
+
   const focusContent = () => document.getElementById("content")!.focus()
 
   return (
     <header>
       <a className={`visually-hidden-focusable ${styles.skipLink}`} href="#content" onClick={e => {
-        e.preventDefault() //the part of the address after the # stays, which can name a sample
+        e.preventDefault() //keep the address, also the part after the #
         focusContent()
       }}>Skip to the content</a>
 
