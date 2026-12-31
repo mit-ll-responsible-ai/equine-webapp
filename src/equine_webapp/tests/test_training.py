@@ -220,6 +220,14 @@ def test_a_small_class_is_named_by_its_label(client):
     )
 
 
+def test_a_class_with_too_few_calibration_examples_needs_more(client):
+    upload_dataset(client, "train.pt", *make_blobs([1, 7], [50, 5]))
+    assert refusal(client, "EquineProtonet", "train.pt", supportSize=2) == (
+        "Class 7 has 1 calibration example(s) after a fifth of its examples is set aside for calibration; "
+        "it needs at least 2. Add examples to that class."
+    )
+
+
 def test_a_class_of_equal_examples_is_explained(client):
     upload_dataset(client, "train.pt", torch.eye(3).repeat_interleave(60, 0), torch.tensor([4, 5, 6]).repeat_interleave(60))
     assert refusal(client, "EquineProtonet", "train.pt", episodes=1) == (

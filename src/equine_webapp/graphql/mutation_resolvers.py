@@ -235,7 +235,8 @@ def explain_refusal(message, label_names):
     if alike:
         return f"The examples of {alike[1]} are too much alike to learn how unusual a new one is. Add rows with other values to that class."
     message = message.replace("after the calib_frac split", "after a fifth of its examples is set aside for calibration")
-    return re.sub(r"it needs at least \d+\.$", r"\g<0> Add examples to that class or choose a smaller support size.", message)
+    remedy = "Add examples to that class or choose a smaller support size." if "training example" in message else "Add examples to that class."
+    return re.sub(r"it needs at least \d+\.$", rf"\g<0> {remedy}", message)
 
 
 def choose_a_fifth(labels):
