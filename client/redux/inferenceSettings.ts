@@ -7,18 +7,28 @@ import { createSlice, PayloadAction } from '@reduxjs/toolkit'
 export const INPUT_DATA_TYPES = ["Tabular", "Image"] as const
 export type InputDataType = typeof INPUT_DATA_TYPES[number]
 
-export interface ReduxInferenceSettingsState {
+//what an analysis gives, or an uploaded file. A change of this type needs a new FORMAT in utils/keptResults.ts
+export type Results = {
+  dateTrained?: string, //when the model was trained, if the server said it
   inputDataType: InputDataType,
   modelName: string,
   runId: number,
   samples: SampleType[],
+  serverUrl: string, //the server that has the model
+}
+
+export interface ReduxInferenceSettingsState extends Results {
+  isKept?: boolean, //whether the browser stores the results, undefined until it is done
+  notice: string, //what happened to the results of this tab, for the user
 }
 
 const INITIAL_STATE: ReduxInferenceSettingsState = {
   inputDataType: "Tabular",
   modelName: "",
+  notice: "",
   runId: -1,
   samples: [],
+  serverUrl: "",
 }
 
 
@@ -68,20 +78,15 @@ const inferenceSettingsSlice = createSlice({
         state.samples = INITIAL_STATE.samples
       }
     },
+    //remove the results from this tab, and say why
+    clearResults: (state, action: PayloadAction<string>) => ({...INITIAL_STATE, inputDataType: state.inputDataType, notice: action.payload}),
     setInputDataType: (state, action: PayloadAction<InputDataType>) => {
       state.inputDataType = action.payload
     },
-    setModelName: (state, action: PayloadAction<string>) => {
-      state.modelName = action.payload
-    },
-    setRunId: (state, action: PayloadAction<number>) => {
-      state.runId = action.payload
-    },
-    setSamples: (state, action: PayloadAction<SampleType[]>) => {
-      state.samples = action.payload
-    },
+    setKept: (state, action: PayloadAction<{isKept: boolean, notice: string}>) => ({...state, ...action.payload}),
+    setResults: (_, action: PayloadAction<Results>) => ({...action.payload, notice: ""}),
   },
 })
 
-export const { clearRunOf, setInputDataType, setModelName, setRunId, setSamples } = inferenceSettingsSlice.actions
+export const { clearResults, clearRunOf, setInputDataType, setKept, setResults } = inferenceSettingsSlice.actions
 export default inferenceSettingsSlice.reducer

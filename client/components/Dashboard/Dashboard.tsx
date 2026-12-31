@@ -23,6 +23,7 @@ import SamplesTable from "@/components/SamplesTable/SamplesTable"
 
 import useAddress from "@/hooks/useAddress"
 import useFilters, { getFilterLabels, sampleMatchesFilters } from "@/hooks/useFilters"
+import useKeptResults from "@/hooks/useKeptResults"
 import useSampleTable, { SampleRow } from "@/hooks/useSampleTable"
 
 import determineSampleCondition from "@/utils/determineSampleCondition"
@@ -36,6 +37,7 @@ import packageJson from "@/package.json"
 
 import getClassCounts from "./getClassCounts"
 import GlobalPlot from "./GlobalPlot"
+import { ResultsNotices, StorageText } from "./KeptResults"
 
 import styles from "./Dashboard.module.scss"
 import Link from "next/link"
@@ -49,14 +51,21 @@ export default function Dashboard() {
 
   //make sure that the model name is selected (ie not empty)
   //before calling the useGetPrototypeSupportEmbeddingsQuery hook in DashboardContent
-  const modelName = useAppSelector(state => state.inferenceSettings.modelName)
+  const hasResults = useAppSelector(({inferenceSettings: {modelName, samples}}) => modelName !== "" && samples.length > 0)
+  const isLoading = useKeptResults(hasResults)
 
+  if(!hasResults && isLoading) return <Loading/>
+  if(!hasResults) return <EmptyDashboard/>
   return (
     <div id={styles.dashboard}>
-      {modelName ? <DashboardContent linkedRun={address.get("run")} linkedSample={address.get("sample")}/> : <EmptyDashboard/>}
+      <ResultsNotices/>
+      <DashboardContent linkedRun={address.get("run")} linkedSample={address.get("sample")}/>
     </div>
   )
 }
+
+
+const Loading = () => <div className="box"><DocumentTitle title="Dashboard"/><p>Loading...</p></div>
 
 
 //the address can name a sample and its run
@@ -67,6 +76,7 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
 
   const dispatch = useAppDispatch()
   const {
+    dateTrained,
     inputDataType,
     modelName,
     runId,
@@ -119,6 +129,7 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
     }
 
     const data:DashboardDataType = {
+      inputDataType,
       modelName,
       runId,
       samples,
@@ -131,18 +142,26 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
   }
 
   if(uqVizIsLoading || summaryIsLoading) {
-    return <div className="box"><DocumentTitle title="Dashboard"/><p>Loading...</p></div>
+    return <Loading/>
   }
-  else if(uqVizError) {
-    return (
-      <div className="box">
-        <DocumentTitle title="Dashboard"/>
-        <p>Error getting the prototype and support example embeddings for model {modelName}:</p>
-        <pre>{(uqVizError as Error).message}</pre>
-      </div>
-    )
-  }
-  else if(samples.length>0 && prototypeSupportEmbeddings?.getPrototypeSupportEmbeddings.length) {
+
+  const downloadButton = (
+    <OverlayTrigger
+      overlay={
+        <Tooltip id="downloadAllDataTooltip">
+          Download all data as JSON file
+        </Tooltip>
+      }
+      placement="bottom"
+    >
+      <Button aria-label="Download all data as JSON file" id={styles.downloadButton} variant="secondary" onClick={() => downloadData(samples, runId, "equine_data.json")}>
+        <FontAwesomeIcon icon={faDownload}/>
+      </Button>
+    </OverlayTrigger>
+  )
+
+  const isModelReplaced = dateTrained !== undefined && !!summary?.modelSummary && dateTrained !== summary.modelSummary.dateTrained
+  if(prototypeSupportEmbeddings?.getPrototypeSupportEmbeddings.length && !isModelReplaced) {
     const filteredSamples = filteredRows.map(d => d.sample)
 
     if(linkedSample !== null) {
@@ -151,7 +170,7 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
           classConfidenceThreshold={classConfidenceThreshold}
           getUrl={getUrl}
           inDistributionThreshold={inDistributionThreshold}
-          linkProblem={linkedRun === `${runId}` ? undefined : linkedRun === null ? `This link names sample ${linkedSample}, but not its run, so it can mean a sample of another run. Choose the sample in the table of all samples.` : `Sample ${linkedSample} of this link belongs to another run than the results in this tab. To see it, reload this page and upload the JSON file that you downloaded for that run, or analyze its files again and choose the sample in the table. Both remove the present results from this tab, so download them first if you need them.`}
+          linkProblem={linkedRun === `${runId}` ? undefined : linkedRun === null ? `This link names sample ${linkedSample}, but not its run, so it can mean a sample of another run. Choose the sample in the table of all samples.` : `Sample ${linkedSample} of this link belongs to another run than the results in this browser, which keeps only the latest ones. To see it, remove these results on the page of all samples and upload the JSON file that you downloaded for that run, or analyze its files again and choose the sample in the table. Download these results first if you need them.`}
           modelType={modelType}
           number={linkedSample}
           renderPlot={({sample, sampleCondition}) => (
@@ -185,19 +204,9 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
               <Button variant="secondary">Go to Model Summary Page <FontAwesomeIcon icon={faNewspaper}/></Button>
             </Link>
 
-            <OverlayTrigger
-              overlay={
-                <Tooltip id="downloadAllDataTooltip">
-                  Download all data as JSON file
-                </Tooltip>
-              }
-              placement="bottom"
-            >
-              <Button aria-label="Download all data as JSON file" id={styles.downloadButton} variant="secondary" onClick={() => downloadData(samples, runId, "equine_data.json")}>
-                <FontAwesomeIcon icon={faDownload}/>
-              </Button>
-            </OverlayTrigger>
-          </div>            
+            {downloadButton}
+          </div>
+          <StorageText/>
         </div>
 
         <div className="box">
@@ -274,5 +283,22 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
     )
   }
 
-  return <EmptyDashboard/>
+  return (
+    <div className="box">
+      <DocumentTitle title="Dashboard"/>
+      {downloadButton}
+      <h2>Results for model: {modelName}</h2>
+      {uqVizError ? (
+        <>
+          <p>Error getting the prototype and support example embeddings for model {modelName}:</p>
+          <pre className="text-wrap">{(uqVizError as Error).message}</pre>
+        </>
+      ) : isModelReplaced ? (
+        <p>The model {modelName} on the server is not the one that computed these results: it was trained again, or another model was stored under its name. Its training examples do not belong to the results, so this page does not show them. Analyze the files again to get the results of the new model.</p>
+      ) : (
+        <p>The model {modelName} has no training examples to compare the samples with, so this page does not show the results. Train the model on the training page, which keeps examples in it, and analyze the files again.</p>
+      )}
+      <StorageText/>
+    </div>
+  )
 }

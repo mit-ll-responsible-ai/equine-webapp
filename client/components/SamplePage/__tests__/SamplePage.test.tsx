@@ -8,7 +8,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 
 import Dashboard from "@/components/Dashboard/Dashboard"
 import ScatterUQDemoDashboard from "@/components/Dashboard/Demo/ScatterUQDemoDashboard"
-import { setModelName, setRunId, setSamples } from "@/redux/inferenceSettings"
+import { SampleType, setResults } from "@/redux/inferenceSettings"
 import store from "@/redux/store"
 import { render } from "@/utils/__tests__/render"
 import { goTo, renderWithRouter } from "@/utils/__tests__/renderWithRouter"
@@ -22,9 +22,7 @@ let plotted: number[][][] //the vectors of each requested plot
 beforeEach(() => {
   plotted = []
   Element.prototype.setPointerCapture = vi.fn()
-  store.dispatch(setModelName("m.eq"))
-  store.dispatch(setRunId(7))
-  store.dispatch(setSamples(SAMPLES))
+  showSamples(SAMPLES)
   vi.stubGlobal("fetch", async (_: string, {body}: {body: string}) => {
     const {query, variables} = JSON.parse(body)
     const answer = (data: object) => new Response(JSON.stringify({data}))
@@ -35,6 +33,7 @@ beforeEach(() => {
   })
 })
 
+const showSamples = (samples: SampleType[]) => store.dispatch(setResults({inputDataType: "Tabular", modelName: "m.eq", runId: 7, samples, serverUrl: store.getState().uiSettings.serverUrl}))
 async function openPage(element: JSX.Element, address = "/dashboard") {
   const page = await renderWithRouter(element, address)
   await vi.waitFor(() => expect(page.querySelector("h2, b")).not.toBeNull())
@@ -93,7 +92,7 @@ test("the next and previous samples follow the order of the table", async () => 
 })
 
 test("each step to another sample is announced once, also if the samples read the same", async () => {
-  store.dispatch(setSamples([...SAMPLES.slice(0, 2), {...SAMPLES[1], inputData: {dataIndex: 2}}]))
+  showSamples([...SAMPLES.slice(0, 2), {...SAMPLES[1], inputData: {dataIndex: 2}}])
   const page = await openPage(<Dashboard/>)
   await follow(page, "Sample 1")
   const said: string[] = []
@@ -143,13 +142,13 @@ test("a link without a sample to open says what to do", async () => {
   await follow(page, "All samples")
   expect(order(page).length).toBe(5)
   await goTo(() => { location.hash = "run=8&sample=1" })
-  expect(page.textContent).toMatch(/another run.*reload this page and upload the JSON file/)
+  expect(page.textContent).toMatch(/another run.*remove these results.*upload the JSON file/)
   await goTo(() => { location.hash = "sample=1" })
   expect(page.textContent).toMatch(/names sample 1, but not its run.*Choose the sample in the table/)
   expect(page.textContent).not.toContain("belongs to another run")
   expect(plotted).toStrictEqual([])
 
-  store.dispatch(setModelName(""))
+  showSamples([])
   expect((await openPage(<Dashboard/>, "/dashboard#run=8&sample=1")).textContent).toMatch(/link opens sample 1 of a run.*upload the JSON file.*You don't have any data/)
   expect(document.title).toBe("EQUI(NE)² - Dashboard")
   expect((await openPage(<Dashboard/>, "/dashboard#run=8")).textContent).not.toContain("This link")

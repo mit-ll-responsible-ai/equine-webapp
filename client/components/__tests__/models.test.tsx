@@ -10,7 +10,7 @@ import ModelSummaryEmptyPage from "@/components/ModelSummaryPage/ModelSummaryEmp
 import ModelSummaryPage from "@/components/ModelSummaryPage/ModelSummaryPage"
 import ScatterUQDataWrapper from "@/components/ScatterUQ/ScatterUQDataWrapper"
 import Training from "@/components/Training/Training"
-import { setModelName, setSamples } from "@/redux/inferenceSettings"
+import { setResults } from "@/redux/inferenceSettings"
 import store from "@/redux/store"
 import { change, render } from "@/utils/__tests__/render"
 
@@ -60,8 +60,7 @@ test.each([
 ])("%s forgets what the pages loaded, and the run of the model that it replaces", async (_, Form, button) => {
   const cached = ["ModelSummary", {modelName: NAME}]
   for(const [lastModel, samplesLeft] of [["Other.eq", 1], [NAME, 0]] as const) {
-    store.dispatch(setModelName(lastModel))
-    store.dispatch(setSamples([SAMPLE]))
+    store.dispatch(setResults({inputDataType: "Tabular", modelName: lastModel, runId: 1, samples: [SAMPLE], serverUrl: ""}))
     const queryClient = new QueryClient()
     queryClient.setQueryData(cached, "old")
 

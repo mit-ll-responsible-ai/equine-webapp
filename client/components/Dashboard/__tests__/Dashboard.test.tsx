@@ -3,7 +3,7 @@
 import { act } from "react-dom/test-utils"
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { setModelName, setRunId, setSamples } from "@/redux/inferenceSettings"
+import { SampleType, setInputDataType, setResults } from "@/redux/inferenceSettings"
 import store from "@/redux/store"
 import { change, render } from "@/utils/__tests__/render"
 
@@ -38,10 +38,9 @@ beforeEach(() => {
     if(!arePlotsSent) return new Promise(() => {}) //the plots keep loading
     return answer({dimensionalityReduction: {continuity: 1, embeddings: variables.data.map((_: number[], i: number) => [i, i]), srho: 1, stress: 0, trustworthiness: 1}})
   })
-  store.dispatch(setModelName("m.eq"))
-  store.dispatch(setRunId(1))
-  store.dispatch(setSamples([CONFIDENT, BETWEEN, MARKED]))
+  showSamples([CONFIDENT, BETWEEN, MARKED])
 })
+const showSamples = (samples: SampleType[]) => store.dispatch(setResults({inputDataType: "Tabular", modelName: "m.eq", runId: 1, samples, serverUrl: store.getState().uiSettings.serverUrl}))
 afterEach(() => localStorage.clear())
 const answer = (data: object) => new Response(JSON.stringify({data}))
 
@@ -84,7 +83,7 @@ test("the verdict is Outlier, without a long wait, if the summary fails", async 
 })
 
 test("a class with the name of a verdict has a filter of its own", async () => {
-  store.dispatch(setSamples([CONFIDENT, MARKED].map(({classProbabilities: {Boot, Bag}, ...sample}) => ({...sample, classProbabilities: {OOD: Boot, Bag}}))))
+  showSamples([CONFIDENT, MARKED].map(({classProbabilities: {Boot, Bag}, ...sample}) => ({...sample, classProbabilities: {OOD: Boot, Bag}})))
   const page = await openDashboard()
   await act(async () => label(page, "OOD (1)")?.click())
   expect([label(page, "OOD (1)"), label(page, "Unfamiliar (1)")].map(l => l?.control).map(c => (c as HTMLInputElement).checked)).toStrictEqual([false, true])
@@ -93,17 +92,17 @@ test("a class with the name of a verdict has a filter of its own", async () => {
 
 test.each(["OOD", "CLASS_CONFUSION", "IN_DISTRO_CONFIDENT"])("a confident sample of a class named %s is plotted with its class", async name => {
   labels = ["Boot", name]
-  store.dispatch(setSamples([{...CONFIDENT, classProbabilities: {Boot: 0.1, [name]: 0.9}}]))
+  showSamples([{...CONFIDENT, classProbabilities: {Boot: 0.1, [name]: 0.9}}])
   const page = await openDashboard()
   await open(page, 1)
   expect(page.querySelector("h3")?.textContent?.trim()).toBe(`Confident: ${name}`)
   expect(plotted).toContainEqual([[11], CONFIDENT.coordinates])
 })
 
-async function uploadSamples(samples: object[]) {
+async function uploadSamples(samples: object[], more?: object) {
   const page = await render(<EmptyDashboard/>)
   const input = page.querySelector<HTMLInputElement>("input[type=file]")!
-  const data = {modelName: "m.eq", runId: 1, samples, version: "0.1.0"}
+  const data = {modelName: "m.eq", runId: 1, samples, version: "0.1.0", ...more}
   Object.defineProperty(input, "files", {value: [new File([JSON.stringify(data)], "data.json")]})
   await act(async () => input.dispatchEvent(new Event("change", {bubbles: true})))
 }
@@ -116,6 +115,15 @@ test("an uploaded sample without classes is refused with a way to repair the fil
 test("an uploaded file whose samples have no place in the analyzed files is refused", async () => {
   await uploadSamples([CONFIDENT, {...MARKED, inputData: undefined}])
   await vi.waitFor(() => expect(store.getState().modal.body).toContain("/samples/1 must have required property 'inputData'"))
+})
+
+test("an uploaded file brings its input data type, and a file of an earlier version takes the selected one", async () => {
+  for(const [inputDataType, expected] of [["Image", "Image"], [undefined, "Image"], ["Tabular", "Tabular"]]) {
+    await uploadSamples([CONFIDENT], {inputDataType, runId: 2})
+    await vi.waitFor(() => expect(store.getState().inferenceSettings).toMatchObject({inputDataType: expected, runId: 2}))
+    showSamples([])
+    if(inputDataType === "Image") store.dispatch(setInputDataType("Image"))
+  }
 })
 
 test("the warning about scores that do not add up names the sample like the table", async () => {

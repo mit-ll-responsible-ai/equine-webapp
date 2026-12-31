@@ -10,12 +10,12 @@ import Col from 'react-bootstrap/Col'
 
 import { useMutation } from "@tanstack/react-query"
 
-import { ClassProbabilitiesType, setModelName, setRunId } from "@/redux/inferenceSettings"
+import { ClassProbabilitiesType } from "@/redux/inferenceSettings"
 import { showModal } from "@/redux/modal"
 import { useAppDispatch, useAppSelector } from "@/redux/reduxHooks"
 
-import { useProcessAndSetSamples } from "@/hooks/useProcessAndSetSamples"
 import useRefresh from "@/hooks/useRefresh"
+import { useSetResults } from "@/hooks/useSetResults"
 
 import { ROUTES } from "@/utils/routes"
 import uploadModelAndSampleFiles from "@/utils/uploadModelAndSampleFiles"
@@ -34,7 +34,7 @@ export default function SettingsForm() {
   const router = useRouter()
 
   const dispatch = useAppDispatch()
-  const processAndSetSamples = useProcessAndSetSamples()
+  const setResults = useSetResults()
   const refresh = useRefresh()
   const modelName = useAppSelector(state => state.inferenceSettings.modelName)
 
@@ -60,8 +60,10 @@ export default function SettingsForm() {
 
 
       /* Save data and go to dashboard */
-      processAndSetSamples(
-        data.runInference.samples.map(s => ({
+      await setResults({
+        modelName: runPipelineModelName,
+        runId: data.runInference.runId,
+        samples: data.runInference.samples.map(s => ({
           classProbabilities: s.labels.reduce((acc, l) => {
             acc[l.label] = l.confidence
             return acc
@@ -69,10 +71,8 @@ export default function SettingsForm() {
           coordinates: s.coordinates,
           inputData: s.inputData,
           ood: s.ood,
-        }))
-      )
-      dispatch(setRunId(data.runInference.runId))
-      dispatch(setModelName(runPipelineModelName))
+        })),
+      })
       router.push(ROUTES.DASHBOARD) //redirect to dashboard
     },
     onError: (error) => {
