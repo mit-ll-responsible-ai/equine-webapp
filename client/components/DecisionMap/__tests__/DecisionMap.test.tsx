@@ -125,7 +125,9 @@ test("marks are read and chosen with the keyboard", async () => {
     return [option(page)?.textContent, option(page)?.getAttribute("aria-selected"), option(page)?.getAttribute("aria-posinset"), option(page)?.getAttribute("aria-setsize")]
   }
   expect(await read("ArrowRight")).toStrictEqual(["Confident: Boot, 90% confident, outlier score 10%", "false", "1", "3"])
+  const first = option(page)!
   expect(await read("ArrowRight")).toStrictEqual(["Between classes: Bag, 60% confident, outlier score 30%", "false", "2", "3"])
+  expect([first.isConnected, option(page)?.id === first.id]).toStrictEqual([false, false]) //another element with another id
   expect((await read("End"))[0]).toBe("Unfamiliar: Boot, 80% confident, outlier score 97%")
   expect((await read("ArrowLeft", "Enter"))[1]).toBe("true")
   expect(shown(page)).toBe("1")

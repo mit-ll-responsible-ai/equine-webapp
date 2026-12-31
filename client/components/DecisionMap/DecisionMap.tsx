@@ -163,7 +163,7 @@ export default function DecisionMap({
         </div>
 
         <div
-          aria-activedescendant={active && `${id}-option`}
+          aria-activedescendant={active && `${id}-option-${activeIndex}`}
           aria-describedby={`${id}-help`}
           aria-label="Samples on the map"
           aria-multiselectable
@@ -190,11 +190,12 @@ export default function DecisionMap({
           {area && <div className={styles.area} style={getBox(area.from, area.to)}/>}
           {active && (
             <div
+              key={activeIndex}
               aria-posinset={activeIndex + 1}
               aria-selected={active.isChosen}
               aria-setsize={options.length}
               className={styles.option}
-              id={`${id}-option`}
+              id={`${id}-option-${activeIndex}`}
               role="option"
               style={{
                 left: active.x,
