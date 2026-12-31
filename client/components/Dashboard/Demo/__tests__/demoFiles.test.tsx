@@ -86,18 +86,32 @@ test("the demo page shows the files of its folder in order, each with its own in
     "notes.txt": {},
   })
   const page = await render(<DemoPage {...getStaticProps().props}/>)
-  const buttons = Array.from(page.querySelectorAll<HTMLButtonElement>("button[aria-pressed]"))
-  expect(buttons.slice(2).map(b => b.textContent)).toStrictEqual(["Photos", "Pets", "Birds"])
+  const goTo = async (hash: string, heading: string) => {
+    await act(async () => { location.hash = hash })
+    await vi.waitFor(() => expect(page.querySelector("h2")?.textContent).toBe(heading))
+  }
+  const examples = () => Array.from(page.querySelectorAll("a[aria-current]"))
+  expect(examples().slice(2).map(a => a.textContent)).toStrictEqual(["Photos", "Pets", "Birds"])
   const open = async (name: string, modelType: string) => {
-    await act(async () => buttons.find(b => b.textContent === name)!.click())
+    await goTo(`example=${name}`, "ScatterUQ Demo")
+    await vi.waitFor(() => expect(examples().find(a => a.getAttribute("aria-current") === "true")?.textContent).toBe(name))
     await act(async () => page.querySelector<HTMLElement>("[id*=controlBar] button")!.focus())
     await vi.waitFor(() => expect(document.querySelector("[role=tooltip]")?.textContent).toContain(getOutlierScoreText(modelType)))
     await act(async () => (document.activeElement as HTMLElement).blur())
-    return {titles: Array.from(page.querySelectorAll("h4")).map(h => h.textContent?.trim()), ages: Array.from(page.querySelectorAll("pre")).map(pre => JSON.parse(pre.textContent!).age)}
+    const shown: {ages: number[], images: string[], titles: (string | undefined)[]} = {ages: [], images: [], titles: []}
+    for(const number of [1, 2, 3]) {
+      await goTo(`example=${name}&sample=${number}`, `Sample ${number}`)
+      await vi.waitFor(() => expect(page.querySelectorAll("img, pre").length).toBe(2)) //the sample and a training example
+      shown.titles.push(page.querySelector("h3")?.textContent?.trim())
+      shown.ages.push(...Array.from(page.querySelectorAll("pre")).map(pre => JSON.parse(pre.textContent!).age))
+      shown.images.push(...Array.from(page.querySelectorAll("img")).map(img => img.getAttribute("src")!.split(",")[1]))
+    }
+    return shown
   }
 
-  expect((await open("Photos", "EquineProtonet")).titles).toStrictEqual(["Confident: dog", "Between classes: dog or cat", "Unfamiliar: cat?"])
-  expect(Array.from(page.querySelectorAll("img")).map(img => img.getAttribute("src")!.split(",")[1])).toEqual(["sample0", "support1", "sample1", "support0", "sample2", "support0"])
+  const photos = await open("Photos", "EquineProtonet")
+  expect(photos.titles).toStrictEqual(["Confident: dog", "Between classes: dog or cat", "Unfamiliar: cat?"])
+  expect(photos.images).toEqual(["sample0", "support1", "sample1", "support0", "sample2", "support0"])
 
   const pets = await open("Pets", "EquineGP")
   expect(pets.titles[2]).toBe("Spread over classes: cat?")

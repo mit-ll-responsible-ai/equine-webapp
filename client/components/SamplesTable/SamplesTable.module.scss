@@ -9,10 +9,15 @@
     font-weight: bold;
   }
 
+  /* A row that gets the focus stays below the headings at the top of the page */
+  tbody a {
+    scroll-margin-top: 3.5rem;
+  }
+
   @media screen and (min-width: 769px) {
     th, td {
       border-bottom: 1px solid gray;
-      padding: 0.5rem;
+      padding: 0.5rem 1rem;
 
       &:nth-child(4), &:nth-child(6) {
         text-align: right;
@@ -32,7 +37,7 @@
     }
   }
 
-  /* Each row is a card with the names of its values, and the headings are buttons above the cards */
+  /* Each row is a card with the names of its values, which opens its sample, and the headings are buttons above the cards */
   @media screen and (max-width: 768px) {
     &, thead, tbody {
       display: block;
@@ -65,6 +70,13 @@
         display: grid;
         grid-template-columns: 3fr 2fr;
         padding: 0.75rem 0;
+        position: relative;
+      }
+
+      a::after {
+        content: "";
+        inset: 0;
+        position: absolute;
       }
 
       [data-name]::before {

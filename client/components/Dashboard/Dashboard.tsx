@@ -16,15 +16,17 @@ import { GetPrototypeSupportEmbeddingsQuery, useGetPrototypeSupportEmbeddingsQue
 import ControlBar from "@/components/ControlBar/ControlBar"
 import EmptyDashboard, { DashboardDataType } from "./EmptyDashboard"
 import Filters from "@/components/Filters/Filters"
-import FilteredTable from "@/components/FilteredTable/FilteredTable"
+import SamplePage from "@/components/SamplePage/SamplePage"
 import SamplesBarChart from "@/components/SamplesBarChart/SamplesBarChart"
 import SamplesTable from "@/components/SamplesTable/SamplesTable"
 
+import useAddress from "@/hooks/useAddress"
 import useFilters, { getFilterLabels, sampleMatchesFilters } from "@/hooks/useFilters"
-import useSampleTable from "@/hooks/useSampleTable"
+import useSampleTable, { SampleRow } from "@/hooks/useSampleTable"
 
 import determineSampleCondition from "@/utils/determineSampleCondition"
 import { downloadStringAsFile } from "@/utils/downloadFile"
+import getSampleNumber from "@/utils/getSampleNumber"
 import getLocalStorageItem from "@/utils/localStorage/getLocalStorageItem"
 import { ROUTES } from "@/utils/routes"
 import setDocumentTitle from "@/utils/setDocumentTitle"
@@ -38,11 +40,13 @@ import styles from "./Dashboard.module.scss"
 import Link from "next/link"
 import ScatterUQ from "../ScatterUQ/ScatterUQ"
 import ScatterUQDataWrapper from "../ScatterUQ/ScatterUQDataWrapper"
-import { PlotDataForSample, getPlotDataForSample } from "@/utils/getPlotDataForSample"
+import { getPlotDataForSample } from "@/utils/getPlotDataForSample"
 
 
 export default function Dashboard() {
-  useEffect(() => setDocumentTitle("Dashboard"))
+  const address = useAddress()
+  const linkedSample = address.get("sample")
+  useEffect(() => setDocumentTitle(linkedSample ? `Sample ${linkedSample}` : "Dashboard"))
 
   //make sure that the model name is selected (ie not empty)
   //before calling the useGetPrototypeSupportEmbeddingsQuery hook in DashboardContent
@@ -50,13 +54,14 @@ export default function Dashboard() {
 
   return (
     <div id={styles.dashboard}>
-      {modelName ? <DashboardContent/> : <EmptyDashboard/>}
+      {modelName ? <DashboardContent linkedRun={address.get("run")} linkedSample={linkedSample}/> : <EmptyDashboard/>}
     </div>
   )
 }
 
 
-function DashboardContent() {
+//the address can name a sample and its run
+function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, linkedSample: string | null}) {
   //initialize state from local storage
   const [classConfidenceThreshold, setClassConfidenceThreshold] = useState<number>(getLocalStorageItem("confidenceThreshold", 70))
   const [inDistributionThreshold, setInDistributionThreshold] = useState<number>(getLocalStorageItem("inDistributionThreshold", 95))
@@ -88,24 +93,22 @@ function DashboardContent() {
   const modelType = summary?.modelSummary?.modelType
 
   //filter the samples depending on the selections the user made in the filters
-  const filteredPlotDataForSamples = useMemo(() => samples.map((sample,i) => ({
-    sample,
-    sampleCondition: sampleConditions[i],
-  })).filter(
+  const rows = useMemo(() => samples.map((sample, i) => ({sample, sampleCondition: sampleConditions[i]})), [sampleConditions, samples])
+  const filteredRows = useMemo(() => rows.filter(
     ({sample, sampleCondition}) => sampleMatchesFilters(filters, sample, sampleCondition, chosen)
-  ).map(
-    //we want to run getPlotDataForSample here, once for each sample,
-    //because it's used for each local plot and for the global plot
-    ({sample, sampleCondition}) => getPlotDataForSample(sample,sampleCondition,prototypeSupportEmbeddings)
-  ), [chosen, filters, prototypeSupportEmbeddings, sampleConditions, samples])
-  const table = useSampleTable(filteredPlotDataForSamples)
+  ), [chosen, filters, rows])
+  const table = useSampleTable(filteredRows)
 
   //the global plot is shown from a click on its button until other samples or verdicts are shown
-  const [globalPlotData, setGlobalPlotData] = useState<PlotDataForSample[]>()
-  const isGlobalPlotShown = globalPlotData?.length === filteredPlotDataForSamples.length && filteredPlotDataForSamples.every(
-    ({sample, sampleCondition}, i) => sample === globalPlotData[i].sample && sampleCondition === globalPlotData[i].sampleCondition
+  const [globalPlotRows, setGlobalPlotRows] = useState<SampleRow[]>()
+  const isGlobalPlotShown = globalPlotRows?.length === filteredRows.length && filteredRows.every(
+    ({sample, sampleCondition}, i) => sample === globalPlotRows[i].sample && sampleCondition === globalPlotRows[i].sampleCondition
   )
-  if(globalPlotData && !isGlobalPlotShown) setGlobalPlotData(undefined)
+  if(globalPlotRows && !isGlobalPlotShown) setGlobalPlotRows(undefined)
+
+  const getUrl = (sample?: SampleType) => (
+    ROUTES.DASHBOARD + (sample ? `#${new URLSearchParams({run: `${runId}`, sample: `${getSampleNumber(sample)}`})}` : "")
+  )
 
   const downloadData = (samples: SampleType[], runId: number, fileName: string) => {
     if(modelName === "") {
@@ -140,9 +143,37 @@ function DashboardContent() {
     )
   }
   else if(samples.length>0 && prototypeSupportEmbeddings?.getPrototypeSupportEmbeddings.length) {
-    const filteredSamples = filteredPlotDataForSamples.map(d => d.sample)
-    const filteredSampleConditions = filteredPlotDataForSamples.map(d => d.sampleCondition)
-    
+    const filteredSamples = filteredRows.map(d => d.sample)
+    const filteredSampleConditions = filteredRows.map(d => d.sampleCondition)
+
+    if(linkedSample !== null) {
+      return (
+        <SamplePage
+          classConfidenceThreshold={classConfidenceThreshold}
+          getUrl={getUrl}
+          inDistributionThreshold={inDistributionThreshold}
+          linkProblem={linkedRun === `${runId}` ? undefined : `Sample ${linkedSample} of this link belongs to another run than the results in this tab. To see it, reload this page and upload the JSON file that you downloaded for that run, or analyze its files again and choose the sample in the table. Both remove the present results from this tab, so download them first if you need them.`}
+          modelType={modelType}
+          number={linkedSample}
+          renderPlot={({sample, sampleCondition}) => (
+            <ScatterUQDataWrapper
+              inDistributionThreshold={inDistributionThreshold}
+              inputDataType={inputDataType}
+              modelName={modelName}
+              sampleConditions={[sampleCondition]}
+              prototypeSupportEmbeddings={getPlotDataForSample(sample, sampleCondition, prototypeSupportEmbeddings).getPrototypeSupportEmbeddings!}
+              runId={runId}
+              samples={[sample]}
+              serverUrl={serverUrl}
+            >
+              {props => <ScatterUQ height={800} modelType={modelType} {...props}/>}
+            </ScatterUQDataWrapper>
+          )}
+          rows={rows}
+          table={table}
+        />
+      )
+    }
 
     return (
       <div id={styles.isData}>
@@ -174,6 +205,7 @@ function DashboardContent() {
             chosen={chosen}
             classConfidenceThreshold={classConfidenceThreshold}
             filters={filters}
+            getUrl={getUrl}
             inDistributionThreshold={inDistributionThreshold}
             modelType={modelType}
             samples={samples}
@@ -202,33 +234,25 @@ function DashboardContent() {
           toggleFilter={toggleFilter}
         />
 
-        <div className="box">
-          <SamplesTable
-            {...table}
-            classConfidenceThreshold={classConfidenceThreshold}
-            inDistributionThreshold={inDistributionThreshold}
-            modelType={modelType}
-            numSamples={samples.length}
-          />
-        </div>
-
-        <FilteredTable
+        <SamplesTable
+          {...table}
           classConfidenceThreshold={classConfidenceThreshold}
-          downloadFilteredData={() => downloadData(
+          downloadSamples={() => downloadData(
             filteredSamples,
             runId,
             "equine_filtered_data.json",
           )}
-          plotDataForSamples={filteredPlotDataForSamples}
+          getUrl={getUrl}
           inDistributionThreshold={inDistributionThreshold}
           modelType={modelType}
+          numSamples={samples.length}
         />
 
         <div className="box">
           <h4>Global Scatterplot with UMAP</h4>
 
-          <p>This plot shows all the samples listed above and the training examples of their classes. The server computes it only when you click the button, which can take long for many samples. Click it again when other samples or verdicts are shown.</p>
-          <Button aria-disabled={isGlobalPlotShown} className={`mb-3 ${isGlobalPlotShown ? "disabled" : ""}`} disabled={filteredSamples.length === 0} onClick={() => setGlobalPlotData(filteredPlotDataForSamples)}>
+          <p>This plot shows all the samples that pass the filters and your choice on the map, and the training examples of their classes. The server computes it only when you click the button, which can take long for many samples. Click it again when other samples or verdicts are shown.</p>
+          <Button aria-disabled={isGlobalPlotShown} className={`mb-3 ${isGlobalPlotShown ? "disabled" : ""}`} disabled={filteredSamples.length === 0} onClick={() => setGlobalPlotRows(filteredRows)}>
             Draw Global Scatterplot ({filteredSamples.length} sample(s))
           </Button>
 
@@ -237,8 +261,8 @@ function DashboardContent() {
             //We need to merge all of them together for the global plot.
             //This is basically a set merging operation.
             const mergedPrototypeSupportEmbeddings = Object.values(
-              filteredPlotDataForSamples.reduce((acc,d) => {
-                d.getPrototypeSupportEmbeddings?.getPrototypeSupportEmbeddings.forEach(pse => {
+              filteredRows.reduce((acc,d) => {
+                getPlotDataForSample(d.sample, d.sampleCondition, prototypeSupportEmbeddings).getPrototypeSupportEmbeddings?.getPrototypeSupportEmbeddings.forEach(pse => {
                   acc[pse.label] = pse //add this relevant PSE to the set
                 })
                 return acc

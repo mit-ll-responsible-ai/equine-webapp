@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
 import React from "react"
+import Alert from 'react-bootstrap/Alert'
 import Button from 'react-bootstrap/Button'
 import Link from "next/link"
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -10,6 +11,7 @@ import { ClassProbabilitiesType, SampleType, rawSampleSchema, setModelName, setR
 import { closeModal, showModal } from "@/redux/modal"
 import { useAppDispatch } from "@/redux/reduxHooks"
 
+import useAddress from "@/hooks/useAddress"
 import { useProcessAndSetSamples } from "@/hooks/useProcessAndSetSamples"
 
 import packageJson from "@/package.json"
@@ -43,6 +45,7 @@ export type DashboardDataType = {
 export default function EmptyDashboard() {
   const dispatch = useAppDispatch()
   const processAndSetSamples = useProcessAndSetSamples()
+  const linkedSample = useAddress().get("sample")
 
   const uploadDataFile = async (e:React.ChangeEvent<HTMLInputElement>) => {
     dispatch(showModal({ //open the modal
@@ -131,6 +134,7 @@ export default function EmptyDashboard() {
   return (
     <div id={styles.emptyDashboard}>
       <div>
+        {linkedSample !== null && <Alert className="m-3 mx-auto" style={{maxWidth: "40rem"}} variant="warning">This link opens sample {linkedSample} of a run, but this browser tab has no results. They leave a tab when it is reloaded or closed. If you downloaded the data of the run, upload the JSON file below to open the sample. If not, analyze the files again and choose the sample in the table.</Alert>}
         <div><b>You don&apos;t have any data for the dashboard yet. You can:</b></div>
         <br/>
         <div style={{marginBottom: "0.5em"}}>Go to the home page to run the pipeline</div>

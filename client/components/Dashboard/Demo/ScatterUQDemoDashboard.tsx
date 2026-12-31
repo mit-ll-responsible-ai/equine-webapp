@@ -1,26 +1,29 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
-import React, { useEffect, useMemo, useState } from "react"
+import React, { useEffect, useMemo } from "react"
 import dynamic from "next/dynamic"
+import Link from "next/link"
 
 import Alert from "react-bootstrap/Alert"
-import Button from "react-bootstrap/Button"
 
 import type { InputDataType, SampleType } from "@/redux/inferenceSettings"
 
 import { GetPrototypeSupportEmbeddingsQuery } from "@/graphql/generated"
 
+import useAddress from "@/hooks/useAddress"
 import useFilters, { getFilterLabels, sampleMatchesFilters } from "@/hooks/useFilters"
 import useSampleTable from "@/hooks/useSampleTable"
 
 import ControlBar from "@/components/ControlBar/ControlBar"
 import Filters from "@/components/Filters/Filters"
+import SamplePage from "@/components/SamplePage/SamplePage"
 import SamplesBarChart from "@/components/SamplesBarChart/SamplesBarChart"
 import SamplesTable from "@/components/SamplesTable/SamplesTable"
-import { FeatureDataQuery, ScatterUQDataProps, StructuredDimRedOutputType } from "@/components/ScatterUQ/types"
+import { FeatureDataQuery, StructuredDimRedOutputType } from "@/components/ScatterUQ/types"
 
-import determineSampleCondition, { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition"
-import getLabelsSortedByProbability from "@/utils/getLabelsSortedByProbability"
+import determineSampleCondition from "@/utils/determineSampleCondition"
+import getSampleNumber from "@/utils/getSampleNumber"
+import { ROUTES } from "@/utils/routes"
 import setDocumentTitle from "@/utils/setDocumentTitle"
 
 import getClassCounts from "../getClassCounts"
@@ -38,12 +41,6 @@ import vnatTableDataUnpopulated from "./vnat-table-data.json"
 import vnatInferenceSamplesInput from "./vnat-inference-samples-input.json"
 import vnatSupportExamplesInput from "./vnat-support-examples-input.json"
 import vnatGlobalUmapUnpopulated from "./vnat-global-umap.json"
-
-import styles from "./ScatterUQDemoDashboard.module.scss"
-import HowToReadPlots from "@/components/ScatterUQ/HowToReadPlots"
-import { SampleConditionText } from "@/components/ScatterUQ/SampleConditionText"
-import { PaginationControls } from "@/components/PaginationControls/PaginationControls"
-import { ColumnDef, flexRender, getCoreRowModel, getPaginationRowModel, useReactTable } from "@tanstack/react-table"
 
 const ScatterUQ = dynamic(() => import("@/components/ScatterUQ/ScatterUQ"), {ssr: false}) //the browser draws the plots, the build does not
 
@@ -162,11 +159,33 @@ export const DATA_OPTIONS = [
 
 
 export default function ScatterUQDemoDashboard({ files }: { files: DemoFile[] }) {
-  useEffect(() => setDocumentTitle("Scatter UQ Demo Dashboard"))
+  const address = useAddress()
+  const linkedName = address.get("example"), linkedSample = address.get("sample")
+  useEffect(() => setDocumentTitle(linkedSample ? `Sample ${linkedSample}` : "Scatter UQ Demo Dashboard"))
 
   const options = useMemo(() => [...DATA_OPTIONS, ...files.map(readDemoFile)], [files])
-  const [index, setIndex] = useState<number>(0)
-  const {
+  const linkedOption = options.find(({name}) => name === linkedName)
+
+  return (
+    <div id="isData">
+      <DemoContent
+        linkedSample={linkedSample}
+        linkProblem={linkedName === null || linkedOption ? undefined : `The demo has no example named "${linkedName}". Choose one of these: ${options.map(({name}) => name).join(", ")}.`}
+        option={linkedOption || options[0]}
+        options={options}
+      />
+    </div>
+  )
+}
+
+
+type Option = typeof DATA_OPTIONS[number] | ReturnType<typeof readDemoFile>
+
+function DemoContent({
+  linkedSample,
+  linkProblem,
+  option: {
+    name,
     description,
     modelType,
     inputDataType,
@@ -176,29 +195,65 @@ export default function ScatterUQDemoDashboard({ files }: { files: DemoFile[] })
     getInferenceSampleTabularData,
     getSupportExampleImageSrc,
     getSupportExampleTabularData,
-  } = options[index]
-
-
+  },
+  options,
+}: {
+  linkedSample: string | null, //the number of the sample that the address names
+  linkProblem?: string,
+  option: Option, //the example that the page shows
+  options: Option[],
+}) {
   const classCounts = useMemo(() => getClassCounts(globalUmapData.samples, globalUmapData.sampleConditions), [globalUmapData])
   const labels = useMemo(() => getFilterLabels(globalUmapData.samples), [globalUmapData.samples])
 
   const { chosen, filters, setChosen, setFilters, toggleFilter } = useFilters(labels)
 
-  const filteredTableData = scatterUqData.filter(({sampleConditions, samples}) => sampleMatchesFilters(filters, samples[0], sampleConditions[0], chosen))
-  const rows = useMemo(() => globalUmapData.samples.map((sample, i) => ({sample, sampleCondition: globalUmapData.sampleConditions[i]})).filter(
+  const rows = useMemo(() => globalUmapData.samples.map((sample, i) => ({sample, sampleCondition: globalUmapData.sampleConditions[i]})), [globalUmapData])
+  const table = useSampleTable(useMemo(() => rows.filter(
     ({sample, sampleCondition}) => sampleMatchesFilters(filters, sample, sampleCondition, chosen)
-  ), [chosen, filters, globalUmapData])
-  const table = useSampleTable(rows)
+  ), [chosen, filters, rows]))
 
+  const getUrl = (sample?: SampleType, example=name) => (
+    `${ROUTES.DEMO}#${new URLSearchParams({example, ...(sample && {sample: getSampleNumber(sample).toString()})})}`
+  )
+
+  if(linkedSample !== null) {
+    return (
+      <SamplePage
+        classConfidenceThreshold={CLASS_CONFIDENCE_THRESHOLD}
+        getUrl={getUrl}
+        inDistributionThreshold={IN_DISTRO_THRESHOLD}
+        linkProblem={linkProblem}
+        modelType={modelType}
+        number={linkedSample}
+        renderPlot={({sample}) => (
+          <ScatterUQ
+            {...scatterUqData.find(({samples}) => samples[0] === sample)!}
+            inputDataType={inputDataType}
+            modelType={modelType}
+            getInferenceSampleImageSrc={getInferenceSampleImageSrc}
+            getInferenceSampleTabularData={getInferenceSampleTabularData}
+            getSupportExampleImageSrc={getSupportExampleImageSrc}
+            getSupportExampleTabularData={getSupportExampleTabularData}
+            height={800}
+            thresholds={10}
+          />
+        )}
+        rows={rows}
+        table={table}
+      />
+    )
+  }
   return (
-    <div id="isData">
+    <>
       <div className="box">
         <h2>ScatterUQ Demo</h2>
         <p>This page is a demo for the paper <a href="https://www.computer.org/csdl/proceedings-article/vis/2023/255700a246/1T3cOAGFXbi" target="_blank"><i>ScatterUQ: Interactive Uncertainty Visualizations for Multiclass Deep Learning Problems</i></a> by Harry X. Li, Steven Jorgensen, John Holodnak and Allan B. Wollaber (IEEE VIS 2023). The paper presents plots that compare a sample with training examples, to explain why a model is confident about its class, unsure between classes, or marks it as out of distribution.</p>
 
-        {options.map(({name}, i) => 
-          <span key={i}>
-            <Button aria-pressed={index===i} variant={index===i?"primary":"outline-primary"} onClick={() => setIndex(i)}>{name}</Button>
+        {linkProblem && <Alert variant="warning">{linkProblem}</Alert>}
+        {options.map(option =>
+          <span key={option.name}>
+            <Link aria-current={option.name===name} className={`btn btn-${option.name===name?"primary":"outline-primary"}`} href={getUrl(undefined, option.name)}>{option.name}</Link>
             &nbsp;
           </span>
         )}
@@ -212,6 +267,7 @@ export default function ScatterUQDemoDashboard({ files }: { files: DemoFile[] })
           classConfidenceThreshold={CLASS_CONFIDENCE_THRESHOLD}
           disabled
           filters={filters}
+          getUrl={getUrl}
           inDistributionThreshold={IN_DISTRO_THRESHOLD}
           modelType={modelType}
           samples={globalUmapData.samples}
@@ -234,24 +290,13 @@ export default function ScatterUQDemoDashboard({ files }: { files: DemoFile[] })
         toggleFilter={toggleFilter}
       />
 
-      <div className="box">
-        <SamplesTable
-          {...table}
-          classConfidenceThreshold={CLASS_CONFIDENCE_THRESHOLD}
-          inDistributionThreshold={IN_DISTRO_THRESHOLD}
-          modelType={modelType}
-          numSamples={globalUmapData.samples.length}
-        />
-      </div>
-
-      <FilteredTable
-        data={filteredTableData}
-        getInferenceSampleImageSrc={getInferenceSampleImageSrc}
-        getInferenceSampleTabularData={getInferenceSampleTabularData}
-        getSupportExampleImageSrc={getSupportExampleImageSrc}
-        getSupportExampleTabularData={getSupportExampleTabularData}
-        inputDataType={inputDataType}
+      <SamplesTable
+        {...table}
+        classConfidenceThreshold={CLASS_CONFIDENCE_THRESHOLD}
+        getUrl={getUrl}
+        inDistributionThreshold={IN_DISTRO_THRESHOLD}
         modelType={modelType}
+        numSamples={rows.length}
       />
 
       {/* <div className="box">
@@ -268,125 +313,6 @@ export default function ScatterUQDemoDashboard({ files }: { files: DemoFile[] })
           thresholds={10}
         />
       </div> */}
-      
-    </div>
-  )
-}
-
-
-const FilteredTable = ({
-  data,
-  getInferenceSampleImageSrc,
-  getInferenceSampleTabularData,
-  getSupportExampleImageSrc,
-  getSupportExampleTabularData,
-  inputDataType,
-  modelType,
-}: {
-  data: {
-    continuity: number,
-    inDistributionThreshold: number,
-    stress: number,
-    prototypeSupportEmbeddings: GetPrototypeSupportEmbeddingsQuery,
-    sampleConditions: SAMPLE_CONDITIONS[],
-    samples: SampleType[],
-    scree?: number[] | null,
-    srho: number,
-    structuredEmbeddings: StructuredDimRedOutputType,
-    trustworthiness: number,
-  }[],
-  getInferenceSampleImageSrc: ScatterUQDataProps["getInferenceSampleImageSrc"],
-  getInferenceSampleTabularData: ScatterUQDataProps["getInferenceSampleTabularData"],
-  getSupportExampleImageSrc: ScatterUQDataProps["getSupportExampleImageSrc"],
-  getSupportExampleTabularData: ScatterUQDataProps["getSupportExampleTabularData"],
-  inputDataType: InputDataType,
-  modelType: string,
-}) => {
-  // Define columns with custom renderers
-  const columns:ColumnDef<typeof data[number]>[] = [
-    {
-      accessorKey: 'id',
-      cell: (info) => {
-        const d = info.row.original
-        const labelsSortedByProbability = getLabelsSortedByProbability(d.samples[0], d.prototypeSupportEmbeddings)
-
-        return (
-          <div className="test">
-            <br/>
-            <br/>
-            <SampleConditionText
-              classConfidenceThreshold={CLASS_CONFIDENCE_THRESHOLD}
-              condition={d.sampleConditions[0]}
-              inDistributionThreshold={IN_DISTRO_THRESHOLD}
-              modelType={modelType}
-              sample={d.samples[0]}
-              sortedLabels={labelsSortedByProbability}
-            />
-            <ScatterUQ
-              {...d}
-              inputDataType={inputDataType}
-              modelType={modelType}
-              getInferenceSampleImageSrc={getInferenceSampleImageSrc}
-              getInferenceSampleTabularData={getInferenceSampleTabularData}
-              getSupportExampleImageSrc={getSupportExampleImageSrc}
-              getSupportExampleTabularData={getSupportExampleTabularData}
-              height={800}
-              thresholds={10}
-            />
-            <br/>
-            <br/>
-          </div>
-        )
-      },
-    },
-  ]
-
-  // Initialize table
-  const table = useReactTable({
-    data,
-    columns,
-    getCoreRowModel: getCoreRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    initialState: {
-      pagination: {
-        pageSize: 10,
-      },
-    },
-  });
-
-
-  return (
-    <div className="row">
-      <div className="col">
-        <div id={styles.filteredTable} className="box">
-          <h3>Scatter UQ Inference Samples</h3>
-
-          <p>Local Dimensionality Reduction Plots using PCA</p>
-          <HowToReadPlots/>
-
-          <div>
-            <div style={{marginLeft:"-1rem",marginRight:"-1rem",marginBottom:"1rem"}}>
-              {table.getRowModel().rows.map((row) => (
-                <div key={row.id}>
-                  {row.getVisibleCells().map((cell) => (
-                    <div
-                      key={cell.id}
-                      style={{
-                        border: '1px solid #ddd',
-                        padding: '1rem',
-                      }}
-                    >
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </div>
-
-            <PaginationControls numRows={data.length} table={table}/>
-          </div>
-        </div>
-      </div>
-    </div>
+    </>
   )
 }

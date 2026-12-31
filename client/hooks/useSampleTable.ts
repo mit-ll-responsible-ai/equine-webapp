@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { ascending } from "d3"
 
 import type { SampleType } from "@/redux/inferenceSettings"
@@ -26,11 +26,12 @@ type Column = keyof typeof COLUMNS
 export const COLUMN_NAMES = Object.keys(COLUMNS) as Column[]
 
 /**
- * The order of a table of samples and the number of rows that it shows
+ * The state of a table of samples, which stays while the page shows one sample
  * @param rows  the samples of the table in any order. Rows with equal values keep this order
  */
 export default function useSampleTable(rows: SampleRow[]) {
-  const [limit, setLimit] = useState<number>(50)
+  const [limit, setLimit] = useState<number>(50) //the number of rows that the table shows
+  const placeRef = useRef({focusedId: "", scrollTop: 0}) //the focus and the scroll position of the page with the table
   const [sorting, setSorting] = useState<{column: Column, isDescending: boolean}>({column: "Sample", isDescending: false})
 
   const sortedRows = useMemo(() => {
@@ -38,5 +39,6 @@ export default function useSampleTable(rows: SampleRow[]) {
     return [...rows].sort((a, b) => (sorting.isDescending ? -1 : 1)*ascending(values.get(a), values.get(b)))
   }, [rows, sorting])
 
-  return { limit, rows: sortedRows, setLimit, setSorting, sorting }
+  const sortingText = `sorted by ${sorting.column.toLowerCase()}, ${sorting.isDescending ? "descending" : "ascending"}`
+  return { limit, placeRef, rows: sortedRows, setLimit, setSorting, sorting, sortingText }
 }

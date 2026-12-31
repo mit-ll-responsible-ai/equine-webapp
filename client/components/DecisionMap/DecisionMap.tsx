@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
 import React, { useId, useMemo, useRef, useState } from "react"
+import Link from "next/link"
 import Button from "react-bootstrap/Button"
 import { minIndex, rollup, scaleSqrt, sum } from "d3"
 
@@ -11,6 +12,7 @@ import type { SampleType } from "@/redux/inferenceSettings"
 import determineSampleCondition, { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition"
 import getMostLikelyClass from "@/utils/getMostLikelyClass"
 import { getOutlierAxisName } from "@/utils/getOutlierScoreText"
+import getSampleNumber from "@/utils/getSampleNumber"
 import getVerdictName from "@/utils/getVerdictName"
 
 import getMarks, { Mark } from "./getMarks"
@@ -25,6 +27,7 @@ type Props = {
   classConfidenceThreshold: number,
   disabled?: boolean, //whether the limits are fixed
   filters: string[],
+  getUrl: (sample: SampleType) => string, //the address of a sample
   inDistributionThreshold: number,
   modelType?: string,
   samples: SampleType[],
@@ -74,6 +77,7 @@ export default function DecisionMap({
   classConfidenceThreshold,
   disabled,
   filters,
+  getUrl,
   inDistributionThreshold,
   modelType,
   samples,
@@ -93,6 +97,7 @@ export default function DecisionMap({
   ), [chosen, classConfidenceThreshold, filters, inDistributionThreshold, samples, scaleX])
   const options = marks.filter(mark => mark.matchesFilters)
 
+  const [chosenSample] = chosen.size === 1 ? Array.from(chosen) : []
   const [activeIndex, setActiveIndex] = useState<number>(-1) //the option that is pointed at, or reached with the arrow keys
   const active: Mark | undefined = options[activeIndex]
   const [area, setArea] = useState<{from: Point, to: Point} | null>(null) //the area that the pointer draws
@@ -141,7 +146,7 @@ export default function DecisionMap({
     <div className={styles.decisionMap}>
       <h3>Confidence and Outlier Score of Each Sample</h3>
       <p className="mb-2" id={`${id}-help`}>
-        Each mark is a sample, and a larger mark is several samples with similar scores. Click or tap a mark, or drag across several, to see only these samples below. With the keyboard, use the arrow keys and Enter.
+        Each mark is a sample, and a larger mark is several samples with similar scores. Click or tap a mark, or drag across several, to see only these samples in the table below. A link under the map opens a sample that is chosen alone. With the keyboard, use the arrow keys and Enter.
         {!disabled && " Drag the round handles to move your two limits."}
       </p>
       <div className={styles.legend}>
@@ -234,7 +239,8 @@ export default function DecisionMap({
 
       <div className={styles.choice}>
         <span role="status">{chosen.size > 0 && `Chosen: ${chosen.size} of ${samples.length} samples.`}</span>{" "}
-        {chosen.size > 0 && <Button onClick={() => { setChosen(new Set()); marksRef.current?.focus() }} size="sm" variant="outline-secondary">Show all samples</Button>}
+        {chosen.size > 0 && <Button onClick={() => { setChosen(new Set()); marksRef.current?.focus() }} size="sm" variant="outline-secondary">Show all samples</Button>}{" "}
+        {chosenSample && <Link className="btn btn-primary btn-sm" href={getUrl(chosenSample)} id="open-chosen-sample" prefetch={false}>Open sample {getSampleNumber(chosenSample)}</Link>}
       </div>
     </div>
   )

@@ -1,14 +1,18 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
-import { useId } from "react"
+import { useCallback, useEffect, useId } from "react"
 import { flushSync } from "react-dom"
+import Link from "next/link"
 import Button from "react-bootstrap/Button"
+import OverlayTrigger from "react-bootstrap/OverlayTrigger"
+import Tooltip from "react-bootstrap/Tooltip"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
-import { faSort, faSortDown, faSortUp } from "@fortawesome/free-solid-svg-icons"
+import { faDownload, faSort, faSortDown, faSortUp } from "@fortawesome/free-solid-svg-icons"
 
 import { formatPercent } from "@/components/ScatterUQ/SampleConditionText"
 import Verdict from "@/components/Verdict/Verdict"
 import useSampleTable, { COLUMN_NAMES } from "@/hooks/useSampleTable"
+import type { SampleType } from "@/redux/inferenceSettings"
 import getMostLikelyClass from "@/utils/getMostLikelyClass"
 import getRunnerUp from "@/utils/getRunnerUp"
 import getSampleNumber from "@/utils/getSampleNumber"
@@ -17,6 +21,8 @@ import styles from "./SamplesTable.module.scss"
 
 type Props = ReturnType<typeof useSampleTable> & {
   classConfidenceThreshold: number,
+  downloadSamples?: () => void, //downloads the samples of the table
+  getUrl: (sample: SampleType) => string, //the address of a sample
   inDistributionThreshold: number,
   modelType?: string,
   numSamples: number, //also counts the samples that the table does not show
@@ -25,17 +31,36 @@ type Props = ReturnType<typeof useSampleTable> & {
 /** A row for each sample, sorted by the column whose heading was clicked last */
 export default function SamplesTable({
   classConfidenceThreshold,
+  downloadSamples,
+  getUrl,
   inDistributionThreshold,
   limit,
   modelType,
   numSamples,
+  placeRef,
   rows,
   setLimit,
   setSorting,
   sorting,
+  sortingText,
 }: Props) {
   const id = useId()
-  const direction = sorting.isDescending ? "descending" : "ascending"
+
+  //return to the last place when the table comes back
+  const restorePlace = useCallback((table: HTMLElement | null) => {
+    if(!table) return
+    document.getElementById("app")!.scrollTop = placeRef.current.scrollTop
+    document.getElementById(placeRef.current.focusedId)?.focus({preventScroll: true})
+  }, [placeRef])
+
+  //save the place whenever the user moves on the page
+  useEffect(() => {
+    const page = document.getElementById("app")!
+    const savePlace = () => { placeRef.current = {focusedId: document.activeElement?.id || "", scrollTop: page.scrollTop} }
+    const events = ["focusin", "scroll"]
+    events.forEach(event => page.addEventListener(event, savePlace))
+    return () => events.forEach(event => page.removeEventListener(event, savePlace))
+  }, [placeRef])
 
   const showMore = () => {
     flushSync(() => setLimit(2*limit))
@@ -43,10 +68,25 @@ export default function SamplesTable({
   }
 
   return (
-    <>
+    <div className="box" ref={restorePlace}>
+      {downloadSamples && (
+        <span style={{float: "right"}}>
+          <OverlayTrigger
+            overlay={
+              <Tooltip id="downloadFilteredDataTooltip">
+                Download filtered data as JSON file
+              </Tooltip>
+            }
+            placement="top"
+          >
+            <Button aria-label="Download filtered data as JSON file" variant="secondary" onClick={downloadSamples}><FontAwesomeIcon icon={faDownload}/></Button>
+          </OverlayTrigger>
+        </span>
+      )}
+
       <h3 id={`${id}-heading`}>Samples</h3>
       <p role="status">
-        {rows.length} of {numSamples} samples, sorted by {sorting.column.toLowerCase()}, {direction}.
+        {rows.length} of {numSamples} samples, {sortingText}.
         {rows.length > limit && ` The first ${limit} are shown.`}
       </p>
       {rows.length === 0 && <p><b>No sample passes the filters and your choice on the map.</b> Select more filters, or show all samples on the map.</p>}
@@ -57,7 +97,7 @@ export default function SamplesTable({
             {COLUMN_NAMES.map(column => {
               const isSorted = column === sorting.column
               return (
-                <th key={column} aria-sort={isSorted ? direction : undefined} scope="col">
+                <th key={column} aria-sort={!isSorted ? undefined : sorting.isDescending ? "descending" : "ascending"} scope="col">
                   <button className="btn" onClick={() => setSorting({column, isDescending: isSorted && !sorting.isDescending})} type="button">
                     {column} <FontAwesomeIcon icon={!isSorted ? faSort : sorting.isDescending ? faSortDown : faSortUp}/>
                   </button>
@@ -74,7 +114,7 @@ export default function SamplesTable({
             const runnerUp = getRunnerUp(sample)
             return (
               <tr key={number}>
-                <th scope="row"><span id={`sample-${number}`} tabIndex={-1}>Sample {number}</span></th>
+                <th scope="row"><Link href={getUrl(sample)} id={`sample-${number}`} prefetch={false}>Sample {number}</Link></th>
                 <td><Verdict condition={sampleCondition} modelType={modelType}/></td>
                 <td data-name="Most likely class">{label}</td>
                 <td data-name="Confidence">{formatPercent(sample.classProbabilities[label], classConfidenceThreshold)}</td>
@@ -87,6 +127,6 @@ export default function SamplesTable({
       </table>}
 
       {rows.length > limit && <Button className="mt-3" onClick={showMore} variant="secondary">Show {Math.min(limit, rows.length - limit)} more samples</Button>}
-    </>
+    </div>
   )
 }

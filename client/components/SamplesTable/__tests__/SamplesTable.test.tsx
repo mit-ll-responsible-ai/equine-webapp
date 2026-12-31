@@ -24,7 +24,7 @@ const SAMPLES = [
 
 function Table({samples}: {samples: SampleType[]}) {
   const rows = samples.map(sample => ({sample, sampleCondition: determineSampleCondition(sample, 70, 95)}))
-  return <SamplesTable {...useSampleTable(rows)} classConfidenceThreshold={70} inDistributionThreshold={95} modelType="EquineProtonet" numSamples={samples.length}/>
+  return <SamplesTable {...useSampleTable(rows)} classConfidenceThreshold={70} getUrl={() => ""} inDistributionThreshold={95} modelType="EquineProtonet" numSamples={samples.length}/>
 }
 
 const rows = (page: Element) => Array.from(page.querySelectorAll("table[aria-labelledby] tbody tr")).map(row => Array.from(row.children).map(cell => cell.textContent?.trim()))
@@ -82,7 +82,8 @@ test("a table without samples says how to get some", async () => {
 
 test.each(DATA_OPTIONS)("the table of the $name follows the filters", async ({name, scatterUqData}) => {
   const page = await render(<ScatterUQDemoDashboard files={[]}/>)
-  await click(page, name)
+  await act(async () => { location.hash = `example=${name}` })
+  await vi.waitFor(() => expect(page.querySelector("a[aria-current=true]")?.textContent).toBe(name))
   const expectRowsWithout = async (condition?: SAMPLE_CONDITIONS, label?: string) => {
     await click(page, "Show ")
     expect(order(page)).toStrictEqual(scatterUqData.filter(({sampleConditions, samples}) => sampleConditions[0] !== condition && getMostLikelyClass(samples[0]) !== label).map(({samples}) => samples[0].inputData.dataIndex + 1))
