@@ -26,6 +26,7 @@ import {
   StartTrainingMutation,
   StartTrainingMutationVariables
 } from "@/graphql/generated"
+import { GraphqlError } from "@/utils/graphqlFetcher"
 import graphqlMultipartFormFetcher from "@/utils/graphqlMultipartFormFetcher"
 
 import ElapsedTime from "./ElapsedTime"
@@ -37,6 +38,13 @@ import { ButtonGroup } from "react-bootstrap"
 
 
 const MAX_INT = 2147483647 //the largest number that the server reads
+
+//ids of the fields that explain what the server refuses, by the argument of the training request
+const FIELDS_OF_ARGUMENTS: {[argument: string]: string} = {
+  hiddenSizes: "hiddenSizes",
+  newModelName: "newModelName",
+  sampleFilenames: "loadSampleFiles",
+}
 
 const Training = () => {
   /* State for GraphQL */
@@ -116,11 +124,20 @@ const Training = () => {
     },
   })
 
-  useEffect(() => { //show the state of the training or the error, which are next to the button
-    const button = document.getElementById("startTraining")
-    if(isTraining || error) button?.scrollIntoView({block: "center"})
-    if(error) button?.focus()
-  }, [error, isTraining])
+  //the field that the server refused, undefined if the error is about none
+  const refusedField = error instanceof GraphqlError && error.argument ? FIELDS_OF_ARGUMENTS[error.argument] : undefined
+  const getRefusal = (id: string) => error && id===refusedField ? error.message : ""
+  useEffect(() => { //show the state of the training or the error, which are next to this element
+    const element = document.getElementById(refusedField || "startTraining")
+    if(isTraining || error) element?.scrollIntoView({block: "center"})
+    if(error) element?.focus()
+  }, [error, isTraining, refusedField])
+
+  //wrap the setter of a field that the server can refuse, to remove the refusal when the field changes
+  const withReset = <Value,>(setValue: (value: Value) => void) => (value: Value) => {
+    reset()
+    setValue(value)
+  }
 
   const initState = () => { //this is passed to the training success component
     setNewModelName("My New Model")
@@ -149,7 +166,7 @@ const Training = () => {
             <Col sm={12} lg={6}>
               <Form.Group controlId="newModelName">
                 <Form.Label>New Model Name</Form.Label>
-                <ValidatedInput error={newModelNameError} onChange={setNewModelName} placeholder="Model Name" value={newModelName}/>
+                <ValidatedInput error={newModelNameError || getRefusal("newModelName")} onChange={withReset(setNewModelName)} placeholder="Model Name" value={newModelName}/>
               </Form.Group>
 
               <br/>
@@ -205,7 +222,7 @@ const Training = () => {
             <Col sm={12} lg={6}>
               <Form.Group controlId="hiddenSizes">
                 <Form.Label>Hidden Layer Sizes of the Embedding Network</Form.Label>
-                <ValidatedInput error={hiddenSizesError} onChange={setHiddenSizesText} placeholder="64, 64" value={hiddenSizesText}/>
+                <ValidatedInput error={hiddenSizesError || getRefusal("hiddenSizes")} onChange={withReset(setHiddenSizesText)} placeholder="64, 64" value={hiddenSizesText}/>
               </Form.Group>
             </Col>
             <Col sm={12} lg={6}>
@@ -226,8 +243,9 @@ const Training = () => {
           <FormLabel>Upload Labeled Data Files</FormLabel>
           <p>A .csv file needs headings, and one column with the heading &quot;label&quot; or &quot;labels&quot; that holds the class of each row as a whole number. All other columns must hold numbers. Give them similar scales before you upload the file: the server does not rescale them, and a column with much larger numbers than the others can make the model much less accurate.</p>
           <UploadSampleFiles
+            error={getRefusal("loadSampleFiles")}
             sampleFiles={sampleFiles}
-            setSampleFiles={setSampleFiles}
+            setSampleFiles={withReset(setSampleFiles)}
             title="Upload Labeled Data"
           />
 
@@ -238,7 +256,7 @@ const Training = () => {
         <div id={styles.submitButtonContainer}>
           <h4 role="status">{isTraining && <><Spinner aria-hidden size="sm"/> Training {newModelName}</>}</h4>
           {isTraining && <p><ElapsedTime/> so far. Keep this page open until the training ends. The server does not say how much is left.</p>}
-          <InputError error={error?.message}/>
+          <InputError error={!refusedField && error?.message}/>
           <Button id="startTraining" variant="primary" disabled={!canStartTraining || isTraining} onClick={() => startTraining()}>
             {isTraining ? "Training..." : buttonText}
           </Button>

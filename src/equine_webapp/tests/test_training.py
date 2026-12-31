@@ -47,8 +47,12 @@ def start_training(client, model_type, filename, **variables):
     })
 
 
+def get_error(client, model_type, filename, **variables):
+    return start_training(client, model_type, filename, **variables)["errors"][0]
+
+
 def refusal(client, model_type, filename, **variables):
-    return start_training(client, model_type, filename, **variables)["errors"][0]["message"]
+    return get_error(client, model_type, filename, **variables)["message"]
 
 
 @pytest.mark.parametrize("model_type", ["EquineProtonet", "EquineGP"])
@@ -197,7 +201,7 @@ def test_a_small_class_is_named_by_its_label(client):
     message = refusal(client, "EquineProtonet", "train.pt")
     assert message == (
         "Class 7 has 16 training example(s) after a fifth of its examples is set aside for calibration; "
-        "it needs at least 26."
+        "it needs at least 26. Add examples to that class or choose a smaller support size."
     )
 
 
@@ -258,6 +262,36 @@ def test_other_bad_requests_are_explained(client):
     assert "holds more than tensors" in refusal(client, "EquineGP", "text.pt")
     assert "(3,) in 'train.pt', (5,) in 'wide.pt'" in refusal(
         client, "EquineGP", "", sampleFilenames=["train.pt", "wide.pt"]
+    )
+
+
+@pytest.mark.parametrize("model_type", ["EquineProtonet", "EquineGP"])
+def test_values_that_are_too_large_are_explained(client, model_type):
+    X, Y = make_blobs([1, 2], [40, 40])
+    upload_dataset(client, "train.pt", 1e30 * X, Y)
+    assert refusal(client, model_type, "train.pt") == (
+        "The training reached numbers that are too large to compute with. "
+        "Give the columns a smaller scale, such as 0 to 1, and upload the data again."
+    )
+
+
+@pytest.mark.parametrize("argument, filename, variables", [
+    ("sampleFilenames", "missing.csv", {}),
+    ("sampleFilenames", "small.pt", {}),
+    ("newModelName", "small.pt", {"newModelName": "a" * 300}),
+    ("activation", "small.pt", {"activation": "step"}),
+    ("hiddenSizes", "small.pt", {"hiddenSizes": [10**6, 10**6], "supportSize": 2}),
+])
+def test_a_refusal_names_the_argument_that_it_is_about(client, argument, filename, variables):
+    upload_dataset(client, "small.pt", *make_blobs([1, 2], [20, 20]))
+    assert get_error(client, "EquineProtonet", filename, **variables)["extensions"] == {"argument": argument}
+
+
+def test_a_network_with_too_many_parameters_is_explained(client):
+    upload_dataset(client, "train.pt", *make_blobs([1, 2], [20, 20]))
+    assert refusal(client, "EquineGP", "train.pt", hiddenSizes=[10**5, 10**5]) == (
+        "The embedding network would have 10000800003 parameters, and 1000000000 are the most that EQUINE allows. "
+        "Choose smaller hidden layer sizes or a smaller embedding output dimension."
     )
 
 

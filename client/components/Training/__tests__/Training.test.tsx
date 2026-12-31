@@ -116,7 +116,25 @@ test("a running training shows its name and time, and nothing can be changed", a
   expect(page.querySelector("[role=status]")?.textContent?.trim()).toBe("Training My New Model") //the seconds are not announced
 })
 
-test("an error is explained at the button", async () => {
+test.each([
+  ["sampleFilenames", "loadSampleFiles", () => Array.from(page.querySelectorAll("button")).find(b => b.ariaLabel==="Remove data.csv")?.click()],
+  ["newModelName", "newModelName", () => change(field("newModelName"), "Another name")],
+  ["hiddenSizes", "hiddenSizes", () => change(field("hiddenSizes"), "8")],
+])("a refusal of %s is explained beside its field until the field changes", async (argument, id, changeField) => {
+  await startTraining()
+  await settle(() => answer({errors: [{message: "Refused. Change it.", extensions: {argument}}]}))
+  expect(getDescriptions(id)).toContain("Refused. Change it.")
+  expect(page.querySelectorAll("[role=alert]").length).toBe(1)
+  expect(field(id)?.getAttribute("aria-invalid")).toBe("true")
+  expect(document.activeElement).toBe(field(id))
+  expect(start().disabled).toBe(false)
+
+  await settle(changeField)
+  expect(page.querySelector("[role=alert]")).toBe(null)
+  expect(field(id)?.getAttribute("aria-invalid")).not.toBe("true")
+})
+
+test("another error is explained at the button", async () => {
   await startTraining()
   await settle(() => answer({errors: [{message: "The training stopped."}]}))
   expect(start().parentElement?.querySelector("[role=alert]")?.textContent).toBe("The training stopped.")

@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: MIT
 import re
 import time
+from contextlib import contextmanager
+
 import torch
 import equine as eq
 from equine.architectures import MAX_HIDDEN_LAYERS
@@ -87,25 +89,32 @@ def resolve_train_model(_, info, sample_filenames, new_model_name, train_model_t
         raise ValueError(f"The embedding output dimension (embOutDim) is {emb_out_dim}. Give at least {minimums['emb_out_dim']} for an {train_model_type}, or 0 for automatic.")
     if len(hidden_sizes) > MAX_HIDDEN_LAYERS or any(size < 1 for size in hidden_sizes):
         raise ValueError(f"The hidden layer sizes (hiddenSizes) must be at most {MAX_HIDDEN_LAYERS} whole numbers above 0, such as 64, 64.")
-    if new_model_name.strip() == "":
-        raise ValueError("The new model has no name. Give it one.")
-    save_path = get_file_path(SERVER_CONFIG.MODEL_FOLDER_PATH, new_model_name + SERVER_CONFIG.MODEL_EXT)
+    with refusals_about("activation"):
+        eq.MLP(1, [1], 1, activation)
+    with refusals_about("newModelName"):
+        if new_model_name.strip() == "":
+            raise ValueError("The new model has no name. Give it one.")
+        save_path = get_file_path(SERVER_CONFIG.MODEL_FOLDER_PATH, new_model_name + SERVER_CONFIG.MODEL_EXT)
 
-    sample_dataset = combine_data_files(sample_filenames, is_train=True)
-    X, Y = sample_dataset.dataset.tensors
-    if X.dim() != 2:
-        raise ValueError(f"The training data has shape {tuple(X.shape)}. Upload one row of features for each example.")
-    Y, label_names = index_labels(Y)
-    num_classes = len(label_names)
-    if num_classes < 2:
-        raise ValueError(f"All the training data has the label {label_names[0]}. Upload examples of at least 2 classes.")
+    with refusals_about("sampleFilenames"):
+        sample_dataset = combine_data_files(sample_filenames, is_train=True)
+        X, Y = sample_dataset.dataset.tensors
+        if X.dim() != 2:
+            raise ValueError(f"The training data has shape {tuple(X.shape)}. Upload one row of features for each example.")
+        Y, label_names = index_labels(Y)
+        num_classes = len(label_names)
+        if num_classes < 2:
+            raise ValueError(f"All the training data has the label {label_names[0]}. Upload examples of at least 2 classes.")
 
     dataset = torch.utils.data.TensorDataset(X.to(torch.float32), Y)
     if emb_out_dim == 0: emb_out_dim = max(num_classes, 3)
 
+    def new_network():
+        with refusals_about("hiddenSizes", explain_network_refusal):
+            return eq.MLP(X.shape[1], hidden_sizes, emb_out_dim, activation)
+
     def train_gp(dataset, temperature=1.0):
-        embed_model = eq.MLP(X.shape[1], hidden_sizes, emb_out_dim, activation)
-        model = eq.EquineGP(embed_model, emb_out_dim, num_classes, init_temperature=temperature, label_names=label_names)
+        model = eq.EquineGP(new_network(), emb_out_dim, num_classes, init_temperature=temperature, label_names=label_names)
         optimizer = torch.optim.SGD(
             model.parameters(),
             lr=0.001,
@@ -123,10 +132,9 @@ def resolve_train_model(_, info, sample_filenames, new_model_name, train_model_t
         )
         return model
 
-    try:
+    with refusals_about("sampleFilenames", lambda message: explain_refusal(message, label_names)):
         if train_model_type == "EquineProtonet":
-            embed_model = eq.MLP(X.shape[1], hidden_sizes, emb_out_dim, activation)
-            model = eq.EquineProtonet(embed_model, emb_out_dim, use_temperature=True, label_names=label_names)
+            model = eq.EquineProtonet(new_network(), emb_out_dim, use_temperature=True, label_names=label_names)
             model.train_model(
                 dataset,
                 num_episodes=episodes,
@@ -143,22 +151,45 @@ def resolve_train_model(_, info, sample_filenames, new_model_name, train_model_t
                 model = train_gp(dataset, trial.temperature.item())
             else:
                 model = train_gp(dataset)
-    except ValueError as error:
-        raise ValueError(explain_refusal(str(error), label_names)) from error
 
     model.save(save_path)
 
     return {"success": True}
 
 
+@contextmanager
+def refusals_about(argument, explain=str):
+    """Explain a ValueError and name the argument of the request that it is about, unless it already names one."""
+    try:
+        yield
+    except ValueError as error:
+        if hasattr(error, "extensions"):
+            raise
+        refusal = ValueError(explain(str(error)))
+        refusal.extensions = {"argument": argument} # the GraphQL response holds the extensions of an error
+        raise refusal from error
+
+
+def explain_network_refusal(message):
+    """Put a refusal of EQUINE's embedding network into the terms of the training form."""
+    return re.sub(
+        r"^This MLP would have (\S+) parameters, exceeding the MAX_PARAMETERS cap of (\d+)\.$",
+        r"The embedding network would have \1 parameters, and \2 are the most that EQUINE allows. Choose smaller hidden layer sizes or a smaller embedding output dimension.",
+        message,
+    )
+
+
 def explain_refusal(message, label_names):
     """Put a refusal from EQUINE's training into the terms of the uploaded data."""
     # EQUINE numbers the classes; show the labels instead
     message = re.sub(r"\b([Cc]lass) (\d+)\b", lambda match: f"{match[1]} {label_names[int(match[2])]}", message)
+    if "NaN or infinite" in message:
+        return "The training reached numbers that are too large to compute with. Give the columns a smaller scale, such as 0 to 1, and upload the data again."
     alike = re.match(r"(?:Every calibration example of|The OOD distances of) (class \S+) .*(?:same OOD distance|differ too little)", message)
     if alike:
         return f"The examples of {alike[1]} are too much alike to learn how unusual a new one is. Add rows with other values to that class."
-    return message.replace("after the calib_frac split", "after a fifth of its examples is set aside for calibration")
+    message = message.replace("after the calib_frac split", "after a fifth of its examples is set aside for calibration")
+    return re.sub(r"it needs at least \d+\.$", r"\g<0> Add examples to that class or choose a smaller support size.", message)
 
 
 def choose_a_fifth(labels):
