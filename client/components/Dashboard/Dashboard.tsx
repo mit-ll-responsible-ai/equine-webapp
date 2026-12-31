@@ -40,7 +40,7 @@ import styles from "./Dashboard.module.scss"
 import Link from "next/link"
 import ScatterUQ from "../ScatterUQ/ScatterUQ"
 import ScatterUQDataWrapper from "../ScatterUQ/ScatterUQDataWrapper"
-import { getPlotDataForSample } from "@/utils/getPlotDataForSample"
+import { getRelevantPrototypeSupportEmbeddingsForSample } from "@/utils/getRelevantPrototypeSupportEmbeddingsForSample"
 
 
 export default function Dashboard() {
@@ -161,7 +161,7 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
               inputDataType={inputDataType}
               modelName={modelName}
               sampleConditions={[sampleCondition]}
-              prototypeSupportEmbeddings={getPlotDataForSample(sample, sampleCondition, prototypeSupportEmbeddings).getPrototypeSupportEmbeddings!}
+              prototypeSupportEmbeddings={getRelevantPrototypeSupportEmbeddingsForSample(sample, sampleCondition, prototypeSupportEmbeddings)}
               runId={runId}
               samples={[sample]}
               serverUrl={serverUrl}
@@ -262,7 +262,7 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
             //This is basically a set merging operation.
             const mergedPrototypeSupportEmbeddings = Object.values(
               filteredRows.reduce((acc,d) => {
-                getPlotDataForSample(d.sample, d.sampleCondition, prototypeSupportEmbeddings).getPrototypeSupportEmbeddings?.getPrototypeSupportEmbeddings.forEach(pse => {
+                getRelevantPrototypeSupportEmbeddingsForSample(d.sample, d.sampleCondition, prototypeSupportEmbeddings).getPrototypeSupportEmbeddings.forEach(pse => {
                   acc[pse.label] = pse //add this relevant PSE to the set
                 })
                 return acc

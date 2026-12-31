@@ -5,7 +5,7 @@ import type { FeatureDataQuery } from "@/components/ScatterUQ/types"
 import type { DimensionalityReductionQuery, FeatureData, GetPrototypeSupportEmbeddingsQuery } from "@/graphql/generated"
 import type { InputDataType, SampleType } from "@/redux/inferenceSettings"
 import determineSampleCondition from "@/utils/determineSampleCondition"
-import { getPlotDataForSample } from "@/utils/getPlotDataForSample"
+import { getRelevantPrototypeSupportEmbeddingsForSample } from "@/utils/getRelevantPrototypeSupportEmbeddingsForSample"
 
 //the thresholds of the demo page, from 0 to 100
 export const CLASS_CONFIDENCE_THRESHOLD = 70
@@ -31,7 +31,7 @@ export default function readDemoFile(file: DemoFile) {
     inputDataType: (typeof file.sampleInputs[0] === "string" ? "Image" : "Tabular") as InputDataType,
     globalUmapData: {sampleConditions, samples: file.samples},
     scatterUqData: file.samples.map((sample, i) => {
-      const prototypeSupportEmbeddings = getPlotDataForSample(sample, sampleConditions[i], {getPrototypeSupportEmbeddings: file.classes}).getPrototypeSupportEmbeddings!
+      const prototypeSupportEmbeddings = getRelevantPrototypeSupportEmbeddingsForSample(sample, sampleConditions[i], {getPrototypeSupportEmbeddings: file.classes})
       const classes = prototypeSupportEmbeddings.getPrototypeSupportEmbeddings
       const {embeddings, ...metrics} = file.plots[i][classes.length - 1]
       const structuredEmbeddings = restructureVectors(embeddings as [number, number][], classes, [sample], [sampleConditions[i]], IN_DISTRO_THRESHOLD)
