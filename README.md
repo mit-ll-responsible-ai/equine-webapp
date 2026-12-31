@@ -28,7 +28,7 @@ Our data and analysis script can be found in this release: https://github.com/mi
 
 ## Usage with Python and PyPI
 
-You can install and run the equine-webapp as a command in your terminal with python. These commands create a new conda environment, activate the environment, install [equine-webapp from PyPI](https://pypi.org/project/equine-webapp/), and start the equine-webapp which will be available at `localhost:8080`.
+You can install and run the equine-webapp as a command in your terminal with python. These commands create a new conda environment, activate the environment, install [equine-webapp from PyPI](https://pypi.org/project/equine-webapp/), and start the equine-webapp which will be available at `localhost:8080`. Only your own machine can reach the server. `equine-webapp --host 0.0.0.0` lets other machines on your networks reach it too. The server has no login, so all of them can then use and download its models and data.
 ```
 conda create --name my-environment-name python=3.12
 conda activate my-environment-name
