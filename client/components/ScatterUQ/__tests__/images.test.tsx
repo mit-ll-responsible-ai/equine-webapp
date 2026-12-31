@@ -97,6 +97,23 @@ test("a prototype that is apart from the only training example of its class keep
   expect(dots(page)).toStrictEqual(["var(--likeliest-class)", "var(--runner-up-class)", "black", "black"])
 })
 
+test.each([
+  ["the model summary", undefined, "Tabular", 2],
+  ["a plot of several samples", [makeSample(7), makeSample(8)], "Tabular", 2],
+  ["a plot of several samples that are images", [makeSample(7), makeSample(8)], "Image", 2],
+  ["the page of a sample with table data", [makeSample(7)], "Tabular", 0],
+] as const)("in %s, a prototype at the place of the only training example of its class: %#", async (_, samples, inputDataType, numPrototypes) => {
+  const getQuery = (name: string) => (i: number) => ({queryKey: [name, {i}] as [string, object], queryFn: async () => ({columnHeaders: ["age"], featureData: [i]})})
+  const page = await render(<ScatterUQ
+    continuity={1} getInferenceSampleImageSrc={() => ""} getInferenceSampleTabularData={getQuery("sample")} getSupportExampleImageSrc={() => ""} getSupportExampleTabularData={getQuery("example")}
+    inputDataType={inputDataType} sampleConditions={samples?.map(() => SAMPLE_CONDITIONS.CLASS_CONFUSION)} samples={samples as SampleType[] | undefined} srho={1} stress={0} trustworthiness={1}
+    prototypeSupportEmbeddings={{getPrototypeSupportEmbeddings: ["Boot", "Bag"].map((label, i) => ({label, prototype: [i], trainingExamples: [{coordinates: [i], inputData: {dataIndex: i}, labels: [], ood: 0}]}))}}
+    structuredEmbeddings={{labels: [0, 10].map(x => ({prototype: {weight: 1, x, y: x}, trainingExamples: [{weight: 1, x, y: x}]})), samples: samples?.map((_, i) => ({x: 5, y: i + 1})) || []}}
+  />)
+  expect(dots(page).filter(color => color === "black").length).toBe(numPrototypes)
+  expect(page.querySelectorAll("circle[class*=training]").length).toBe(2)
+})
+
 test("a plot of several samples or of measurements asks for no small images", async () => {
   expect(images(await renderPlot([makeSample(7), makeSample(8)]))).toStrictEqual([])
   expect(images(await renderPlot([makeSample(7)], "Tabular"))).toStrictEqual([])

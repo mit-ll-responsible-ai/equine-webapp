@@ -94,12 +94,13 @@ export default function ScatterUQ({
     scaleX, scaleY, structuredEmbeddings,
   ])
   const { allPoints, images, names, prototypes } = useMemo(() => {
-    const isOnlyExample = (labelIdx: number) => { //whether the prototype and the only training example are at the same place
+    //a plot of one sample shows the only training example of a class instead of a prototype at the same place
+    const isReplaced = (labelIdx: number) => {
       const [example, ...others] = points.trainingExamples[labelIdx], { x, y } = points.prototypes[labelIdx]
-      return example && others.length === 0 && Math.hypot(example.x - x, example.y - y) < 1
+      return isOneSample && example && others.length === 0 && Math.hypot(example.x - x, example.y - y) < 1
     }
-    const names = points.prototypes.map((point, i) => getNamePlace(point, isOnlyExample(i) ? imageSize/2 : 0, points.samples, svgWidth))
-    const prototypes = points.prototypes.filter((_, i) => !isOnlyExample(i))
+    const names = points.prototypes.map((point, i) => getNamePlace(point, isReplaced(i) ? imageSize/2 : 0, points.samples, svgWidth))
+    const prototypes = points.prototypes.filter((_, i) => !isReplaced(i))
     const inputs = [...points.samples, ...points.trainingExamples.flat()]
     return {
       allPoints: [...inputs, ...prototypes],
@@ -107,7 +108,7 @@ export default function ScatterUQ({
       names,
       prototypes,
     }
-  }, [imageSize, points, svgWidth])
+  }, [imageSize, isOneSample, points, svgWidth])
 
 
 
