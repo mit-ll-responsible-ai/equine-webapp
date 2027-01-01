@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
-import React from "react"
+import React, { useEffect, useRef } from "react"
 import Link from "next/link"
 import Button from 'react-bootstrap/Button'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -18,26 +18,35 @@ import { useAppDispatch, useAppSelector } from "@/redux/reduxHooks"
 import { ROUTES } from "@/utils/routes"
 
 import { downloadUrlAsFile } from "@/utils/downloadFile"
+import formatTime from "@/utils/formatTime"
 
 import styles from "./Training.module.scss"
 
 type Props = {
+  milliseconds: number, //how long the training took
   modelName: string,
-  trainAnother: Function,
+  trainAnother: () => void,
+  warnings: string[],
 }
 
 const TrainingSuccess = ({
+  milliseconds,
   modelName,
   trainAnother,
+  warnings,
 }: Props) => {
+  const title = useRef<HTMLHeadingElement>(null)
+  useEffect(() => title.current?.focus(), [])
+
   const modelNameWithExtension = modelName + ".eq"
+  const modelQuery = new URLSearchParams({modelName: modelNameWithExtension})
 
   const dispatch = useAppDispatch()
   const serverUrl = useAppSelector(state => state.uiSettings.serverUrl)
 
   const downloadModel = () => {
     downloadUrlAsFile(
-      `${serverUrl}${ROUTES.API_DOWNLOAD_MODEL}/${modelNameWithExtension}`,
+      `${serverUrl}${ROUTES.API_DOWNLOAD_MODEL}/${encodeURIComponent(modelNameWithExtension)}`,
       `${modelNameWithExtension}`,
     ).catch(err => {
       dispatch(
@@ -54,19 +63,26 @@ const TrainingSuccess = ({
     <React.Fragment>
       <div id={styles.trainSuccess}>
         <div>
-          <h3><pre style={{marginTop: "1rem"}}>{modelNameWithExtension}</pre> Trained Successfully!</h3>
+          <h1 ref={title} tabIndex={-1}><pre style={{marginTop: "1rem"}}>{modelNameWithExtension}</pre> Trained Successfully!</h1>
+          <p>The training took {formatTime(milliseconds)}.</p>
+          {warnings.length > 0 && (
+            <section aria-labelledby="remarks" className="box">
+              <h2 id="remarks">EQUINE&apos;s remarks on the training</h2>
+              <ul>{warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
+            </section>
+          )}
+          <br/>
+          <Link href={`${ROUTES.LANDING}?${modelQuery}`}><Button variant="primary">Analyze files with this Model <FontAwesomeIcon icon={faHome}/></Button></Link>
           <br/><br/>
-          <Link href={`${ROUTES.LANDING}?modelName=${modelNameWithExtension}`}><Button variant="primary">Analyze files with this Model <FontAwesomeIcon icon={faHome}/></Button></Link>
+          <Link href={`${ROUTES.MODELS}?${modelQuery}`}><Button variant="primary">See Model Summary <FontAwesomeIcon icon={faNewspaper}/></Button></Link>
           <br/><br/>
-          <Link href={`${ROUTES.MODEL_SUMMARY_PAGE}/${modelNameWithExtension}`}><Button variant="primary">See Model Summary <FontAwesomeIcon icon={faNewspaper}/></Button></Link>
-          <br/><br/>
-          <Button variant="primary" onClick={e => downloadModel()}>
+          <Button variant="primary" onClick={downloadModel}>
             Download Model <FontAwesomeIcon icon={faDownload}/>
           </Button>
           <br/><br/>
-          <Button variant="secondary" onClick={e => trainAnother()}>Train Another Model <FontAwesomeIcon icon={faRedo}/></Button>
+          <Button variant="secondary" onClick={trainAnother}>Train Another Model <FontAwesomeIcon icon={faRedo}/></Button>
           <br/><br/>
-          <Link href={ROUTES.DOWNLOAD_PAGE}><Button variant="secondary">See All Models on Server <FontAwesomeIcon icon={faDatabase}/></Button></Link>
+          <Link href={ROUTES.MODELS}><Button variant="secondary">See All Models on Server <FontAwesomeIcon icon={faDatabase}/></Button></Link>
         </div>
       </div>
     </React.Fragment>

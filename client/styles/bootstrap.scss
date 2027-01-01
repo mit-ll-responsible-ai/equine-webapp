@@ -1,0 +1,25 @@
+// Copyright (c) 2026 Massachusetts Institute of Technology
+// SPDX-License-Identifier: MIT
+@use "bootstrap/scss/bootstrap" with (
+  $primary: #7f3f98,
+
+  $body-color: #241c2a,
+  $border-color: #dcd5e2,
+
+  $body-color-dark: #f1edf4,
+  $body-bg-dark: #17121b,
+  $border-color-dark: #3d3345,
+  $link-color-dark: #d3a9e4,
+
+  $input-border-color: var(--control-edge),
+  $form-check-input-border: 1px solid var(--control-edge),
+  $focus-ring-box-shadow: var(--focus-ring),
+  $navbar-light-toggler-border-color: var(--control-edge),
+  $navbar-toggler-font-size: 1rem,
+
+  $font-family-sans-serif: var(--typeface),
+  $headings-font-weight: 700,
+  $h1-font-size: 1.75rem,
+  $h2-font-size: 1.25rem,
+  $h4-font-size: 1.125rem,
+);

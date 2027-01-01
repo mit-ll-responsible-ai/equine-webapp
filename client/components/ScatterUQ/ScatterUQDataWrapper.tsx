@@ -1,10 +1,11 @@
 import React, { useMemo } from 'react'
 
-import { ClassProbabilitiesType, InputDataType, SampleType } from '@/redux/inferenceSettings'
+import { InputDataType, SampleType } from '@/redux/inferenceSettings'
 
 import { GetPrototypeSupportEmbeddingsQuery, RenderInferenceFeatureDataDocument, RenderInferenceFeatureDataQuery, RenderInferenceFeatureDataQueryVariables, RenderSupportFeatureDataDocument, RenderSupportFeatureDataQuery, RenderSupportFeatureDataQueryVariables, fetcher, useDimensionalityReductionQuery } from '@/graphql/generated'
 
-import determineSampleCondition, { SAMPLE_CONDITIONS } from '@/utils/determineSampleCondition'
+import { SAMPLE_CONDITIONS } from '@/utils/determineSampleCondition'
+import getInferenceSampleUrl from '@/utils/getInferenceSampleUrl'
 import { ROUTES } from '@/utils/routes'
 
 import { Coordinate2DType, ScatterUQDataProps, StructuredDimRedOutputType, WeightedCoordinate2DType } from './types'
@@ -16,7 +17,7 @@ type Props = {
   inputDataType: InputDataType,
   method?: string,
   modelName: string,
-  processedClassesProbabilities?: ClassProbabilitiesType[], //possibly undefined from the model summary page
+  sampleConditions?: SAMPLE_CONDITIONS[], //possibly undefined from the model summary page
   prototypeSupportEmbeddings: GetPrototypeSupportEmbeddingsQuery,
   runId: number,
   samples?: SampleType[], //possibly undefined from the model summary page
@@ -31,7 +32,7 @@ export default function ScatterUQDataWrapper({
   inputDataType,
   method="pca",
   modelName,
-  processedClassesProbabilities,
+  sampleConditions,
   prototypeSupportEmbeddings,
   runId,
   samples,
@@ -51,7 +52,7 @@ export default function ScatterUQDataWrapper({
     dimRedQueryData?.dimensionalityReduction?.embeddings as [number,number][] | undefined, 
     prototypeSupportEmbeddings?.getPrototypeSupportEmbeddings,
     samples,
-    processedClassesProbabilities,
+    sampleConditions,
     inDistributionThreshold,
   )
 
@@ -64,22 +65,23 @@ export default function ScatterUQDataWrapper({
   else if (dimRedQueryData && prototypeSupportEmbeddings && structuredEmbeddings.labels.length > 0) {
     const childProps:ScatterUQDataProps = {
       continuity: dimRedQueryData.dimensionalityReduction.continuity,
-      getInferenceSampleImageSrc: (dataIndex: number) => `${serverUrl}${ROUTES.API_INFERENCE_IMAGE}/${runId}/${dataIndex}`,
-      getInferenceSampleTabularData: async (dataIndex: number) => {
-        return fetcher<RenderInferenceFeatureDataQuery, RenderInferenceFeatureDataQueryVariables>(
+      getInferenceSampleImageSrc: (dataIndex: number) => getInferenceSampleUrl(serverUrl, inputDataType, runId, dataIndex),
+      getInferenceSampleTabularData: (dataIndex: number) => ({
+        queryKey: ["RenderInferenceFeatureData", {dataIndex, modelName, runId}],
+        queryFn: async () => (await fetcher<RenderInferenceFeatureDataQuery, RenderInferenceFeatureDataQueryVariables>(
           RenderInferenceFeatureDataDocument, {dataIndex, modelName, runId}
-        )()
-      },
-      getSupportExampleImageSrc: (dataIndex: number) => `${serverUrl}${ROUTES.API_SUPPORT_IMAGE}/${modelName}/${dataIndex}`,
-      getSupportExampleTabularData: async (dataIndex: number) => {
-        return fetcher<RenderSupportFeatureDataQuery, RenderSupportFeatureDataQueryVariables>(
+        )()).renderInferenceFeatureData,
+      }),
+      getSupportExampleImageSrc: (dataIndex: number) => `${serverUrl}${inputDataType==="Sound" ? ROUTES.API_SUPPORT_SOUND : ROUTES.API_SUPPORT_IMAGE}/${encodeURIComponent(modelName)}/${dataIndex}`,
+      getSupportExampleTabularData: (dataIndex: number) => ({
+        queryKey: ["RenderSupportFeatureData", {dataIndex, modelName}],
+        queryFn: async () => (await fetcher<RenderSupportFeatureDataQuery, RenderSupportFeatureDataQueryVariables>(
           RenderSupportFeatureDataDocument, {dataIndex, modelName}
-        )()
-      },
-      inDistributionThreshold,
+        )()).renderSupportFeatureData,
+      }),
       inputDataType,
       stress: dimRedQueryData.dimensionalityReduction.stress,
-      processedClassesProbabilities,
+      sampleConditions,
       samples,
       scree: dimRedQueryData.dimensionalityReduction.scree,
       srho: dimRedQueryData.dimensionalityReduction.srho,
@@ -88,7 +90,12 @@ export default function ScatterUQDataWrapper({
       prototypeSupportEmbeddings,
     }
 
-    return children(childProps) //call children as a function so that we can separate data fetching and rendering props
+    return (
+      <>
+        {children(childProps) /* call children as a function so that we can separate data fetching and rendering props */}
+        {method === "umap" && <p className="small mb-0">This plot is made with UMAP. Dots that are close together are similar for the model, but the distances between groups are not reliable: groups that are far apart are not always more different than groups that are near each other.</p>}
+      </>
+    )
   }
   return null
 }
@@ -148,17 +155,17 @@ function flattenVectors(
  * @param dashboardSamples            samples data from graphql runPipeline mutation
  * @returns                           structured 2D dimensionality reduction embedding vectors and class confidence weights for the labels and samples
  */
-function restructureVectors(
+export function restructureVectors(
   embeddings2D?: [number, number][],
   prototypeSupportEmbeddings?: GetPrototypeSupportEmbeddingsQuery["getPrototypeSupportEmbeddings"],
   dashboardSamples?: SampleType[],
-  processedClassesProbabilities?: ClassProbabilitiesType[],
+  sampleConditions?: SAMPLE_CONDITIONS[],
   inDistributionThreshold?: number,
   ):StructuredDimRedOutputType {
   //if we have the proper data
   if(embeddings2D && prototypeSupportEmbeddings) {
     //true if we should weight by confidence, else false we should weight by 1 - OOD score
-    const weightByOOD = shouldWeightByOOD(dashboardSamples, processedClassesProbabilities, inDistributionThreshold)
+    const weightByOOD = shouldWeightByOOD(dashboardSamples, sampleConditions, inDistributionThreshold)
 
     //we flattened all the vectors to run dimensionality reduction
     //but now we want to re-structure the 2D embedding vectors
@@ -221,22 +228,19 @@ function restructureVectors(
  * If every sample is OOD, we should weight by the 1-OOD score
  * Else if there are no samples or some non-OOD samples, when we should weight by confidence
  * @param dashboardSamples 
- * @param processedClassesProbabilities 
+ * @param sampleConditions 
  * @param inDistributionThreshold 
  * @returns 
  */
 function shouldWeightByOOD(
   dashboardSamples?: SampleType[],
-  processedClassesProbabilities?: ClassProbabilitiesType[],
+  sampleConditions?: SAMPLE_CONDITIONS[],
   inDistributionThreshold?: number,
 ):boolean {
   //if we have samples data
-  if(dashboardSamples && processedClassesProbabilities && inDistributionThreshold !== undefined) {
+  if(dashboardSamples && sampleConditions && inDistributionThreshold !== undefined) {
     //return true if every sample is OOD
-    return dashboardSamples.every((s,sIdx) => //check if every sample is in the OOD condition
-      //check if this sample is in the OOD condition
-      determineSampleCondition(processedClassesProbabilities[sIdx]) === SAMPLE_CONDITIONS.OOD
-    )
+    return sampleConditions.every(sampleCondition => sampleCondition === SAMPLE_CONDITIONS.OOD)
   }
   return false //we don't have samples data, weight by confidence
 }

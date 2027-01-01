@@ -8,10 +8,12 @@
  * @return                either the parsed local storage value or the default value
  */
 export default function getLocalStorageItem(key:string, defaultValue:string | number | boolean | object) { //TODO add test
-  return parseStringValue(
-    typeof window!=="undefined" ? window.localStorage.getItem(key) : null, //get the value as a string or null
-    defaultValue
-  )
+  let value = null
+  try { //this throws in the build, and in a browser that blocks the storage
+    value = window.localStorage.getItem(key) //get the value as a string or null
+  }
+  catch {}
+  return parseStringValue(value, defaultValue)
 }
 
 /**

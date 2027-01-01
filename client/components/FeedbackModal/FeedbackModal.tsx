@@ -22,14 +22,15 @@ export default function FeedbackModal() {
       aria-labelledby="feedbackModal"
       backdrop={canClose || "static"}
       centered
+      keyboard={canClose}
       onHide={() => dispatch(closeModal())}
       show={show}
       size="lg"
     >
       {
         header && (
-          <Modal.Header closeButton>
-            {header}
+          <Modal.Header closeButton={canClose}>
+            <div id="feedbackModal">{header}</div>
           </Modal.Header>
         )
       }

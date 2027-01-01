@@ -3,6 +3,8 @@
 
 import os
 import pickle
+import threading
+import time
 import uuid
 
 import pandas as pd
@@ -12,8 +14,11 @@ import equine as eq
 from pathlib import Path
 from typing import Optional
 
-import equine_webapp.architectures # registers the architectures that model files name
+from equine_webapp.architectures import TransformersEncoder # the module registers the architectures that model files name
+from equine_webapp.media import get_classes, list_media, read_media
 from equine_webapp.model_manager import model_manager
+
+MAX_RUN_BYTES = 20 * 2**30 # of the data of all runs together
 
 class Config:
     MODEL_EXT: str = ".eq"
@@ -29,37 +34,40 @@ class Config:
             self.OUTPUT_FOLDER = os.path.join(dir_path, "webapp-output")
             
         self.MODEL_FOLDER_PATH = os.path.join(self.OUTPUT_FOLDER, "models/") #pylint: disable=no-member
+        self.ENCODER_FOLDER_PATH = os.path.join(self.OUTPUT_FOLDER, "encoders/") #pylint: disable=no-member
         self.UPLOAD_FOLDER_PATH = os.path.join(self.OUTPUT_FOLDER, "uploads/") #pylint: disable=no-member
         self.RUN_FOLDER_PATH = os.path.join(self.OUTPUT_FOLDER, "runs/") #pylint: disable=no-member
         Path(self.MODEL_FOLDER_PATH).mkdir(parents=True, exist_ok=True)
+        Path(self.ENCODER_FOLDER_PATH).mkdir(parents=True, exist_ok=True)
         Path(self.UPLOAD_FOLDER_PATH).mkdir(parents=True, exist_ok=True)
         Path(self.RUN_FOLDER_PATH).mkdir(parents=True, exist_ok=True)
 
 SERVER_CONFIG = Config()
 
 class SampleDataset:
-    def __init__(self, tensor_dataset, filenames, column_headers):
+    def __init__(self, tensor_dataset, filenames, column_headers, sampling_rate=None):
         self.dataset = tensor_dataset
         self.filenames = filenames
         self.column_headers = column_headers
+        self.sampling_rate = sampling_rate # of recordings, None for other data
 
 # The classes besides tensors that torch.load accepts, in data files and in the data of a run
 torch.serialization.add_safe_globals([SampleDataset, TensorDataset])
 
 
 def combine_data_files(filename_list, is_train=False):
+    """Read uploaded tables and tensors as one dataset. Returns it, and the name of the class of each example of training
+    files, else None."""
     if len(filename_list) == 0:
         raise ValueError("There are no data files. Select at least one.")
 
     dataset_list = []
     dataset_filenames = []
     column_headers = []
+    labels = [] if is_train else None
 
     for filename in filename_list:
-        file_path = get_file_path(SERVER_CONFIG.UPLOAD_FOLDER_PATH, filename)
-        if not os.path.isfile(file_path):
-            raise ValueError(f"Data file '{filename}' is not on the server. Upload it again.")
-        
+        file_path = get_upload_path(filename)
         file_ext = os.path.splitext(filename)[1]
         if file_ext == ".csv":
             try:
@@ -68,22 +76,18 @@ def combine_data_files(filename_list, is_train=False):
                 raise ValueError(f"Data file '{filename}' is not a readable .csv file: {error}") from error
             if len(dataframe) == 0:
                 raise ValueError(f"Data file '{filename}' has no rows below its headings. Add one row for each example.")
-            text_columns = [str(name) for name in dataframe if not pd.api.types.is_numeric_dtype(dataframe[name])]
-            if text_columns:
-                raise ValueError(f"Data file '{filename}' has columns that are not numbers: {', '.join(text_columns)}. Remove them or replace their values with numbers.")
 
             if is_train:
                 label_columns = [name for name in ("label", "labels") if name in dataframe]
                 if len(label_columns) != 1:
                     problem = "has both a 'label' and a 'labels' column" if label_columns else "has no 'label' column"
-                    raise ValueError(f"Data file '{filename}' {problem}. Put the class of each row, as a whole number, in one column with the heading 'label'.")
-                torch_labels = torch.from_numpy(dataframe.pop(label_columns[0]).to_numpy())
+                    raise ValueError(f"Data file '{filename}' {problem}. Put the class of each row in one column with the heading 'label'.")
+                labels += read_label_column(file_path, dataframe.pop(label_columns[0]).name, filename)
 
-            torch_data = torch.from_numpy(dataframe.to_numpy(dtype=float))
-            if is_train:
-                tensor_dataset = TensorDataset(torch_data, torch_labels)
-            else:
-                tensor_dataset = TensorDataset(torch_data)
+            text_columns = [str(name) for name in dataframe if not pd.api.types.is_numeric_dtype(dataframe[name])]
+            if text_columns:
+                raise ValueError(f"Data file '{filename}' has columns that are not numbers: {', '.join(text_columns)}. Remove them or replace their values with numbers.")
+            tensor_dataset = TensorDataset(torch.from_numpy(dataframe.to_numpy(dtype=float)))
 
             column_headers = list(dataframe.columns)
 
@@ -105,7 +109,9 @@ def combine_data_files(filename_list, is_train=False):
                 raise ValueError(f"Data file '{filename}' has a sparse or meta tensor. Save your data again as dense tensors.")
             if tensors[0].dim() < 2:
                 raise ValueError(f"Data file '{filename}' has shape {tuple(tensors[0].shape)}. Save one row of features for each example.")
-            tensor_dataset = TensorDataset(*tensors)
+            if is_train:
+                labels += name_labels(tensors[1])
+            tensor_dataset = TensorDataset(tensors[0])
         else:
             raise ValueError(f"Data file '{filename}' has unsupported file type '{file_ext}'. Upload .csv or .pt files.")
 
@@ -121,18 +127,95 @@ def combine_data_files(filename_list, is_train=False):
     shapes = [tuple(data.tensors[0].shape[1:]) for data in dataset_list]
     if len(set(shapes)) > 1:
         raise ValueError(f"The examples in the data files have different shapes: {', '.join(f'{shape} in {name!r}' for name, shape in zip(filename_list, shapes))}. Upload files with the same features.")
-    dataset = torch.concat([data.tensors[0] for data in dataset_list], dim=0)
-    
-    if is_train:
-        dataset_labels = torch.concat([data.tensors[1] for data in dataset_list], dim=0)
-        tensor_dataset = TensorDataset(dataset, dataset_labels) #TODO Typechecking?
-    else:
-        tensor_dataset = TensorDataset(dataset) #TODO Typechecking?
+    tensor_dataset = TensorDataset(torch.concat([data.tensors[0] for data in dataset_list], dim=0)) #TODO Typechecking?
 
     if len(column_headers) == 0:
         column_headers = [x for x in range(0, tensor_dataset.tensors[0].shape[1])]
     
-    return SampleDataset(tensor_dataset, dataset_filenames, column_headers)
+    return SampleDataset(tensor_dataset, dataset_filenames, column_headers), labels
+
+
+def read_label_column(path, heading, filename):
+    """Get the name of the class of each row of a .csv file."""
+    texts = pd.read_csv(path, dtype=str, keep_default_na=False, usecols=[heading])[heading].str.strip()
+    if (texts == "").any():
+        raise ValueError(f"Data file '{filename}' has no label in row {(texts == '').argmax() + 1} of its data. Give the row its class or remove it.")
+    numbers = pd.to_numeric(texts, errors="coerce")
+    if numbers.notna().all():
+        return name_labels(torch.from_numpy(numbers.to_numpy()))
+    return [str(int(number)) if number.is_integer() and abs(number) < 2**53 else text for number, text in zip(numbers.tolist(), texts)]
+
+
+def name_labels(labels):
+    """Get labels that are whole numbers as text."""
+    if labels.dim() != 1:
+        raise ValueError(f"The labels have shape {tuple(labels.shape)}. Upload one whole number for each example.")
+    if labels.is_floating_point():
+        refused = labels[~((labels == labels.round()) & (labels.abs() < 2**53))]
+        if len(refused) > 0:
+            raise ValueError(f"The labels must be whole numbers below 2**53, and one is {refused[0].item()}. Give each class a whole number.")
+        labels = labels.long()
+    return [str(label) for label in labels.tolist()]
+
+
+def index_classes(labels):
+    """Replace the names of classes by their indices, 0 to C-1, and return them with the name of each class."""
+    try:
+        classes = sorted(set(labels), key=int)
+    except ValueError:
+        classes = sorted(set(labels))
+    indices = {name: index for index, name in enumerate(classes)}
+    return torch.tensor([indices[name] for name in labels]), classes
+
+
+def get_upload_path(filename):
+    path = get_file_path(SERVER_CONFIG.UPLOAD_FOLDER_PATH, filename)
+    if not os.path.isfile(path):
+        raise ValueError(f"Data file '{filename}' is not on the server. Upload it again.")
+    return path
+
+
+def read_samples(filenames, model, is_labeled=False):
+    """Read uploaded data files as a model expects its inputs. Returns the samples, the inputs, and the name of the class of
+    each if the files are labeled like training files, else None."""
+    network = model.embedding_model
+    if not isinstance(network, TransformersEncoder):
+        samples, classes = combine_data_files(filenames, is_train=is_labeled)
+        # transform the samples if necessary here
+        return samples, samples.dataset.tensors[0].to(next(network.parameters()).dtype), classes
+    if len(filenames) == 0:
+        raise ValueError("There are no data files. Select at least one.")
+    found, _ = list_media([(get_upload_path(name), name) for name in filenames], network.modality)
+    classes = get_classes(found, network.modality) if is_labeled else None
+    inputs = read_media(found, network.modality, network.get_reader(), network.shape)
+    return SampleDataset(TensorDataset(inputs), [name for _, _, name in found], [], get_sampling_rate(model)), inputs, classes
+
+
+def get_sampling_rate(model):
+    """Get the samples per second of the recordings that a model reads, None for a model that reads other data."""
+    return getattr(model.embedding_model, "processor", {}).get("sampling_rate")
+
+
+run_lock = threading.Lock()
+last_run_id = 0
+
+def new_run_id():
+    """Get the time in seconds, or the number after the last run if that is not later."""
+    global last_run_id
+    with run_lock:
+        last_run_id = max(int(time.time()), last_run_id + 1)
+        return last_run_id
+
+def save_run(run_id, samples):
+    """Save the data of a run, and remove that of the oldest runs beyond MAX_RUN_BYTES."""
+    path = get_run_path(run_id)
+    torch.save(samples, path)
+    runs = sorted(Path(SERVER_CONFIG.RUN_FOLDER_PATH).glob("*_run_data.pt"), key=lambda run: run.stat().st_mtime, reverse=True)
+    size = 0
+    for run in runs:
+        size += run.stat().st_size
+        if size > MAX_RUN_BYTES and run != Path(path):
+            run.unlink()
 
 
 def get_support_example_from_data_index(model_name, data_index):
@@ -169,7 +252,7 @@ def get_sample_from_data_index(run_id, data_index, model_name:Optional[str]=None
 def load_model(model_name:str):
     model_path = get_model_path(model_name)
     try:
-        return model_manager.get_model(model_path, eq.load_equine_model)
+        return model_manager.get_model(model_path, open_model)
     except eq.LegacyFormatError as error:
         raise ValueError(
             f"Model file '{model_name}' was saved by EQUINE 0.1 and must be converted once. "
@@ -179,6 +262,12 @@ def load_model(model_name:str):
         ) from error
     except ValueError as error:
         raise ValueError(str(error).replace(model_path, model_name)) from error
+
+def open_model(path):
+    model = eq.load_equine_model(path)
+    if isinstance(model.embedding_model, TransformersEncoder):
+        model.embedding_model.known = {} # an encoder takes long, and the pages ask for the same examples again
+    return model
 
 def get_model_path(model_name:str):
     model_file = model_name if model_name.endswith(SERVER_CONFIG.MODEL_EXT) else model_name + SERVER_CONFIG.MODEL_EXT

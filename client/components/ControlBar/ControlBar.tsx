@@ -1,51 +1,51 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
-import React, { useCallback, useEffect, useState } from "react"
-import OverlayTrigger from 'react-bootstrap/OverlayTrigger'
-import Tooltip from 'react-bootstrap/Tooltip'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faQuestionCircle } from '@fortawesome/free-solid-svg-icons'
+import React, { useEffect, useState } from "react"
 
-import { useAppDispatch, useAppSelector } from "@/redux/reduxHooks"
-import { toggleOodColorMode } from "@/redux/uiSettings"
-
-import { DEFAULT_CONFIDENCE_FLOOR } from "@/utils/labelColors"
+import DecisionMap from "@/components/DecisionMap/DecisionMap"
+import InfoTooltip from "@/components/InfoTooltip/InfoTooltip"
+import type { SampleType } from "@/redux/inferenceSettings"
+import { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition"
+import getOutlierScoreText from "@/utils/getOutlierScoreText"
+import getVerdictName from "@/utils/getVerdictName"
 
 import styles from "./ControlBar.module.scss"
 
 interface Props {
   changeClassConfidenceThreshold: (n: number) => void,
   changeInDistributionThreshold: (n: number) => void,
+  chosen: Set<SampleType>, //the samples chosen on the map
   classConfidenceThreshold: number,
+  disabled?: boolean, //whether the sliders are fixed
+  filters: string[],
+  getUrl: (sample: SampleType) => string, //the address of a sample
   inDistributionThreshold: number,
+  modelType?: string,
+  samples: SampleType[],
+  setChosen: (samples: Set<SampleType>) => void,
 }
 
 const ControlBar = (props: Props) => {
   const {
     changeClassConfidenceThreshold,
     changeInDistributionThreshold,
+    chosen,
     classConfidenceThreshold: initialClassConfidenceThreshold,
+    disabled,
+    filters,
+    getUrl,
     inDistributionThreshold: initialInDistributionThreshold,
+    modelType,
+    samples,
+    setChosen,
   } = props
-
-  const dispatch = useAppDispatch()
-  const oodColorMode = useAppSelector(state => state.uiSettings.oodColorMode)
 
   const [classConfidenceThreshold, setClassConfidenceThreshold] = useState<number>(initialClassConfidenceThreshold)
   const [inDistributionThreshold, setInDistributionThreshold] = useState<number>(initialInDistributionThreshold)
   
 
-  useDebouncedEffect(
-    () => changeClassConfidenceThreshold(classConfidenceThreshold),
-    250,
-    [classConfidenceThreshold]
-  )
-
-  useDebouncedEffect(
-    () => changeInDistributionThreshold(inDistributionThreshold),
-    250,
-    [inDistributionThreshold]
-  )
+  useDebouncedChange(classConfidenceThreshold, initialClassConfidenceThreshold, changeClassConfidenceThreshold)
+  useDebouncedChange(inDistributionThreshold, initialInDistributionThreshold, changeInDistributionThreshold)
 
   
   return (
@@ -54,24 +54,22 @@ const ControlBar = (props: Props) => {
         <div>
           <b>
             Outlier Tolerance: &nbsp;
-            <OverlayTrigger
-              overlay={
-                <Tooltip id="inDistributionThresholdTooltip">
-                   <p>Screen out predictions for data that the model may not have seen before.</p>
-                   <p>Moves to &quot;out of distribution&quot; (OOD) those examples that are farther from the mean of the predicted class than {Math.min(inDistributionThreshold, 99)}% of the training data. 
-                   A high tolerance lets the model make its best guess from its known classes; a low tolerance filters out more outliers to OOD.</p>
-                </Tooltip>
-              }
+            <InfoTooltip
               placement="bottom"
-            >
-              <FontAwesomeIcon icon={faQuestionCircle}/>
-            </OverlayTrigger>
+              tooltipContent={
+                <>
+                  <p>{getOutlierScoreText(modelType)}</p>
+                  <p>{inDistributionThreshold===100 ? "At a tolerance of 100%, no sample is" : `Samples with a score of ${inDistributionThreshold}% or more are`} marked as &quot;{getVerdictName(SAMPLE_CONDITIONS.OOD, modelType)}&quot;. A lower tolerance marks more samples.</p>
+                </>
+              }
+            />
           </b>
           <span>
             <input
-              aria-label="inDistributionThresholdInput"
+              aria-label="Outlier Tolerance"
+              disabled={disabled}
               max="100"
-              min={DEFAULT_CONFIDENCE_FLOOR}
+              min={0}
               onChange={e => setInDistributionThreshold(parseInt(e.target.value))}
               step={1}
               type="range"
@@ -79,16 +77,6 @@ const ControlBar = (props: Props) => {
             />
             &nbsp; {inDistributionThreshold}%
           </span>
-
-          <div>
-            <label htmlFor="oodColorCheckbox"><b>Enable Outlier Color Scale:</b></label>&nbsp;
-            <input
-              checked={oodColorMode}
-              id="oodColorCheckbox"
-              onChange={e => dispatch(toggleOodColorMode())}
-              type="checkbox"
-            />
-          </div>
         </div>
 
         <br/>
@@ -96,20 +84,15 @@ const ControlBar = (props: Props) => {
         <div>
           <b>
             Class Confidence Threshold: &nbsp;
-            <OverlayTrigger
-              overlay={
-                <Tooltip id="classConfidenceThresholdTooltip">
-                 &quot;I want the model to be at least {classConfidenceThreshold}% confident that the label is correct.&quot;
-                </Tooltip>
-              }
+            <InfoTooltip
               placement="bottom"
-            >
-              <FontAwesomeIcon icon={faQuestionCircle}/>
-            </OverlayTrigger>
+              tooltipContent={`"I want the model to be at least ${classConfidenceThreshold}% confident that the label is correct." Samples within your outlier tolerance are "Confident" if it is, and "Between classes" if not.`}
+            />
           </b>
           <span>
             <input
-              aria-label="classConfidenceThresholdInput"
+              aria-label="Class Confidence Threshold"
+              disabled={disabled}
               max="99"
               min={0}
               onChange={e => setClassConfidenceThreshold(parseInt(e.target.value))}
@@ -121,6 +104,20 @@ const ControlBar = (props: Props) => {
           </span>
         </div>
       </div>
+
+      <DecisionMap
+        changeClassConfidenceThreshold={setClassConfidenceThreshold}
+        changeInDistributionThreshold={setInDistributionThreshold}
+        chosen={chosen}
+        classConfidenceThreshold={classConfidenceThreshold}
+        disabled={disabled}
+        filters={filters}
+        getUrl={getUrl}
+        inDistributionThreshold={inDistributionThreshold}
+        modelType={modelType}
+        samples={samples}
+        setChosen={setChosen}
+      />
     </div>
   )
 }
@@ -128,13 +125,16 @@ const ControlBar = (props: Props) => {
 export default ControlBar
 
 
-//https://stackoverflow.com/questions/54666401/how-to-use-throttle-or-debounce-with-react-hook/54666498
-const useDebouncedEffect = (effect:(...args: any[]) => any, delay: number, deps: any[]) => {
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const callback = useCallback(effect, deps)
-
+/**
+ * Pass a value on once it stays the same for 250 ms
+ * @param value       the value that the user changes
+ * @param knownValue  the value that was passed on last
+ * @param change      gets the new value
+ */
+const useDebouncedChange = (value: number, knownValue: number, change: (n: number) => void) => {
   useEffect(() => {
-    const timeout = setTimeout(callback, delay) //set the timeout
+    if(value === knownValue) return
+    const timeout = setTimeout(() => change(value), 250) //set the timeout
     return () => clearTimeout(timeout) //clear any previous timeout
-  }, [callback, delay])
+  }, [change, knownValue, value])
 }

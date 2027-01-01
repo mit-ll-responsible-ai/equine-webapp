@@ -6,17 +6,13 @@
   align-items: center;
 
   img {
-    margin-top: 1em;
-    width: 50%;
+    margin-top: 3em;
+    width: min(100% - 2rem, 45rem);
     background-color: white;
   }
 
   #landingSettingsFormContainer {
     margin-top: 3em;
-    width: 50%;
+    width: min(100% - 2rem, 45rem);
   }
-}
-
-:global(.dark) #landing {
-  background-color: #222;
 }

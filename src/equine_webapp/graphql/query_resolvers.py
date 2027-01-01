@@ -12,8 +12,11 @@ import umap
 from equine_webapp.graphql.radial_layout import radial_pca_layout
 
 import os
+from collections import Counter
 
-from equine_webapp.utils import SERVER_CONFIG, get_support_example_from_data_index, get_sample_from_data_index, get_class_names, get_model_path, load_model
+from equine_webapp.encoders import list_encoders
+from equine_webapp.media import get_classes, list_media
+from equine_webapp.utils import SERVER_CONFIG, get_support_example_from_data_index, get_sample_from_data_index, get_class_names, get_model_path, get_upload_path, index_classes, load_model
 
 def resolve_available_models(_, info):
     model_folder = SERVER_CONFIG.MODEL_FOLDER_PATH
@@ -26,11 +29,23 @@ def resolve_available_models(_, info):
         request_data.append({"name": file_name, "last_modified" : last_mod_time})
     return request_data
 
+def resolve_encoders(_, info):
+    return [{"name": name, "title": title, "input_types": modalities} for name, title, modalities in list_encoders()]
+
+def resolve_describe_media(_, info, input_type, filenames):
+    found, others = list_media([(get_upload_path(name), name) for name in filenames], input_type)
+    counts = Counter(get_classes(found, input_type))
+    return {
+        "classes": [{"label": label, "num_examples": counts[label]} for label in index_classes(counts)[1]],
+        "num_other_files": others,
+    }
+
 def resolve_model_summary(_, info, model_name):
     model = load_model(model_name)
     class_names = get_class_names(model)
     return {
         "date_trained": model.train_summary["dateTrained"],
+        "input_type": getattr(model.embedding_model, "modality", None),
         "last_modified": os.path.getmtime(get_model_path(model_name)),
         "model_type": model.train_summary["modelType"],
         "num_train_examples": [{
@@ -152,9 +167,3 @@ def resolve_render_support_feature_data(_, info, model_name, data_index):
     assert len(feature_data) == len(column_headers)
     
     return {"feature_data": feature_data, "column_headers": column_headers}
-
-def resolve_training_progress(_, info):
-    pass
-
-def resolve_download_model(_, info, model_name):
-    pass

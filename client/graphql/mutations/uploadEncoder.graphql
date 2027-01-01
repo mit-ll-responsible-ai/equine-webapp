@@ -1,0 +1,7 @@
+# Copyright (c) 2026 Massachusetts Institute of Technology
+# SPDX-License-Identifier: MIT
+mutation UploadEncoder($name: String!, $files: [Upload!]!) {
+  uploadEncoder(name: $name, files: $files) {
+    inputTypes
+  }
+}

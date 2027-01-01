@@ -1,15 +1,13 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
 #controlBar {
-  display: flex;
-  justify-content: space-between;
-
   #confidenceThresholdsContainer {
     display: flex;
     flex-direction: column;
     width: 100%;
 
     input[type=range] {
+      height: 24px;
       width: calc(100% - 3.5em);
     }
   }

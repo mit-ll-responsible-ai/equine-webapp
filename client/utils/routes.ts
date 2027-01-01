@@ -1,13 +1,13 @@
 export const ROUTES = {
   API_DOWNLOAD_MODEL: "/api/models",
   API_INFERENCE_IMAGE: "/api/render-image/inference",
+  API_INFERENCE_SOUND: "/api/render-sound/inference",
   API_SUPPORT_IMAGE: "/api/render-image/support",
+  API_SUPPORT_SOUND: "/api/render-sound/support",
   DASHBOARD: "/dashboard",
   DEMO: "/demo",
-  DOWNLOAD_PAGE: "/download",
   LANDING: "/",
-  MODEL_SUMMARY_PAGE: "/model-summary-page",
+  MODELS: "/models",
   SETTINGS: "/settings",
   TRAINING: "/training",
-  RETRAINING: "/training?retrainModelName="
 }

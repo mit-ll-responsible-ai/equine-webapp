@@ -1,5 +1,3 @@
-import DownloadPage from '@/components/DownloadPage/DownloadPage'
+import MovedPage from "@/components/MovedPage"
 
-export default function Page() {
-  return <DownloadPage/>
-}
+export default MovedPage

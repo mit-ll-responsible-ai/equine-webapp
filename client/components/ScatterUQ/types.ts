@@ -1,5 +1,6 @@
-import { GetPrototypeSupportEmbeddingsQuery, RenderInferenceFeatureDataQuery, RenderSupportFeatureDataQuery } from "@/graphql/generated";
-import { ClassProbabilitiesType, InputDataType, SampleType } from "@/redux/inferenceSettings";
+import { FeatureData, GetPrototypeSupportEmbeddingsQuery } from "@/graphql/generated";
+import { InputDataType, SampleType } from "@/redux/inferenceSettings";
+import { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition";
 
 export type Coordinate2DType = {x: number, y: number}
 export type WeightedCoordinate2DType = Coordinate2DType & {weight: number}
@@ -13,16 +14,21 @@ export type StructuredDimRedOutputType = {
 }
 
 
+//a query for the measurements of an example, whose key names the model or run besides the example
+export type FeatureDataQuery = {
+  queryKey: [string, object],
+  queryFn: () => Promise<FeatureData>,
+}
+
 export type ScatterUQDataProps = {
   continuity: number,
   getInferenceSampleImageSrc: (dataIndex: number) => string,
-  getInferenceSampleTabularData: (dataIndex: number) => Promise<RenderInferenceFeatureDataQuery | undefined>,
+  getInferenceSampleTabularData: (dataIndex: number) => FeatureDataQuery,
   getSupportExampleImageSrc: (dataIndex: number) => string,
-  getSupportExampleTabularData: (dataIndex: number) => Promise<RenderSupportFeatureDataQuery | undefined>,
-  inDistributionThreshold?: number, //possibly undefined from the model summary page
+  getSupportExampleTabularData: (dataIndex: number) => FeatureDataQuery,
   inputDataType: InputDataType,
   stress: number,
-  processedClassesProbabilities?: ClassProbabilitiesType[], //possibly undefined from the model summary page
+  sampleConditions?: SAMPLE_CONDITIONS[], //possibly undefined from the model summary page
   prototypeSupportEmbeddings: GetPrototypeSupportEmbeddingsQuery,
   samples?: SampleType[], //possibly undefined from the model summary page
   scree?: number[] | null,

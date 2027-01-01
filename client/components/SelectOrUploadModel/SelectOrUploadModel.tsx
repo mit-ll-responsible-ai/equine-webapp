@@ -46,13 +46,14 @@ export default function SelectOrUploadModel({
     if(typeof router.query.modelName === "string") {// if there is a model name in the URL
       setModelName(router.query.modelName) // preset the model name in the UI dropdown
     }
-    else if(availableModels && availableModels.models[0]) { //else if there are available models
-      setModelName(availableModels.models[0].name) //auto set to the first one
+  },[router.query.modelName, setModelName])
+  useEffect(() => {
+    if(!isLoading) {
+      //keep the selected model if it is an option, else select the first option
+      const options = [...(availableModels?.models.map(m => m.name) || []), CUSTOM_MODEL_VALUE]
+      setModelName(selected => options.includes(selected) ? selected : options[0])
     }
-    else {
-      setModelName(CUSTOM_MODEL_VALUE) //otherwise set to custom
-    }
-  },[availableModels, router.query.modelName, setModelName])
+  },[availableModels, isLoading, router.query.modelName, setModelName])
   
   useEffect(() => {
     if(error) {
@@ -85,9 +86,9 @@ export default function SelectOrUploadModel({
         <div>
           <div id={styles.uploadModelContainer}>
             <span>
-              {/* THIS MUST BE A LABEL FOR loadEquineModelFile */}
-              <label htmlFor={styles.loadEquineModelFile} className="btn btn-primary">Upload My Own EQUI(NE)² Model <FontAwesomeIcon icon={faUpload}/></label> &nbsp;
-              <input id={styles.loadEquineModelFile} type="file" accept=".eq" onChange={onChangeUploadModelFile}/>
+              {/* btn-check hides the input and shows its focus on the label after it */}
+              <input id="loadEquineModelFile" className="btn-check" type="file" accept=".eq" onChange={onChangeUploadModelFile}/>
+              <label htmlFor="loadEquineModelFile" className="btn btn-primary">Upload My Own EQUI(NE)² Model <FontAwesomeIcon icon={faUpload}/></label> &nbsp;
             </span>
             {uploadModelFile && (
               <p>{uploadModelFile.name}</p>
@@ -113,14 +114,14 @@ export default function SelectOrUploadModel({
     <div className={styles.selectOrUploadModel}>
       <Form.Group controlId="model">
         <Form.Label>{title}</Form.Label>
-        <Form.Control as="select" value={modelName} onChange={
+        <Form.Select value={modelName} onChange={
           (e) => setModelName(e.target.value)
         }>
           {availableModels?.models.map(modelData => 
             <option key={modelData.name} value={modelData.name}>{modelData.name}</option>
           )}
           <option value={CUSTOM_MODEL_VALUE}>Upload My Own EQUI(NE)² Model</option>
-        </Form.Control>
+        </Form.Select>
       </Form.Group>
       
       {showUploadModelButton()}

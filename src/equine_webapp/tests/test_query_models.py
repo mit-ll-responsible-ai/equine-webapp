@@ -1,9 +1,10 @@
 # Copyright (c) 2026 Massachusetts Institute of Technology
 # SPDX-License-Identifier: MIT
 
-import time
+import os
 
 from equine_webapp.tests.train_model_for_testing import TEST_MODEL_CONFIG
+from equine_webapp.utils import get_model_path
 
 
 def test_query_models(client):
@@ -21,5 +22,4 @@ def test_query_models(client):
 
     # this is the model we just trained in ariadne_server/tests/conftest.py
     trained_model = next(model for model in results if model["name"] == TEST_MODEL_CONFIG["model_name"])
-    # check that the model was trained recently, since we won't know for sure when it will have finished
-    assert abs(trained_model["lastModified"] - time.time()) < 100
+    assert trained_model["lastModified"] == os.path.getmtime(get_model_path(TEST_MODEL_CONFIG["model_name"]))

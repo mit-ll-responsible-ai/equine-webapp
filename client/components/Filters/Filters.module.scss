@@ -8,6 +8,7 @@
     .selectDeselectOption {
       cursor: pointer;
       display: inline-block;
+      font-size: inherit;
       transition: 0.5s;
 
       &:hover {
@@ -19,8 +20,4 @@
       }
     }
   }
-}
-
-:global(.dark) #filters .selectDeselectContainer .selectDeselectOption {
-  color: white;
 }

@@ -4,11 +4,12 @@ import React from 'react'
 
 type Props = {
   error?: React.ReactNode,
+  id?: string,
 }
 
 const InputError = (props: Props) => (
   props.error
-  ? <div style={{color: "#EC7063", fontSize: "0.9em"}}>{props.error}</div>
+  ? <div id={props.id} role="alert" className="text-danger" style={{fontSize: "0.9em"}}>{props.error}</div>
   : null
 )
 

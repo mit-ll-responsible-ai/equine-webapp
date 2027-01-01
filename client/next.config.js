@@ -26,6 +26,12 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+
+  /** Do not print the deprecation warnings of the Sass files of Bootstrap */
+  sassOptions: {
+    quietDeps: true,
+    silenceDeprecations: ["import"],
+  },
 }
 
 module.exports = nextConfig

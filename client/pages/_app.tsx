@@ -1,5 +1,4 @@
-import 'bootstrap/dist/css/bootstrap.min.css'
-import 'react-bootstrap-typeahead/css/Typeahead.css'
+import '@/styles/bootstrap.scss'
 import "@/styles/app.scss"
 import "@/styles/icon.scss"
 import '@/styles/bootstrapOverrides.scss'
@@ -11,7 +10,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import type { AppProps } from 'next/app'
 import FeedbackModal from '@/components/FeedbackModal/FeedbackModal'
-import Sidebar from '@/components/Sidebar/Sidebar'
+import Navigation from '@/components/Navigation/Navigation'
+import TrainingNotice from '@/components/Training/TrainingNotice'
+import TrainingProvider from '@/components/Training/TrainingProvider'
+import Typeface from '@/components/Typeface'
 import UiSettingsWrapper from '@/components/UiSettingsWrapper'
 
 import 'chartkick/chart.js'
@@ -41,11 +43,15 @@ export default function App({ Component, pageProps }: AppProps) {
             <meta name="twitter:description" content="The companion webapp to EQUINE, and uncertainty quantification machine learning architecture for supervised multiclass classification."/>
             <meta name="twitter:image" content="https://mit-ll-responsible-ai.github.io/equine-webapp/ood.png"/>
           </Head>
-          <div id="content">
-            <Component {...pageProps} />
-          </div>
-          
-          <div id="sidebarContainer"><Sidebar/></div>
+          <Typeface/>
+          <Navigation/>
+          <TrainingProvider>
+            <main id="content" tabIndex={-1}>
+              <Component {...pageProps} />
+            </main>
+
+            <TrainingNotice/>
+          </TrainingProvider>
 
           <FeedbackModal/>
         </UiSettingsWrapper>

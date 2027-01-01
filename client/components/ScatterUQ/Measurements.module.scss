@@ -1,0 +1,52 @@
+// Copyright (c) 2026 Massachusetts Institute of Technology
+// SPDX-License-Identifier: MIT
+.measurements {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  width: 100%;
+
+  th, td {
+    border-bottom: 1px solid gray;
+    padding: 0.5rem 1rem;
+
+    &:not(:first-child) {
+      text-align: right;
+    }
+  }
+
+  /* Each row is a card with the measurement of the sample, and the range of each class below it with the name of the class */
+  @media screen and (max-width: 768px) {
+    &, tbody {
+      display: block;
+    }
+
+    thead {
+      clip-path: inset(50%);
+      position: absolute;
+    }
+
+    tbody {
+      tr {
+        border-bottom: 1px solid gray;
+        column-gap: 1rem;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        padding: 0.5rem 0;
+      }
+
+      th, td {
+        border: 0;
+        padding: 0;
+      }
+
+      [data-name] {
+        font-size: 0.875rem;
+        grid-column: 1 / -1;
+
+        &::before {
+          content: attr(data-name) ": ";
+        }
+      }
+    }
+  }
+}

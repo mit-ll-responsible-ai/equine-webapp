@@ -7,3 +7,31 @@
 .popover {
   max-width: none;
 }
+
+.btn {
+  --bs-btn-focus-box-shadow: var(--focus-ring);
+
+  /* The text of a button that cannot run yet says what is missing */
+  &:disabled, &.disabled {
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: var(--control-edge);
+    --bs-btn-disabled-color: var(--bs-secondary-color);
+    --bs-btn-disabled-opacity: 1;
+    border-style: dashed;
+  }
+}
+
+/* A hidden file input */
+.btn-check {
+  width: 1px;
+}
+
+/* TEXT IN DARK MODE */
+[data-bs-theme=dark] {
+  --bs-danger-rgb: 234, 134, 143;
+
+  .btn-outline-primary, .btn-outline-secondary {
+    --bs-btn-border-color: var(--control-edge);
+    --bs-btn-color: white;
+  }
+}

@@ -1,0 +1,87 @@
+// Copyright (c) 2026 Massachusetts Institute of Technology
+// SPDX-License-Identifier: MIT
+.samplesTable {
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+
+  thead button {
+    color: inherit;
+    font-weight: bold;
+  }
+
+  /* A row that gets the focus stays below the headings at the top of the page */
+  tbody a {
+    scroll-margin-top: 3.5rem;
+  }
+
+  @media screen and (min-width: 769px) {
+    th, td {
+      border-bottom: 1px solid gray;
+      padding: 0.5rem 1rem;
+
+      &:nth-child(4), &:nth-child(6) {
+        text-align: right;
+      }
+    }
+
+    thead {
+      background: var(--box-background);
+      box-shadow: 0 1px gray;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+
+      button {
+        padding: 0;
+      }
+    }
+  }
+
+  /* Each row is a card with the names of its values, which opens its sample, and the headings are buttons above the cards */
+  @media screen and (max-width: 768px) {
+    &, thead, tbody {
+      display: block;
+    }
+
+    thead {
+      tr {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+
+        &::before {
+          content: "Sort by";
+        }
+      }
+
+      button {
+        border: 1px solid gray;
+        padding: 0.25rem 0.5rem;
+      }
+    }
+
+    tbody {
+      font-size: 0.875rem;
+
+      tr {
+        border-bottom: 1px solid gray;
+        column-gap: 0.5rem;
+        display: grid;
+        grid-template-columns: 3fr 2fr;
+        padding: 0.75rem 0;
+        position: relative;
+      }
+
+      a::after {
+        content: "";
+        inset: 0;
+        position: absolute;
+      }
+
+      [data-name]::before {
+        content: attr(data-name) ": ";
+      }
+    }
+  }
+}

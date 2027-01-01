@@ -1,16 +1,56 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
-.samplesBarChartContainer {
-  .legend {
-    font-size: 0.8em;
-    text-align: center;
+.samplesBarChart {
+  table-layout: fixed;
+  width: 100%;
 
-    .labelColorBox {
-      display: inline-block;
-      width: 40px;
-      height: 1em;
-      margin-left: 1.5em;
-      margin-bottom: -2px;
+  th, td {
+    padding: 0.2rem 0;
+    text-align: center;
+    width: 10rem;
+  }
+
+  th:first-child {
+    overflow-wrap: anywhere;
+    text-align: left;
+    width: 25%;
+  }
+
+  td:nth-child(2) {
+    padding: 0.2rem;
+    width: auto;
+  }
+
+  thead th {
+    vertical-align: bottom;
+  }
+
+  tbody th {
+    font-weight: normal;
+  }
+
+  tfoot {
+    border-top: 1px solid gray;
+    font-weight: bold;
+  }
+
+  .bars {
+    display: flex;
+    gap: 2px;
+  }
+
+  @media screen and (max-width: 768px) {
+    th, td {
+      width: 3.8rem;
+    }
+
+    thead {
+      font-size: 0.75rem;
+
+      [aria-hidden] {
+        display: block;
+        margin: auto;
+      }
     }
   }
 }

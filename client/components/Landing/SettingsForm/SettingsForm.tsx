@@ -10,16 +10,17 @@ import Col from 'react-bootstrap/Col'
 
 import { useMutation } from "@tanstack/react-query"
 
-import { ClassProbabilitiesType, setModelName, setRunId } from "@/redux/inferenceSettings"
+import { ClassProbabilitiesType } from "@/redux/inferenceSettings"
 import { showModal } from "@/redux/modal"
 import { useAppDispatch, useAppSelector } from "@/redux/reduxHooks"
 
-import { useProcessAndSetSamples } from "@/hooks/useProcessAndSetSamples"
+import useRefresh from "@/hooks/useRefresh"
+import { useSetResults } from "@/hooks/useSetResults"
 
 import { ROUTES } from "@/utils/routes"
 import uploadModelAndSampleFiles from "@/utils/uploadModelAndSampleFiles"
 
-import { RunInferenceDocument, RunInferenceMutation, RunInferenceMutationVariables } from "@/graphql/generated"
+import { InputType, RunInferenceDocument, RunInferenceMutation, RunInferenceMutationVariables, useModelSummaryQuery } from "@/graphql/generated"
 import graphqlMultipartFormFetcher from "@/utils/graphqlMultipartFormFetcher"
 
 import SelectInputDataType from "@/components/SelectInputDataType/SelectInputDataType"
@@ -29,26 +30,37 @@ import UploadSampleFiles from "@/components/UploadSampleFiles/UploadSampleFiles"
 import styles from "./SettingsForm.module.scss"
 
 
+//what to upload for a model that reads these
+const FILES_OF_INPUTS = {
+  [InputType.Picture]: "pictures",
+  [InputType.Sound]: "recordings",
+  [InputType.Table]: "tables",
+  [InputType.Video]: "videos",
+}
+
 export default function SettingsForm() {
   const router = useRouter()
 
   const dispatch = useAppDispatch()
-  const processAndSetSamples = useProcessAndSetSamples()
+  const setResults = useSetResults()
+  const refresh = useRefresh()
   const modelName = useAppSelector(state => state.inferenceSettings.modelName)
 
   const [uploadModelFile, setUploadModelFile] = useState<File | null>(null)
   const [modelSelection, setModelSelection] = useState<string>(modelName)//preset the dropdown to the value from redux
   const [sampleFiles, setSampleFiles] = useState<File[]>([])
 
+  const isOnServer = modelSelection !== "" && modelSelection !== CUSTOM_MODEL_VALUE
+  const inputType = useModelSummaryQuery({modelName: modelSelection}, {enabled: isOnServer, retry: false}).data?.modelSummary?.inputType
+
   const {mutate:runPipeline, isLoading: runPipelineIsLoading} = useMutation({
     mutationFn: async () => {
-      await uploadModelAndSampleFiles( //first upload the model and sample files
-        modelSelection===CUSTOM_MODEL_VALUE ? uploadModelFile : null,
-        sampleFiles
-      )
+      const newModelFile = modelSelection===CUSTOM_MODEL_VALUE ? uploadModelFile : null
+      await uploadModelAndSampleFiles(newModelFile, sampleFiles) //first upload the model and sample files
+      refresh(newModelFile?.name)
 
       /* Run pipeline */
-      const runPipelineModelName = (uploadModelFile!==null) && (modelSelection===CUSTOM_MODEL_VALUE) ? uploadModelFile.name : modelSelection
+      const runPipelineModelName = newModelFile?.name || modelSelection
       const data = await graphqlMultipartFormFetcher<RunInferenceMutation, RunInferenceMutationVariables>(
         RunInferenceDocument, 
         { 
@@ -59,8 +71,10 @@ export default function SettingsForm() {
 
 
       /* Save data and go to dashboard */
-      processAndSetSamples(
-        data.runInference.samples.map(s => ({
+      await setResults({
+        modelName: runPipelineModelName,
+        runId: data.runInference.runId,
+        samples: data.runInference.samples.map(s => ({
           classProbabilities: s.labels.reduce((acc, l) => {
             acc[l.label] = l.confidence
             return acc
@@ -68,10 +82,8 @@ export default function SettingsForm() {
           coordinates: s.coordinates,
           inputData: s.inputData,
           ood: s.ood,
-        }))
-      )
-      dispatch(setRunId(data.runInference.runId))
-      dispatch(setModelName(runPipelineModelName))
+        })),
+      })
       router.push(ROUTES.DASHBOARD) //redirect to dashboard
     },
     onError: (error) => {
@@ -120,7 +132,7 @@ export default function SettingsForm() {
 
   return (
     <div id={styles.settingsForm}>
-      <h2>Analysis Settings</h2>
+      <h1>Analysis Settings</h1>
 
       <br/>
 
@@ -136,7 +148,7 @@ export default function SettingsForm() {
 
           <hr/>
 
-          <SelectInputDataType/>
+          {inputType ? <p className="mb-0">2) This model reads {FILES_OF_INPUTS[inputType]}. Select the files themselves, or .zip files of them.</p> : <SelectInputDataType/>}
 
           <hr/>
           

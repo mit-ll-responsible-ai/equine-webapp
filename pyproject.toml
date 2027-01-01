@@ -20,6 +20,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "ariadne",
+    "av>=18.1",
     "equine>=0.2.0",
     "flask",
     "flask-cors",
@@ -30,6 +31,8 @@ dependencies = [
     "scipy",
     "torch>=2.14.1",
     "torchvision",
+    "tqdm",
+    "transformers>=5.12,<6",
     "umap-learn",
     "waitress",
     "zadu==0.1.1"
@@ -53,16 +56,6 @@ tests = [
     "pytest >= 7.3.2",
     "pre-commit >= 2.19",
     "codespell"
-]
-
-docs = [
-    "mkdocs>=1.3",
-    "mkdocs-material",
-    "mkdocstrings-python",
-    "mkdocs-jupyter",
-    "mkdocs-literate-nav",
-    "mkdocs-gen-files",
-    "mkdocs-section-index",
 ]
 
 [project.urls]
@@ -209,12 +202,4 @@ commands=
     isort src/ tests/ --diff --check
     flake8 src/ tests/
     codespell src/ docs/
-
-[testenv:docs]
-description = Uses mkdocs to generate html for the docs. Stores the
-              results in `.tox/docs/build/html/`.
-basepython=python3.11
-deps=[docs]
-commands=
-    mkdocs build --clean --strict
 """

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
 
-import React from "react"
+import React, { useId } from "react"
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faUpload, faTimes } from '@fortawesome/free-solid-svg-icons'
 
@@ -10,19 +10,22 @@ import copyArrayThenDelete from "@/utils/copyArrayThenDelete"
 import { showModal } from "@/redux/modal"
 import { useAppDispatch } from "@/redux/reduxHooks"
 
-import styles from "./UploadSampleFiles.module.scss"
+import InputError from "@/components/Input/InputError"
 
 
 export default function UploadSampleFiles({
+  error,
   sampleFiles,
   setSampleFiles,
   title,
 }: {
+  error?: string, //why the server refused the files
   sampleFiles: File[],
-  setSampleFiles: React.Dispatch<React.SetStateAction<File[]>>,
+  setSampleFiles: (sampleFiles: File[]) => void,
   title: string,
 }) {
   const dispatch = useAppDispatch()
+  const errorId = useId()
 
   const selectSampleFiles = async (e:React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files
@@ -70,23 +73,33 @@ export default function UploadSampleFiles({
 
 
   return (
-    <div className={styles.uploadSampleFiles}>
+    <div>
       <div>
-        {/* THIS MUST BE A LABEL FOR loadSampleFiles */}
-        <label htmlFor={styles.loadSampleFiles} className="btn btn-primary">{title} <FontAwesomeIcon icon={faUpload}/></label> &nbsp;
-        <input id={styles.loadSampleFiles} type="file" multiple onChange={selectSampleFiles}/>
+        {/* btn-check hides the input and shows its focus on the label after it */}
+        <input
+          aria-describedby={error && errorId}
+          aria-invalid={Boolean(error)}
+          className="btn-check"
+          id="loadSampleFiles"
+          multiple
+          onChange={selectSampleFiles}
+          type="file"
+        />
+        <label htmlFor="loadSampleFiles" className="btn btn-primary">{title} <FontAwesomeIcon icon={faUpload}/></label>
       </div>
 
       <div>
         {sampleFiles && Array.from(sampleFiles).map((f,i) =>
           <div key={i}>
             {f.name}
-            &nbsp;<span className="icon remove" onClick={e => deleteSampleFile(i)}>
+            &nbsp;<button type="button" aria-label={`Remove ${f.name}`} className="btn border-0 p-0 icon remove" onClick={() => deleteSampleFile(i)}>
               <FontAwesomeIcon icon={faTimes}/>
-            </span>
+            </button>
           </div>
         )}
       </div>
+
+      <InputError error={error} id={errorId}/>
     </div>
   )
 }

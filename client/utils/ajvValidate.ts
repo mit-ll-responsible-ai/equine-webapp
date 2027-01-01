@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
 import Ajv from 'ajv'
-import type { ValidateFunction } from 'ajv'
+import type { AnySchema, ValidateFunction } from 'ajv'
 
 /**
  * Uses AJV to validate one or multiple schemas
@@ -13,8 +13,8 @@ import type { ValidateFunction } from 'ajv'
  * @returns           AJV validate function
  */
 export default function ajvValidate(
-  schema:any|any[],
-  data:any,
+  schema:AnySchema|AnySchema[],
+  data:unknown,
   preMessage?:string
 ) {
   const ajv = new Ajv() //create a new ajv instance
@@ -25,7 +25,7 @@ export default function ajvValidate(
     }
 
     //compile all the schemas and get the last validate function
-    validate = schema.reduce((_,s) => ajv.compile(s),null) as ValidateFunction
+    validate = schema.map(s => ajv.compile(s))[schema.length-1]
   }
   else {
     validate = ajv.compile(schema) //compile the schema

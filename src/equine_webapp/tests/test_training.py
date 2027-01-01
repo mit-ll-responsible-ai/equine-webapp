@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Massachusetts Institute of Technology
 # SPDX-License-Identifier: MIT
 import os
+import warnings
 from unittest.mock import patch
 
 import equine as eq
@@ -8,11 +9,12 @@ import pandas as pd
 import pytest
 import torch
 
-from equine_webapp.graphql.mutation_resolvers import index_labels
+from equine_webapp.graphql import mutation_resolvers
+from equine_webapp.graphql.mutation_resolvers import explain_warning
 from equine_webapp.tests.utils import (
-    assert_labels_are_consistent, get_summary, make_blobs, post_graphql, upload, upload_dataset
+    RUN_INFERENCE, assert_labels_are_consistent, get_summary, make_blobs, post_graphql, upload, upload_dataset
 )
-from equine_webapp.utils import SERVER_CONFIG, load_model
+from equine_webapp.utils import SERVER_CONFIG, combine_data_files, index_classes, load_model, name_labels
 
 START_TRAINING = """
     mutation Test(
@@ -23,9 +25,15 @@ START_TRAINING = """
         newModelName: $newModelName, trainModelType: $trainModelType, sampleFilenames: $sampleFilenames,
         episodes: $episodes, hiddenSizes: $hiddenSizes, activation: $activation, embOutDim: $embOutDim,
         supportSize: $supportSize
-      ) { success }
+      ) { success warnings }
     }
 """
+
+
+@pytest.fixture(autouse=True)
+def train_in_this_process(monkeypatch):
+    """Start no process for a training: it follows the seed of the test and runs what the test patches."""
+    monkeypatch.setattr(mutation_resolvers, "run_in_training_process", lambda function, *args: function(*args))
 
 
 def upload_training_data(client, filename, X, Y, heading="label"):
@@ -47,8 +55,12 @@ def start_training(client, model_type, filename, **variables):
     })
 
 
+def get_error(client, model_type, filename, **variables):
+    return start_training(client, model_type, filename, **variables)["errors"][0]
+
+
 def refusal(client, model_type, filename, **variables):
-    return start_training(client, model_type, filename, **variables)["errors"][0]["message"]
+    return get_error(client, model_type, filename, **variables)["message"]
 
 
 @pytest.mark.parametrize("model_type", ["EquineProtonet", "EquineGP"])
@@ -72,6 +84,13 @@ def test_a_trained_model_answers_with_the_labels_of_the_data(client, model_type,
 def test_whole_number_features_train(client, model_type):
     X, Y = make_blobs([0, 1], [50, 50])
     upload_dataset(client, "train.pt", (10 * X).long(), Y)
+    assert start_training(client, model_type, "train.pt", episodes=1)["data"]["startTraining"]["success"]
+
+
+@pytest.mark.parametrize("model_type", ["EquineProtonet", "EquineGP"])
+def test_features_and_labels_that_require_grad_train(client, model_type):
+    X, Y = make_blobs([0, 1], [50, 50])
+    upload_dataset(client, "train.pt", X.requires_grad_(), Y.float().requires_grad_())
     assert start_training(client, model_type, "train.pt", episodes=1)["data"]["startTraining"]["success"]
 
 
@@ -125,10 +144,46 @@ def test_the_defaults_of_training(client, model_type, defaults):
     }
 
 
-def test_an_equine_gp_trains_on_few_rows(client):
-    X, Y = make_blobs([0, 1], [6, 5])
+def get_samples(client, X):
+    upload_dataset(client, "samples.pt", X)
+    return post_graphql(client, RUN_INFERENCE, modelName="trained", sampleFilenames=["samples.pt"])["data"]["runInference"]["samples"]
+
+
+@pytest.mark.parametrize("model_type, num_classes, rows, noise, episodes", [("EquineProtonet", 3, 600, 5, 600), ("EquineGP", 20, 40, 1.5, 100)])
+def test_a_model_is_as_confident_as_it_is_accurate(client, model_type, num_classes, rows, noise, episodes):
+    generator = torch.Generator().manual_seed(0)
+    centers = torch.randn(num_classes, 64, generator=generator)
+    Y = torch.arange(num_classes).repeat_interleave(rows)
+    X = centers[Y] + noise * torch.randn(len(Y), 64, generator=generator)
+    test = torch.arange(len(Y)) % 2 == 0
+    upload_dataset(client, "train.pt", X[~test], Y[~test])
+    assert start_training(client, model_type, "train.pt", hiddenSizes=[64], episodes=episodes, supportSize=10)["data"]["startTraining"]["success"]
+    if model_type == "EquineGP": # the final model trains on every example
+        assert sum(count["numExamples"] for count in get_summary(client, "trained.eq")["numTrainExamples"]) == 400
+
+    best = [max(sample["labels"], key=lambda label: label["confidence"]) for sample in get_samples(client, X[test])]
+    accuracy = sum(label["label"] == str(true.item()) for label, true in zip(best, Y[test])) / len(best)
+    assert accuracy > 0.6
+    assert abs(sum(label["confidence"] for label in best) / len(best) - accuracy) < 0.07
+
+
+@pytest.mark.parametrize("rows", [[4, 3], [6, 5]])
+def test_an_equine_gp_trains_on_few_rows(client, rows):
+    X, Y = make_blobs([0, 1], rows)
     upload_dataset(client, "train.pt", X, Y)
     assert start_training(client, "EquineGP", "train.pt", episodes=1)["data"]["startTraining"]["success"]
+
+
+@pytest.mark.parametrize("model_type", ["EquineProtonet", "EquineGP"])
+def test_samples_have_the_predictions_of_equine(client, model_type):
+    X, Y = make_blobs([0, 1, 2], [40, 40, 40])
+    upload_dataset(client, "train.pt", X, Y)
+    assert start_training(client, model_type, "train.pt", episodes=5)["data"]["startTraining"]["success"]
+    X = torch.cat([X[::10], -3 * X[::10]])
+    samples, expected = get_samples(client, X), load_model("trained").predict(X)
+    assert [sample["ood"] for sample in samples] == pytest.approx(expected.ood_scores.tolist())
+    confidences = [label["confidence"] for sample in samples for label in sample["labels"]]
+    assert confidences == pytest.approx(expected.classes.flatten().tolist())
 
 
 def test_several_files_are_joined(client):
@@ -161,7 +216,15 @@ def test_a_small_class_is_named_by_its_label(client):
     message = refusal(client, "EquineProtonet", "train.pt")
     assert message == (
         "Class 7 has 16 training example(s) after a fifth of its examples is set aside for calibration; "
-        "it needs at least 26."
+        "it needs at least 26. Add examples to that class or choose a smaller support size."
+    )
+
+
+def test_a_class_with_too_few_calibration_examples_needs_more(client):
+    upload_dataset(client, "train.pt", *make_blobs([1, 7], [50, 5]))
+    assert refusal(client, "EquineProtonet", "train.pt", supportSize=2) == (
+        "Class 7 has 1 calibration example(s) after a fifth of its examples is set aside for calibration; "
+        "it needs at least 2. Add examples to that class."
     )
 
 
@@ -190,7 +253,9 @@ def test_arguments_are_checked_before_the_data_is_read(client, model_type, argum
     (b"0,1\n1.0,2.0\n", "has no 'label' column. Put the class of each row"),
     (b"0,label,labels\n1.0,2,2\n", "has both a 'label' and a 'labels' column. Put the class of each row"),
     (b"0,1,label\n1.0,2.0,0.5\n", "one is 0.5"),
-    (b"0,1,label\n1.0,2.0,1\n1.0,2.0,\n", "one is nan"),
+    (b"0,1,label\n1.0,2.0,1\n1.0,2.0, \n", "has no label in row 2 of its data. Give the row its class or remove it."),
+    (b"0,1,label\n1.0,2.0,cat\n1.0,2.0,\n", "has no label in row 2 of its data"),
+    (b"0,color,label\n1.0,red,cat\n", "has columns that are not numbers: color"),
     (b"0,1,label\n1.0,2.0,4\n", "All the training data has the label 4"),
 ])
 def test_unusable_csv_files_are_explained(client, content, reason):
@@ -225,14 +290,178 @@ def test_other_bad_requests_are_explained(client):
     )
 
 
-def test_index_labels():
+@pytest.mark.parametrize("model_type", ["EquineProtonet", "EquineGP"])
+def test_values_that_are_too_large_are_explained(client, model_type):
+    X, Y = make_blobs([1, 2], [40, 40])
+    upload_dataset(client, "train.pt", 1e30 * X, Y)
+    assert refusal(client, model_type, "train.pt") == (
+        "The training reached numbers that are too large to compute with. "
+        "Give the columns a smaller scale, such as 0 to 1, and upload the data again."
+    )
+
+
+@pytest.mark.parametrize("argument, filename, variables", [
+    ("sampleFilenames", "missing.csv", {}),
+    ("sampleFilenames", "small.pt", {}),
+    ("newModelName", "small.pt", {"newModelName": "a" * 300}),
+    ("activation", "small.pt", {"activation": "step"}),
+    ("hiddenSizes", "small.pt", {"hiddenSizes": [10**6, 10**6], "supportSize": 2}),
+])
+def test_a_refusal_names_the_argument_that_it_is_about(client, argument, filename, variables):
+    upload_dataset(client, "small.pt", *make_blobs([1, 2], [20, 20]))
+    assert get_error(client, "EquineProtonet", filename, **variables)["extensions"] == {"argument": argument}
+
+
+def test_a_network_with_too_many_parameters_is_explained(client):
+    upload_dataset(client, "train.pt", *make_blobs([1, 2], [20, 20]))
+    assert refusal(client, "EquineGP", "train.pt", hiddenSizes=[10**5, 10**5]) == (
+        "The embedding network would have 10000800003 parameters, and 1000000000 are the most that EQUINE allows. "
+        "Choose smaller hidden layer sizes or a smaller embedding output dimension."
+    )
+
+
+def temperature_stays(model_type):
+    """What a user reads when EQUINE cannot fit the temperature of a model of this type."""
+    predicts = {
+        "EquineProtonet": "classifies every example set aside for calibration correctly, or predicts them",
+        "EquineGP": "predicts the examples set aside for calibration",
+    }[model_type]
+    return (
+        f"The temperature (which sets how confident the model is) stays at 1: the model {predicts} so badly that the best "
+        "temperature makes the class probabilities nearly equal, which a far too large value can cause when there are few "
+        "examples. To fit one, upload more examples and train again."
+    )
+
+
+def upload_two_classes(client):
+    """Upload classes that a model can tell apart always, sometimes and never, as easy.pt, hard.pt and equal.pt."""
+    X, Y = make_blobs([3, 7], [200, 200])
+    corners = 8 * torch.eye(3)[(Y == 7).long()]
+    upload_dataset(client, "easy.pt", corners + 0.1 * (X - corners), Y)
+    upload_dataset(client, "hard.pt", X + 6 * torch.randn(X.shape), Y)
+    upload_dataset(client, "equal.pt", torch.ones_like(X), Y)
+
+
+@pytest.mark.parametrize("model_type, filename, warned", [
+    ("EquineProtonet", "easy.pt", True),
+    ("EquineProtonet", "hard.pt", False),
+    ("EquineGP", "easy.pt", False),
+    ("EquineGP", "equal.pt", True),
+])
+def test_a_warning_of_equine_comes_with_the_model(client, model_type, filename, warned):
+    upload_two_classes(client)
+    trained = start_training(client, model_type, filename)["data"]["startTraining"]
+    assert trained == {"success": True, "warnings": [temperature_stays(model_type)] if warned else []}
+    assert (load_model("trained").temperature.item() == 1) == warned
+
+
+@pytest.mark.parametrize("model_type", ["EquineProtonet", "EquineGP"])
+def test_only_warnings_of_equine_are_shown_and_each_once(client, model_type):
+    model_class = getattr(eq, model_type)
+    train_model = model_class.train_model
+
+    def warn_and_train(*args, **kwargs):
+        # one warning from the place of EQUINE's warnings, and one from another place
+        warnings.warn_explicit("Class 1 shares the pooled KDE.", UserWarning, mutation_resolvers.__file__, 1)
+        warnings.warn_explicit("Class 1 is on the CPU.", UserWarning, torch.__file__, 1)
+        return train_model(*args, **kwargs)
+
+    upload_two_classes(client)
+    with patch.object(model_class, "train_model", warn_and_train), pytest.warns(UserWarning) as logged:
+        trained = start_training(client, model_type, "hard.pt")["data"]["startTraining"]
+    assert trained == {"success": True, "warnings": ["Class 7 shares the pooled KDE."]}
+    assert {"Class 1 shares the pooled KDE.", "Class 1 is on the CPU."} <= {str(warning.message) for warning in logged}
+
+
+FAR_EXAMPLES = (
+    "the model prefers another class to their label by more than 10 times the median range of its logits. "
+    "Check them for far too large values."
+)
+
+
+@pytest.mark.parametrize("warning, rows, explanation", [
+    (
+        f"1 of 200 calibration examples (the first in row 3) are left out of the temperature's fit: {FAR_EXAMPLES}",
+        [2, 5, 9, 11],
+        "1 of 200 examples set aside for calibration (the first is example 2 of b.csv, counting from 1) are left out of "
+        f"the fit of the temperature (which sets how confident the model is): {FAR_EXAMPLES}",
+    ),
+    (
+        "2 of 100 calibration examples (the first in row 0) are too many to leave out, and may decide the temperature: "
+        f"{FAR_EXAMPLES}",
+        [2, 5, 9, 11],
+        "2 of 100 examples set aside for calibration (the first is example 3 of a.csv, counting from 1) are too many to "
+        f"leave out, and may decide the temperature (which sets how confident the model is): {FAR_EXAMPLES}",
+    ),
+    (
+        f"1 of 200 calibration examples (the first in row 3) are left out of the temperature's fit: {FAR_EXAMPLES}",
+        [], # with no rows given, the example is not named
+        "1 of 200 examples set aside for calibration are left out of the fit of the temperature (which sets how "
+        f"confident the model is): {FAR_EXAMPLES}",
+    ),
+])
+def test_a_warning_names_an_example_only_by_its_place_in_its_file(warning, rows, explanation):
+    filenames = ["a.csv"] * 10 + ["b.csv"] * 10
+    assert explain_warning(warning, ["3", "7"], filenames, rows) == explanation
+
+
+def test_a_protonet_warns_about_a_far_example_without_a_row(client):
+    X, Y = make_blobs([3, 7], [200, 200])
+    X = X + 6 * torch.randn(X.shape)
+    X[torch.randperm(len(X))[:5]] *= 1e4
+    upload_dataset(client, "train.pt", X, Y)
+    assert start_training(client, "EquineProtonet", "train.pt")["data"]["startTraining"]["warnings"] == [
+        "1 of 80 examples set aside for calibration are left out of the fit of the temperature (which sets how confident "
+        f"the model is): {FAR_EXAMPLES}"
+    ]
+
+
+def test_the_words_of_equine_about_a_far_example_are_known():
+    model = eq.EquineProtonet(torch.nn.Identity(), 3)
+    X, Y = make_blobs([0, 1], [100, 100])
+    X = X + 4 * torch.randn(X.shape)
+    model.update_support(X[::2], Y[::2], calib_frac=0.2)
+    X[21, 1] = 1e9
+    with pytest.warns(UserWarning) as caught:
+        model.calibrate_temperature(X[1::2], Y[1::2])
+    explanation = explain_warning(str(caught[0].message), ["3", "7"], ["a.csv"] * 200, list(range(1, 200, 2)))
+    assert explanation.startswith(
+        "1 of 100 examples set aside for calibration (the first is example 22 of a.csv, counting from 1) are left out"
+    )
+
+
+def test_numbers_name_classes():
     for labels in (torch.tensor([5, 2, 2]), torch.tensor([5.0, 2.0, 2.0])):
-        indices, names = index_labels(labels)
-        assert indices.tolist() == [1, 0, 0]
-        assert names == ["2", "5"]
-    assert index_labels(torch.tensor([0, 2**53 - 1], dtype=torch.float64))[1] == ["0", "9007199254740991"]
+        assert name_labels(labels) == ["5", "2", "2"]
+    assert name_labels(torch.tensor([0, 2**53 - 1], dtype=torch.float64)) == ["0", "9007199254740991"]
     with pytest.raises(ValueError, match=r"below 2\*\*53, and one is 1e\+20"):
-        index_labels(torch.tensor([0, 1e20, 3e20], dtype=torch.float64))
+        name_labels(torch.tensor([0, 1e20, 3e20], dtype=torch.float64))
+
+
+def test_a_label_has_the_same_name_in_every_file(client):
+    upload(client, "uploadFile", "numbers.csv", b"a,label\n1,01\n2,2.0\n")
+    upload(client, "uploadFile", "both.csv", b"a,label\n1,01\n2,2\n3,2.5 mm\n4,B\n")
+    assert combine_data_files(["numbers.csv", "both.csv"], is_train=True)[1] == ["1", "2", "1", "2", "2.5 mm", "B"]
+
+
+@pytest.mark.parametrize("labels, names", [
+    (["10", "9", "-1", "9"], ["-1", "9", "10"]),
+    (["dog", "cat", "dog", "10", "9"], ["10", "9", "cat", "dog"]),
+])
+def test_classes_are_in_the_order_of_numbers_or_of_the_alphabet(labels, names):
+    indices, classes = index_classes(labels)
+    assert classes == names and [classes[index] for index in indices.tolist()] == labels
+
+
+@pytest.mark.parametrize("model_type", ["EquineProtonet", "EquineGP"])
+def test_the_label_column_can_hold_names(client, model_type):
+    X, Y = make_blobs([0, 1, 2], [60, 60, 60])
+    names = ["no defect", "None", "2b"] # a reader of tables takes None for a missing value
+    true_names = [names[label] for label in Y.tolist()]
+    upload(client, "uploadFile", "train.csv", pd.DataFrame(X.numpy()).assign(label=[f" {name}" for name in true_names]).to_csv(index=False).encode())
+    assert start_training(client, model_type, "train.csv")["data"]["startTraining"]["success"]
+    assert assert_labels_are_consistent(client, "trained.eq", X, true_names) == ["2b", "None", "no defect"]
+    assert {entry["label"] for entry in get_summary(client, "trained.eq")["numTrainExamples"]} == set(names)
 
 
 def test_only_model_files_are_uploaded_as_models(client):

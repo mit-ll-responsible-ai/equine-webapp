@@ -6,7 +6,7 @@
 
 ![TypeScript](https://badgen.net/badge/-/TypeScript/blue?icon=typescript&label)
 <p align="center">
-  This is a web application utilizing EQUINE for neural network uncertainty quantification through a visual user interface. The webapp allows you to upload your own model and data, and let the server retrain the model with EQUINE. The visualization dashboard also allows you to analyze your samples and view uncertainty quantification visualizations to explain model uncertainty.
+  This is a web application utilizing EQUINE for neural network uncertainty quantification through a visual user interface. The webapp lets you upload your own data and train a new EQUINE model on it, or upload an EQUINE model that you already trained. The visualization dashboard also allows you to analyze your samples and view uncertainty quantification visualizations to explain model uncertainty.
 </p>
 
 <p align="center">
@@ -28,7 +28,7 @@ Our data and analysis script can be found in this release: https://github.com/mi
 
 ## Usage with Python and PyPI
 
-You can install and run the equine-webapp as a command in your terminal with python. These commands create a new conda environment, activate the environment, install [equine-webapp from PyPI](https://pypi.org/project/equine-webapp/), and start the equine-webapp which will be available at `localhost:8080`.
+You can install and run the equine-webapp as a command in your terminal with python. These commands create a new conda environment, activate the environment, install [equine-webapp from PyPI](https://pypi.org/project/equine-webapp/), and start the equine-webapp which will be available at `localhost:8080`. Only your own machine can reach the server. `equine-webapp --host 0.0.0.0` lets other machines on your networks reach it too. The server has no login, so all of them can then use and download its models and data.
 ```
 conda create --name my-environment-name python=3.12
 conda activate my-environment-name
@@ -72,6 +72,22 @@ python -c "import my_architectures, equine_webapp; equine_webapp.main()"
 ## Reproducing demo site
 
 You can reproduce the demo site by running the example EQUINE notebook https://github.com/mit-ll-responsible-ai/equine/blob/main/docs/example_notebooks/MNIST_OOD_detection.ipynb
+
+### Adding an example to the demo page
+
+The demo page has no server. It shows answers that `make_demo_data.py` recorded from the server's code, for a model and sample files of yours. Install the package locally and the client's node packages (see Local Development), then run from the root of the repo:
+```
+python make_demo_data.py model.eq samples.csv --name "My Example" --description "What the model knows and what the samples are."
+cd client
+npm run dev
+```
+
+The first command writes `client/demo-data/model.json`, which adds the button "My Example" to `localhost:3000/demo`. Run it again when the server's answers or the dashboard's requests change. Commit the file to publish it: everyone can then read the samples, the model's support examples and the names of the sample files.
+
+- Train an `EquineGP` with `vis_support=True`. The training page does this itself.
+- Samples that are not rows of a table are shown as images. Their pixel values must be 0 to 255.
+- For a model with your own architecture, add `--import my_architectures` with the name of your module.
+- Some tens of samples are enough, because every visitor downloads the whole file. 40 images of 8 x 8 pixels with an `EquineProtonet` of 5 classes and a support size of 10 take 0.14 MB. 50 table rows with an `EquineGP` of 3 classes and a support size of 12 take 2.1 MB, because its embeddings have 1024 dimensions.
 
 ## Local Development
 

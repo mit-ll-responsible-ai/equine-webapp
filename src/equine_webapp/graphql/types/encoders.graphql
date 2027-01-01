@@ -1,0 +1,32 @@
+# Copyright (c) 2026 Massachusetts Institute of Technology
+# SPDX-License-Identifier: MIT
+enum InputType {
+    table
+    picture
+    video
+    sound
+}
+
+type Encoder {
+    name: String! # what startTraining calls it
+    title: String! # what the page calls it
+    inputTypes: [InputType!]! # what it can read
+}
+
+type MediaDescription {
+    classes: [LabelExamplesType!]! # the folders of the classes and how many pictures, videos or recordings each holds
+    numOtherFiles: Int! # the other files in the .zip files, which the server leaves out
+}
+
+type UploadEncoderResult {
+    inputTypes: [InputType!]! # what the encoder can read
+}
+
+extend type Query {
+    encoders: [Encoder!]!
+    describeMedia(inputType: InputType!, filenames: [String!]!): MediaDescription!
+}
+
+extend type Mutation {
+    uploadEncoder(name: String!, files: [Upload!]!): UploadEncoderResult!
+}

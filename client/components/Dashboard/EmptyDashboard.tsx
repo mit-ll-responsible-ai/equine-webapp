@@ -1,19 +1,23 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
 import React from "react"
+import Alert from 'react-bootstrap/Alert'
 import Button from 'react-bootstrap/Button'
 import Link from "next/link"
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faHome, faUpload } from '@fortawesome/free-solid-svg-icons'
 
-import { SampleType, rawSampleSchema, setModelName, setRunId } from "@/redux/inferenceSettings"
+import DocumentTitle from "@/components/DocumentTitle"
+import { ClassProbabilitiesType, INPUT_DATA_TYPES, InputDataType, SampleType, rawSampleSchema } from "@/redux/inferenceSettings"
 import { closeModal, showModal } from "@/redux/modal"
 import { useAppDispatch } from "@/redux/reduxHooks"
 
-import { useProcessAndSetSamples } from "@/hooks/useProcessAndSetSamples"
+import useAddress from "@/hooks/useAddress"
+import { useSetResults } from "@/hooks/useSetResults"
 
 import packageJson from "@/package.json"
 import ajvValidate from "@/utils/ajvValidate"
+import getSampleNumber from "@/utils/getSampleNumber"
 import { ROUTES } from "@/utils/routes"
 
 import styles from "./Dashboard.module.scss"
@@ -22,6 +26,7 @@ const dashboardDataSchema = {
   $id: "/dashboardDataSchema",
   type: "object",
   properties: {
+    inputDataType: {enum: INPUT_DATA_TYPES},
     modelName: {type: "string"},
     samples: {
       type: "array",
@@ -33,6 +38,7 @@ const dashboardDataSchema = {
 };
 
 export type DashboardDataType = {
+  inputDataType?: InputDataType, //undefined in the files of earlier versions
   modelName: string,
   runId: number,
   samples: SampleType[],
@@ -42,7 +48,8 @@ export type DashboardDataType = {
 
 export default function EmptyDashboard() {
   const dispatch = useAppDispatch()
-  const processAndSetSamples = useProcessAndSetSamples()
+  const setResults = useSetResults()
+  const linkedSample = useAddress().get("sample")
 
   const uploadDataFile = async (e:React.ChangeEvent<HTMLInputElement>) => {
     dispatch(showModal({ //open the modal
@@ -53,17 +60,18 @@ export default function EmptyDashboard() {
     const files = e.target.files
     if(files && files[0]) { //if there are files
       const reader = new FileReader() //initialize a file reader
-      reader.onload = (evt) => { //on load callback
+      reader.onload = async (evt) => { //on load callback
         try {
           if(typeof evt?.target?.result === "string") { //if the result is a string
             const data = JSON.parse(evt.target.result) as DashboardDataType //try to JSON parse the string
 
             ajvValidate([rawSampleSchema,dashboardDataSchema],data,"The uploaded file has an invalid schema.")
-            // else if(!isValidVersion(data.version, packageJson.version)) {
-            //   throw new Error(`The uploaded file has a version ${data.version} which is incompatible with the current app version ${packageJson.version}`)
-            // }
+            const sampleWithoutClasses = data.samples.find(s => Object.keys(s.classProbabilities).length === 0)
             if(data.samples.length === 0) {
               throw new Error("The uploaded file has no data")
+            }
+            else if(sampleWithoutClasses) {
+              throw new Error(`Sample ${getSampleNumber(sampleWithoutClasses)} of the uploaded file has no class probabilities. Download the data again from the dashboard, or delete this sample from the file.`)
             }
             else { //parsed data successfully
               if(data.version !== packageJson.version) {
@@ -79,12 +87,9 @@ export default function EmptyDashboard() {
 
               //this bit of code is for backwards compatibility
               //originally I (Harry) had been using a field called original_app_class
-              data.samples.forEach(d => {
-                // @ts-ignore
+              data.samples.forEach((d: SampleType & {original_app_class?: ClassProbabilitiesType}) => {
                 if(d.original_app_class) { //if the field original_app_class exists
-                  // @ts-ignore
                   d.classProbabilities = d.original_app_class //rename it to classProbabilities
-                  // @ts-ignore
                   delete d.original_app_class //delete original_app_class
                 }
 
@@ -94,9 +99,7 @@ export default function EmptyDashboard() {
                 }
               })
 
-              dispatch(setModelName(data.modelName))
-              dispatch(setRunId(data.runId))
-              processAndSetSamples(data.samples)
+              await setResults(data)
             }
           }
           else {
@@ -104,7 +107,7 @@ export default function EmptyDashboard() {
           }
         }
         catch(err) { //catch errors
-          err instanceof Error && dispatch(showModal({ //show the modal with the error message
+          if(err instanceof Error) dispatch(showModal({ //show the modal with the error message
             body: err.message,
             canClose: true,
             header: "Error Reading File",
@@ -132,8 +135,10 @@ export default function EmptyDashboard() {
 
   return (
     <div id={styles.emptyDashboard}>
+      <DocumentTitle title="Dashboard"/>
       <div>
-        <div><b>You don&apos;t have any data for the dashboard yet. You can:</b></div>
+        {linkedSample !== null && <Alert className="m-3 mx-auto" style={{maxWidth: "40rem"}} variant="warning">This link opens sample {linkedSample} of a run, but this browser has no results. If you downloaded the data of the run, upload the JSON file below to open the sample. If not, analyze the files again and choose the sample in the table.</Alert>}
+        <h1 className="fs-6">You don&apos;t have any data for the dashboard yet. You can:</h1>
         <br/>
         <div style={{marginBottom: "0.5em"}}>Go to the home page to run the pipeline</div>
 
@@ -142,9 +147,9 @@ export default function EmptyDashboard() {
         <div>- or -</div>
         <br/>
         <div style={{marginBottom: "0.5em"}}>Upload a JSON data file you had previously downloaded</div>
-        {/* THIS MUST BE A LABEL FOR loadDataFile */}
-        <label htmlFor={styles.loadDataFile} className="btn btn-primary">Upload JSON File <FontAwesomeIcon icon={faUpload}/></label> &nbsp;
-        <input id={styles.loadDataFile} type="file" accept=".json" onChange={uploadDataFile}/>
+        {/* btn-check hides the input and shows its focus on the label after it */}
+        <input id="loadDataFile" className="btn-check" type="file" accept=".json" onChange={uploadDataFile}/>
+        <label htmlFor="loadDataFile" className="btn btn-primary">Upload JSON File <FontAwesomeIcon icon={faUpload}/></label>
       </div>
     </div>
   )

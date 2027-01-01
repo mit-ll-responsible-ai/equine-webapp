@@ -29,15 +29,9 @@ def client(app):
     return app.test_client()
 
 
-@pytest.fixture()
-def runner(app):
-    return app.test_cli_runner()
-
-
 def pytest_configure():
     train_model_for_testing(os.path.join(SERVER_CONFIG.MODEL_FOLDER_PATH, TEST_MODEL_CONFIG["model_name"]))
 
 
 def pytest_sessionfinish(session, exitstatus):
     shutil.rmtree(SERVER_CONFIG.OUTPUT_FOLDER)
-    pass

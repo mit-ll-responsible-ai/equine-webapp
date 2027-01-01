@@ -18,7 +18,6 @@ const Landing = () => {
 
   return (
     <div id={styles.landing}>
-      <br/><br/><br/><br/>
       <img src={logo.src} alt="EQUINE"/>
 
       <div id={styles.landingSettingsFormContainer}>
