@@ -10,6 +10,8 @@ import store from "@/redux/store"
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
 
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } //elements keep their initial size
+
 let root: Root | undefined
 
 afterEach(async () => act(async () => root?.unmount()))

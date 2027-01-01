@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 import React, { useEffect, useState } from "react"
 
+import DecisionMap from "@/components/DecisionMap/DecisionMap"
 import InfoTooltip from "@/components/InfoTooltip/InfoTooltip"
+import type { SampleType } from "@/redux/inferenceSettings"
 import { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition"
 import getOutlierScoreText from "@/utils/getOutlierScoreText"
 import getVerdictName from "@/utils/getVerdictName"
@@ -12,20 +14,28 @@ import styles from "./ControlBar.module.scss"
 interface Props {
   changeClassConfidenceThreshold: (n: number) => void,
   changeInDistributionThreshold: (n: number) => void,
+  chosen: Set<SampleType>, //the samples chosen on the map
   classConfidenceThreshold: number,
   disabled?: boolean, //whether the sliders are fixed
+  filters: string[],
   inDistributionThreshold: number,
   modelType?: string,
+  samples: SampleType[],
+  setChosen: (samples: Set<SampleType>) => void,
 }
 
 const ControlBar = (props: Props) => {
   const {
     changeClassConfidenceThreshold,
     changeInDistributionThreshold,
+    chosen,
     classConfidenceThreshold: initialClassConfidenceThreshold,
     disabled,
+    filters,
     inDistributionThreshold: initialInDistributionThreshold,
     modelType,
+    samples,
+    setChosen,
   } = props
 
   const [classConfidenceThreshold, setClassConfidenceThreshold] = useState<number>(initialClassConfidenceThreshold)
@@ -92,6 +102,19 @@ const ControlBar = (props: Props) => {
           </span>
         </div>
       </div>
+
+      <DecisionMap
+        changeClassConfidenceThreshold={setClassConfidenceThreshold}
+        changeInDistributionThreshold={setInDistributionThreshold}
+        chosen={chosen}
+        classConfidenceThreshold={classConfidenceThreshold}
+        disabled={disabled}
+        filters={filters}
+        inDistributionThreshold={inDistributionThreshold}
+        modelType={modelType}
+        samples={samples}
+        setChosen={setChosen}
+      />
     </div>
   )
 }

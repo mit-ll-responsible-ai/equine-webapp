@@ -36,7 +36,7 @@ import styles from "./Dashboard.module.scss"
 import Link from "next/link"
 import ScatterUQ from "../ScatterUQ/ScatterUQ"
 import ScatterUQDataWrapper from "../ScatterUQ/ScatterUQDataWrapper"
-import { getPlotDataForSample } from "@/utils/getPlotDataForSample"
+import { PlotDataForSample, getPlotDataForSample } from "@/utils/getPlotDataForSample"
 
 
 export default function Dashboard() {
@@ -75,7 +75,7 @@ function DashboardContent() {
   const classCounts = useMemo(() => getClassCounts(samples, sampleConditions), [sampleConditions, samples])
   const labels = useMemo(() => getFilterLabels(samples), [samples])
   
-  const { filters, setFilters, toggleFilter } = useFilters(labels)
+  const { chosen, filters, setChosen, setFilters, toggleFilter } = useFilters(labels)
 
   const {
     data: prototypeSupportEmbeddings, 
@@ -85,6 +85,24 @@ function DashboardContent() {
   const { data: summary, isLoading: summaryIsLoading } = useModelSummaryQuery({modelName}, {staleTime: Infinity, retry: false})
   const modelType = summary?.modelSummary?.modelType
 
+  //filter the samples depending on the selections the user made in the filters
+  const filteredPlotDataForSamples = useMemo(() => samples.map((sample,i) => ({
+    sample,
+    sampleCondition: sampleConditions[i],
+  })).filter(
+    ({sample, sampleCondition}) => sampleMatchesFilters(filters, sample, sampleCondition, chosen)
+  ).map(
+    //we want to run getPlotDataForSample here, once for each sample,
+    //because it's used for each local plot and for the global plot
+    ({sample, sampleCondition}) => getPlotDataForSample(sample,sampleCondition,prototypeSupportEmbeddings)
+  ), [chosen, filters, prototypeSupportEmbeddings, sampleConditions, samples])
+
+  //the global plot is shown from a click on its button until other samples or verdicts are shown
+  const [globalPlotData, setGlobalPlotData] = useState<PlotDataForSample[]>()
+  const isGlobalPlotShown = globalPlotData?.length === filteredPlotDataForSamples.length && filteredPlotDataForSamples.every(
+    ({sample, sampleCondition}, i) => sample === globalPlotData[i].sample && sampleCondition === globalPlotData[i].sampleCondition
+  )
+  if(globalPlotData && !isGlobalPlotShown) setGlobalPlotData(undefined)
 
   const downloadData = (samples: SampleType[], runId: number, fileName: string) => {
     if(modelName === "") {
@@ -119,17 +137,6 @@ function DashboardContent() {
     )
   }
   else if(samples.length>0 && prototypeSupportEmbeddings?.getPrototypeSupportEmbeddings.length) {
-    //filter the samples depending on the selections the user made in the filters
-    const filteredPlotDataForSamples = samples.map((sample,i) => ({
-      sample,
-      sampleCondition: sampleConditions[i],
-    })).filter(
-      ({sample, sampleCondition}) => sampleMatchesFilters(filters, sample, sampleCondition)
-    ).map(
-      //we want to run getPlotDataForSample here, once for each sample,
-      //because it's used for each local plot and for the global plot
-      ({sample, sampleCondition}) => getPlotDataForSample(sample,sampleCondition,prototypeSupportEmbeddings)
-    )
     const filteredSamples = filteredPlotDataForSamples.map(d => d.sample)
     const filteredSampleConditions = filteredPlotDataForSamples.map(d => d.sampleCondition)
     
@@ -161,9 +168,13 @@ function DashboardContent() {
 
         <div className="box">
           <ControlBar
+            chosen={chosen}
             classConfidenceThreshold={classConfidenceThreshold}
+            filters={filters}
             inDistributionThreshold={inDistributionThreshold}
             modelType={modelType}
+            samples={samples}
+            setChosen={setChosen}
             changeClassConfidenceThreshold={(newThreshold: number) => {
               setLocalStorageItem("confidenceThreshold", newThreshold)
               setClassConfidenceThreshold(newThreshold)
@@ -203,11 +214,12 @@ function DashboardContent() {
         <div className="box">
           <h4>Global Scatterplot with UMAP</h4>
 
-          {(() => {
-            if(filteredSamples.length === 0) {
-              return <p>No data to display</p>
-            }
-            
+          <p>This plot shows all the samples listed above and the training examples of their classes. The server computes it only when you click the button, which can take long for many samples. Click it again when other samples or verdicts are shown.</p>
+          <Button aria-disabled={isGlobalPlotShown} className={`mb-3 ${isGlobalPlotShown ? "disabled" : ""}`} disabled={filteredSamples.length === 0} onClick={() => setGlobalPlotData(filteredPlotDataForSamples)}>
+            Draw Global Scatterplot ({filteredSamples.length} sample(s))
+          </Button>
+
+          {isGlobalPlotShown && (() => {
             //Each local plot has its one or two relevant prototypeSupportEmbeddings.
             //We need to merge all of them together for the global plot.
             //This is basically a set merging operation.

@@ -14,13 +14,17 @@ const [CONFIDENT, BETWEEN, MARKED] = [[0.9, 0.1, 0], [0.4, 0.5, 0], [0.1, 0.9, 0
   {classProbabilities: {Boot, Bag}, coordinates: [dataIndex], inputData: {dataIndex}, ood}
 ))
 
+let arePlotsSent: boolean
 let labels: string[]
 let modelType: string
-let plotted: number[][][] //the vectors of each requested plot
+let plotted: number[][][] //the vectors of each requested plot of one sample
+let globallyPlotted: number[][][] //the vectors of each requested global plot
 let summary: () => Promise<unknown> //the summary is sent after this
 beforeEach(() => {
+  arePlotsSent = false
   labels = ["Boot", "Bag"]
   plotted = []
+  globallyPlotted = []
   modelType = "EquineProtonet"
   summary = () => Promise.resolve()
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
@@ -28,8 +32,10 @@ beforeEach(() => {
     const {query, variables} = JSON.parse(body)
     if(query.includes("GetPrototypeSupportEmbeddings")) return answer({getPrototypeSupportEmbeddings: labels.map((label, i) => ({label, prototype: [10 + i], trainingExamples: []}))})
     if(query.includes("ModelSummary")) return summary().then(() => answer({modelSummary: {modelType}}))
-    plotted.push(variables.data)
-    return new Promise(() => {}) //the plots keep loading
+    if(variables.method === "umap") globallyPlotted.push(variables.data)
+    else plotted.push(variables.data)
+    if(!arePlotsSent) return new Promise(() => {}) //the plots keep loading
+    return answer({dimensionalityReduction: {continuity: 1, embeddings: variables.data.map((_: number[], i: number) => [i, i]), srho: 1, stress: 0, trustworthiness: 1}})
   })
   store.dispatch(setModelName("m.eq"))
   store.dispatch(setSamples([CONFIDENT, BETWEEN, MARKED]))
@@ -45,6 +51,7 @@ async function openDashboard() {
 const slider = (page: HTMLElement, name: string) => page.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)
 
 const wait = (ms: number) => act(async () => { await new Promise(resolve => setTimeout(resolve, ms)) })
+const button = (page: HTMLElement, text: string) => Array.from(page.querySelectorAll("button")).find(b => b.textContent?.includes(text))
 const label = (page: HTMLElement, text: string) => Array.from(page.querySelectorAll("label")).find(l => l.textContent?.trim()===text)
 
 test.each([["EquineProtonet", "Unfamiliar"], ["EquineGP", "Spread over classes"]])("the samples of an %s that reach the tolerance are marked as %s", async (type, name) => {
@@ -114,4 +121,80 @@ test("the thresholds start at 70% and 95%, and only a change by the user is stor
   await change(slider(page, "Class Confidence Threshold"), "80")
   await vi.waitFor(() => expect(localStorage.getItem("confidenceThreshold")).toBe("80"))
   expect(slider(await openDashboard(), "Class Confidence Threshold")?.value).toBe("80")
+})
+
+test("the global scatterplot is requested only by its button, also after a change of a filter, a threshold or the choice on the map", async () => {
+  const page = await openDashboard()
+  const changeBoth = async (threshold: string) => {
+    await act(async () => label(page, "Confident (1)")?.click())
+    await change(slider(page, "Class Confidence Threshold"), threshold)
+    await vi.waitFor(() => expect(localStorage.getItem("confidenceThreshold")).toBe(threshold))
+    await wait(50)
+  }
+  await changeBoth("80")
+  expect([plotted.length > 0, globallyPlotted]).toStrictEqual([true, []])
+
+  await act(async () => button(page, "Draw Global Scatterplot")?.click())
+  expect(globallyPlotted.map(vectors => vectors.slice(-2))).toStrictEqual([[BETWEEN.coordinates, MARKED.coordinates]])
+  await wait(50)
+  expect(globallyPlotted.length).toBe(1)
+
+  await changeBoth("60")
+  expect(globallyPlotted.length).toBe(1)
+  await act(async () => button(page, "Draw Global Scatterplot")?.click())
+  expect(globallyPlotted[1].slice(-3)).toStrictEqual([CONFIDENT, BETWEEN, MARKED].map(sample => sample.coordinates))
+
+  //choose the sample with the highest outlier score on the map
+  for(const key of ["End", "Enter"]) await act(async () => page.querySelector("[role=listbox]")!.dispatchEvent(new KeyboardEvent("keydown", {bubbles: true, key})))
+  expect(page.textContent).toContain("Total Records: 1")
+  expect(globallyPlotted.length).toBe(2)
+  await act(async () => button(page, "Draw Global Scatterplot (1 sample(s))")?.click())
+  expect(globallyPlotted[2]).toStrictEqual([[11], MARKED.coordinates])
+})
+
+test.each([[0, 0, 0, 3], [0, 95, 2, 1], [70, 0, 0, 3], [99, 100, 0, 0], [0, 100, 3, 0]])("every plot is drawn with a confidence threshold of %d and an outlier tolerance of %d", async (confidence, tolerance, confident, unfamiliar) => {
+  arePlotsSent = true
+  localStorage.setItem("confidenceThreshold", confidence.toString())
+  localStorage.setItem("inDistributionThreshold", tolerance.toString())
+  const page = await openDashboard()
+  await act(async () => button(page, "Draw Global Scatterplot")?.click())
+  await vi.waitFor(() => expect(page.querySelectorAll("svg[aria-label^=Scatter]").length).toBe(4))
+  expect([label(page, `Confident (${confident})`), label(page, `Unfamiliar (${unfamiliar})`)]).not.toContain(undefined)
+  expect(page.textContent?.match(/This is an inference sample/g)?.length).toBe(5) //one in each plot of a sample and two in the global plot
+})
+
+test("the global scatterplot stays until other samples or verdicts are shown", async () => {
+  arePlotsSent = true
+  Element.prototype.setPointerCapture = () => {}
+  const page = await openDashboard()
+  const map = page.querySelector("[role=listbox]")!
+  const press = (key: string) => act(async () => map.dispatchEvent(new KeyboardEvent("keydown", {bubbles: true, key})))
+  const point = (type: string, x: number, y: number) => act(async () => map.dispatchEvent(new MouseEvent(type, {bubbles: true, clientX: x, clientY: y})))
+  const isShown = () => page.textContent?.includes("This plot is made with UMAP")
+  const draw = async () => {
+    await act(async () => button(page, "Draw Global Scatterplot")?.click())
+    await vi.waitFor(() => expect(isShown()).toBe(true))
+  }
+
+  await draw()
+  await press("Escape")
+  expect(isShown()).toBe(true)
+  await act(async () => button(page, "Select All")?.click())
+  expect(isShown()).toBe(true)
+  await change(slider(page, "Class Confidence Threshold"), "71")
+  await vi.waitFor(() => expect(localStorage.getItem("confidenceThreshold")).toBe("71"))
+  expect(isShown()).toBe(true)
+
+  await press("End")
+  await press("Enter")
+  expect(isShown()).toBe(false)
+  await draw()
+  await point("pointerdown", 400, 0) //drag over the chosen mark
+  await point("pointerup", 500, 420)
+  expect([page.textContent?.includes("Total Records: 1"), isShown()]).toStrictEqual([true, true])
+
+  await act(async () => label(page, "Unfamiliar (1)")?.click())
+  await act(async () => label(page, "Unfamiliar (1)")?.click())
+  expect(isShown()).toBe(false)
+  expect(globallyPlotted.length).toBe(2)
 })

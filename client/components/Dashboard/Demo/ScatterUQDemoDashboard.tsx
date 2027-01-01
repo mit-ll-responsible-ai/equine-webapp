@@ -180,10 +180,10 @@ export default function ScatterUQDemoDashboard({ files }: { files: DemoFile[] })
   const classCounts = useMemo(() => getClassCounts(globalUmapData.samples, globalUmapData.sampleConditions), [globalUmapData])
   const labels = useMemo(() => getFilterLabels(globalUmapData.samples), [globalUmapData.samples])
 
-  const { filters, setFilters, toggleFilter } = useFilters(labels)
+  const { chosen, filters, setChosen, setFilters, toggleFilter } = useFilters(labels)
 
   
-  const filteredTableData = scatterUqData.filter(({sampleConditions, samples}) => sampleMatchesFilters(filters, samples[0], sampleConditions[0]))
+  const filteredTableData = scatterUqData.filter(({sampleConditions, samples}) => sampleMatchesFilters(filters, samples[0], sampleConditions[0], chosen))
 
 
   return (
@@ -204,10 +204,14 @@ export default function ScatterUQDemoDashboard({ files }: { files: DemoFile[] })
       <div className="box">
         <Alert variant="warning">Normally the user can use the sliders below to adjust the outlier tolerance and class confidence threshold. When the sliders are changed, the verdict on each inference sample may change. However, since this is a static demo without a model and running server, these values are fixed in place.</Alert>
         <ControlBar
+          chosen={chosen}
           classConfidenceThreshold={CLASS_CONFIDENCE_THRESHOLD}
           disabled
+          filters={filters}
           inDistributionThreshold={IN_DISTRO_THRESHOLD}
           modelType={modelType}
+          samples={globalUmapData.samples}
+          setChosen={setChosen}
           changeClassConfidenceThreshold={() => {}}
           changeInDistributionThreshold={() => {}}
         />
