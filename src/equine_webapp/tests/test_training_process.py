@@ -76,9 +76,9 @@ def test_a_training_finds_a_new_process_when_an_idle_one_has_died():
     assert run_in_training_process(os.getpid) != died
 
 
-# A server whose training process starts, trains or is idle when it prints this state
+# A server that launches its training process, or whose training process starts, trains or is idle, when it prints this state
 SERVER = """
-import logging, sys, threading, time
+import hashlib, logging, multiprocessing, sys, threading, time
 from equine_webapp.training_processes import end_on_ctrl_c, run_in_training_process
 
 state, handles_ctrl_c = sys.argv[1], sys.argv[2] == "True"
@@ -86,7 +86,15 @@ if __name__ == "__mp_main__" and state == "starting":
     print(state, flush=True)
     time.sleep(1)
 
+def launch(process, start=multiprocessing.context.SpawnProcess._Popen):
+    launched = start(process)
+    print(state, flush=True)
+    time.sleep(1)
+    return launched
+
 def train():
+    if state == "launching":
+        multiprocessing.context.SpawnProcess._Popen = staticmethod(launch)
     try:
         run_in_training_process(exec, "import tqdm; list(tqdm.tqdm([]))")
         if state == "idle":
@@ -101,14 +109,15 @@ if __name__ == "__main__":
         end_on_ctrl_c()
     threading.Thread(target=train, daemon=True).start()
     try:
-        time.sleep(60)
+        while True: # handles Ctrl-C only between two calls, later than the training process
+            hashlib.pbkdf2_hmac("sha256", b"", b"", 10**6)
     except KeyboardInterrupt:
         pass
 """
 
 
 @pytest.mark.skipif(not hasattr(os, "killpg"), reason="sends signals to a group of processes")
-@pytest.mark.parametrize("state", ["starting", "training", "idle"])
+@pytest.mark.parametrize("state", ["launching", "starting", "training", "idle"])
 @pytest.mark.parametrize("ending, handles_ctrl_c", [("Ctrl-C", True), ("Ctrl-C", False), ("kill", False)])
 def test_training_processes_end_with_the_server(tmp_path, state, ending, handles_ctrl_c):
     (tmp_path / "server.py").write_text(SERVER)
@@ -129,3 +138,10 @@ def test_training_processes_end_with_the_server(tmp_path, state, ending, handles
             os.killpg(server.pid, signal.SIGKILL)
     if handles_ctrl_c:
         assert (server.returncode, [line for line in printed.splitlines() if "it/s]" not in line and line]) == (0, [])
+
+
+def test_a_second_ctrl_c_interrupts_the_first():
+    """The first one holds the lock while it ends the processes."""
+    code = "from equine_webapp.training_processes import end_trainings, processes_lock\nwith processes_lock: end_trainings(2, None)"
+    server = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=20)
+    assert server.stderr.endswith("KeyboardInterrupt\n")
