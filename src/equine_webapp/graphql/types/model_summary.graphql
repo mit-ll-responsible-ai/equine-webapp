@@ -6,16 +6,10 @@ type LabelExamplesType {
 }
 
 type ModelSummaryType {
-    # accuracy: Float!
-    # brierScore: Float!
-    # brierSkillScore: Float!
-    # confusionMatrix: [[Int!]!]!
     dateTrained: String!
     inputType: InputType # what a model with a pretrained encoder reads, null for other models
     lastModified: Float!
-    # microF1Score: Float!
     modelType: String!
-    # numTestExamples: [LabelExamplesType!]!
     numTrainExamples: [LabelExamplesType!]!
 }
 

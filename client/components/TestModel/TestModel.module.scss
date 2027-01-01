@@ -1,0 +1,172 @@
+// Copyright (c) 2026 Massachusetts Institute of Technology
+// SPDX-License-Identifier: MIT
+.testResult {
+  margin-top: 1rem;
+  overflow-wrap: anywhere;
+
+  h3, h4, summary {
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+
+  h3, details {
+    margin-top: 1.5rem;
+  }
+
+  h4 {
+    outline: none;
+  }
+
+  dl {
+    margin-top: 0.5rem;
+  }
+
+  .share {
+    color: var(--sample);
+    font-size: 2rem;
+  }
+
+  /* THE SHARE OF RIGHT ANSWERS FOR EACH VERDICT */
+  .verdicts {
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 0.5rem;
+    max-width: 48rem;
+    width: 100%;
+
+    th, td {
+      padding: 0.2rem 1rem 0.2rem 0;
+      white-space: nowrap;
+    }
+
+    td:last-child {
+      padding-right: 0;
+      width: 60%;
+    }
+
+    .bar {
+      background: var(--bs-border-color);
+      border-radius: 0.375rem;
+      overflow: hidden;
+
+      > div {
+        background: var(--sample);
+        height: 0.75rem;
+      }
+    }
+
+    /* The bar of a verdict is below its name and its numbers */
+    @media screen and (max-width: 768px) {
+      &, tbody {
+        display: block;
+      }
+
+      tr {
+        display: grid;
+        grid-template-columns: 1fr auto;
+      }
+
+      td {
+        padding-right: 0;
+
+        &:last-child {
+          grid-column: 1 / -1;
+          padding-top: 0;
+          width: auto;
+        }
+      }
+    }
+  }
+
+  /* THE EXAMPLES OF A MIX-UP */
+  .examples {
+    ul {
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+      list-style: none;
+      padding: 0;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+    }
+  }
+
+  /* THE CONFUSION MATRIX, whose headings stay visible when it scrolls */
+  .scroller {
+    max-height: 85vh;
+    overflow: auto;
+  }
+
+  .matrix {
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+
+    th, td {
+      padding: 0.3rem 0.5rem;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    th > div {
+      margin: auto;
+      max-width: 7rem;
+      overflow-wrap: break-word;
+      white-space: normal;
+      width: max-content;
+    }
+
+    thead th {
+      background: var(--box-background);
+      position: sticky;
+      top: 0;
+      vertical-align: bottom;
+      z-index: 1;
+    }
+
+    tr > :first-child {
+      background: var(--box-background);
+      left: 0;
+      position: sticky;
+      text-align: right;
+
+      > div {
+        margin-right: 0;
+        max-width: min(16rem, 30vw);
+      }
+    }
+
+    thead tr > :first-child {
+      z-index: 2;
+    }
+
+    &.vertical thead div {
+      max-height: 12rem;
+      max-width: none;
+      text-align: left;
+      transform: rotate(180deg);
+      width: auto;
+      writing-mode: vertical-rl;
+    }
+  }
+
+  .right, .wrong {
+    background: color-mix(in srgb, var(--answer) calc(10% + 50% * var(--strength)), transparent);
+  }
+
+  .right {
+    --answer: var(--right-answer);
+  }
+
+  .wrong {
+    --answer: var(--wrong-answer);
+    font-weight: bold;
+  }
+
+  .zero {
+    color: var(--bs-secondary-color);
+  }
+}

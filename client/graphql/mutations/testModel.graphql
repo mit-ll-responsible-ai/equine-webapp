@@ -1,0 +1,25 @@
+# Copyright (c) 2026 Massachusetts Institute of Technology
+# SPDX-License-Identifier: MIT
+mutation TestModel($modelName: String!, $filenames: [String!]!) {
+  testModel(modelName: $modelName, filenames: $filenames) {
+    brierScore
+    brierSkillScore
+    confusionMatrix
+    expectedCalibrationError
+    numTestExamples {
+      label
+      numExamples
+    }
+    runId
+    samples {
+      confidence
+      inputData {
+        dataIndex
+        file
+      }
+      ood
+      predictedLabel
+      trueLabel
+    }
+  }
+}

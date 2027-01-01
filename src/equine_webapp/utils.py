@@ -3,6 +3,8 @@
 
 import os
 import pickle
+import threading
+import time
 import uuid
 
 import pandas as pd
@@ -13,7 +15,7 @@ from pathlib import Path
 from typing import Optional
 
 from equine_webapp.architectures import TransformersEncoder # the module registers the architectures that model files name
-from equine_webapp.media import list_media, read_media
+from equine_webapp.media import get_classes, list_media, read_media
 from equine_webapp.model_manager import model_manager
 
 MAX_RUN_BYTES = 20 * 2**30 # of the data of all runs together
@@ -138,6 +140,19 @@ def combine_data_files(filename_list, is_train=False):
     return SampleDataset(tensor_dataset, dataset_filenames, column_headers)
 
 
+def index_labels(labels):
+    """Replace labels by their class indices, 0 to C-1, and return them with the label of each class as text."""
+    if labels.dim() != 1:
+        raise ValueError(f"The labels have shape {tuple(labels.shape)}. Upload one whole number for each example.")
+    if labels.is_floating_point():
+        refused = labels[~((labels == labels.round()) & (labels.abs() < 2**53))]
+        if len(refused) > 0:
+            raise ValueError(f"The labels must be whole numbers below 2**53, and one is {refused[0].item()}. Give each class a whole number.")
+        labels = labels.long()
+    classes, indices = torch.unique(labels, return_inverse=True)
+    return indices, [str(label) for label in classes.tolist()]
+
+
 def get_upload_path(filename):
     path = get_file_path(SERVER_CONFIG.UPLOAD_FOLDER_PATH, filename)
     if not os.path.isfile(path):
@@ -145,25 +160,42 @@ def get_upload_path(filename):
     return path
 
 
-def read_samples(filenames, model):
-    """Read uploaded data files as a model expects its inputs."""
+def read_samples(filenames, model, is_labeled=False):
+    """Read uploaded data files as a model expects its inputs. Returns the samples, the inputs, and the name of the class of
+    each if the files are labeled like training files, else None."""
     network = model.embedding_model
+    classes = None
     if not isinstance(network, TransformersEncoder):
-        samples = combine_data_files(filenames)
+        samples = combine_data_files(filenames, is_train=is_labeled)
         # transform the samples if necessary here
         X = samples.dataset.tensors[0]
-        return samples, X.to(next(network.parameters()).dtype)
+        if is_labeled:
+            indices, names = index_labels(samples.dataset.tensors[1])
+            classes = [names[index] for index in indices.tolist()]
+        return samples, X.to(next(network.parameters()).dtype), classes
     if len(filenames) == 0:
         raise ValueError("There are no data files. Select at least one.")
     found, _ = list_media([(get_upload_path(name), name) for name in filenames], network.modality)
+    if is_labeled:
+        classes = get_classes(found, network.modality)
     inputs = read_media(found, network.modality, network.get_reader(), network.shape)
-    return SampleDataset(TensorDataset(inputs), [name for _, _, name in found], [], get_sampling_rate(model)), inputs
+    return SampleDataset(TensorDataset(inputs), [name for _, _, name in found], [], get_sampling_rate(model)), inputs, classes
 
 
 def get_sampling_rate(model):
     """Get the samples per second of the recordings that a model reads, None for a model that reads other data."""
     return getattr(model.embedding_model, "processor", {}).get("sampling_rate")
 
+
+run_lock = threading.Lock()
+last_run_id = 0
+
+def new_run_id():
+    """Get the time in seconds, or the number after the last run if that is not later."""
+    global last_run_id
+    with run_lock:
+        last_run_id = max(int(time.time()), last_run_id + 1)
+        return last_run_id
 
 def save_run(run_id, samples):
     """Save the data of a run, and remove that of the oldest runs beyond MAX_RUN_BYTES."""

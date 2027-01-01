@@ -23,5 +23,6 @@ mutation.set_field("uploadFile", equine_webapp.graphql.mutation_resolvers.resolv
 mutation.set_field("uploadModel", equine_webapp.graphql.mutation_resolvers.resolve_upload_model)
 mutation.set_field("runInference", equine_webapp.graphql.mutation_resolvers.resolve_run_inference)
 mutation.set_field("startTraining", equine_webapp.graphql.mutation_resolvers.resolve_train_model)
+mutation.set_field("testModel", equine_webapp.graphql.mutation_resolvers.resolve_test_model)
 
 schema = make_executable_schema(type_defs, query, mutation, convert_names_case=True)

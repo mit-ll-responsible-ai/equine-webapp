@@ -14,6 +14,7 @@ import useDarkMode from "@/hooks/useDarkMode"
 
 import InfoTooltip from "@/components/InfoTooltip/InfoTooltip"
 import SelectInputDataType from "@/components/SelectInputDataType/SelectInputDataType"
+import TestModel from "@/components/TestModel/TestModel"
 import ScatterUQ from '@/components/ScatterUQ/ScatterUQ';
 import ScatterUQDataWrapper from '@/components/ScatterUQ/ScatterUQDataWrapper';
 
@@ -21,7 +22,7 @@ import { darkModeLibraryOptions } from "@/utils/chartkick"
 import { ROUTES } from "@/utils/routes"
 import setDocumentTitle from "@/utils/setDocumentTitle"
 
-import { useModelSummaryQuery, useGetPrototypeSupportEmbeddingsQuery } from '@/graphql/generated'
+import { InputType, useModelSummaryQuery, useGetPrototypeSupportEmbeddingsQuery } from '@/graphql/generated'
 
 import { useRouter } from 'next/router';
 import { INPUT_DATA_TYPES, setSelectedInputDataType } from '@/redux/inferenceSettings';
@@ -74,6 +75,7 @@ const ModelSummaryPage = () => {
       const {
         dateTrained,
         inputType,
+        lastModified,
         modelType,
         numTrainExamples
       } = data.modelSummary
@@ -104,6 +106,8 @@ const ModelSummaryPage = () => {
               />
             </div>
           </div>
+
+          <TestModel key={`${modelName} ${lastModified}`} inputDataType={inputDataType} inputType={inputType ?? InputType.Table} modelName={modelName} modelType={modelType}/>
 
           <div className="box">
             <h2>Uncertainty Quantification Visualization</h2>

@@ -9,8 +9,10 @@
   --box-background: var(--bs-body-bg);
   --likeliest-class: #3972da;
   --other-class: #949494;
+  --right-answer: #006b3a;
   --runner-up-class: #006b3a;
   --sample: #7f3f98;
+  --wrong-answer: #c43c00;
 
   accent-color: var(--sample);
   height: 100vh;
@@ -25,8 +27,10 @@
 }
 [data-bs-theme=dark] #app {
   --likeliest-class: #7dccf8;
+  --right-answer: #3aa648;
   --runner-up-class: #3aa648;
   --sample: #c06ad9;
+  --wrong-answer: #e0642b;
 }
 
 .box {
