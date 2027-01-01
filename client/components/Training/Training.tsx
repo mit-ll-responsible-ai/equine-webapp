@@ -28,7 +28,6 @@ import {
 } from "@/graphql/generated"
 import graphqlMultipartFormFetcher from "@/utils/graphqlMultipartFormFetcher"
 
-import SelectOrUploadModel, { CUSTOM_MODEL_VALUE } from "@/components/SelectOrUploadModel/SelectOrUploadModel"
 import TrainingSuccess from "./TrainingSuccess"
 import UploadSampleFiles from "@/components/UploadSampleFiles/UploadSampleFiles"
 
@@ -40,25 +39,27 @@ import { ButtonGroup } from "react-bootstrap"
 
 const Training = () => {
   /* State for GraphQL */
-  const [episodes, setEpisodes] = useState<number>(10000)
+  const [activation, setActivation] = useState<string>("relu")
+  const [episodes, setEpisodes] = useState<number | undefined>() //undefined uses the server's default for the model type
   const [embOutDimAutoDetect, setEmbOutDimAutoDetect] = useState<boolean>(true)
   const [embOutDim, setNumInputFeatures] = useState<number>(0)
+  const [hiddenSizesText, setHiddenSizesText] = useState<string>("64, 64")
   const [newModelName, setNewModelName] = useState<string>("")
   const [trainModelType, setTrainModelType] = useState<"EquineGP" | "EquineProtonet">("EquineGP")
   const [sampleFiles, setSampleFiles] = useState<File[]>([])
 
 
   /* State for UI */
-  const [modelName, setModelName] = useState<string>("")
   // const [retrainMode, setRetrainMode] = useState<string>("continue_training")
-  const [uploadModelFile, setUploadModelFile] = useState<File | null>(null)
 
   const newModelNameError = useMemo(() => {
     if(newModelName.trim()==="") return "Model Name must be meaningful"
     if(["*","/","\\"].some(c => newModelName.indexOf(c)>=0)) return "Model Name name cannot contain * or slashes"
     return ""
   }, [newModelName])
-  const episodeNumberError = isNaN(episodes) ? "Invalid number of episodes to train for" : ""
+  const episodeNumberError = episodes!==undefined && episodes < 1 ? "Episodes must be at least 1" : ""
+  const hiddenSizes = hiddenSizesText.trim()==="" ? [] : hiddenSizesText.split(",").map(size => Number(size))
+  const hiddenSizesError = hiddenSizes.every(size => Number.isInteger(size) && size > 0) ? "" : "Hidden Layer Sizes must be whole numbers above 0, separated by commas"
 
   /* Redux setup */
   const serverUrl = useAppSelector(state => state.uiSettings.serverUrl)
@@ -95,10 +96,10 @@ const Training = () => {
         buttonText: "Model Name Error",
       }
     }
-    else if(modelName === "") {
+    else if(hiddenSizesError) {
       return {
         canStartTraining: false,
-        buttonText: "Upload Model File",
+        buttonText: "Hidden Layer Sizes Error",
       }
     }
     else if(sampleFiles.length === 0) {
@@ -116,18 +117,15 @@ const Training = () => {
   /* Training Mutation */
   const {data:trainingResponse, mutate:startTraining, reset} = useMutation({
     mutationFn: async () => {
-      if(!canStartTraining || !modelName) { //if we cannot start training
+      if(!canStartTraining) { //if we cannot start training
         return false
       }
-      await uploadModelAndSampleFiles( //first upload the model and sample files
-        modelName===CUSTOM_MODEL_VALUE ? uploadModelFile : null,
-        sampleFiles
-      )
+      await uploadModelAndSampleFiles(null, sampleFiles) //first upload the sample files
   
-      const embedModelName = (uploadModelFile!==null) && (modelName===CUSTOM_MODEL_VALUE) ? uploadModelFile.name : modelName
       const variables:StartTrainingMutationVariables = {
-        embedModelName,
+        activation,
         episodes,
+        hiddenSizes,
         newModelName,
         embOutDim: embOutDimAutoDetect ? 0 : embOutDim,
         sampleFilenames: sampleFiles.map(s => s.name),
@@ -242,12 +240,12 @@ const Training = () => {
               <Form.Group controlId="episodes">
                 <Form.Label>Episodes</Form.Label>
                 <Form.Control
-                  isInvalid={isNaN(episodes)}
-                  onChange={e => setEpisodes(parseInt(e.target.value))}
-                  placeholder="Episodes"
+                  isInvalid={episodeNumberError.length > 0}
+                  onChange={e => setEpisodes(e.target.value==="" ? undefined : parseInt(e.target.value))}
+                  placeholder="Default for the model type"
                   step={1}
                   type="number"
-                  value={episodes}
+                  value={episodes ?? ""}
                 />
                 <InputError error={episodeNumberError}/>
               </Form.Group>
@@ -257,7 +255,7 @@ const Training = () => {
                   Embedding Output Dimension &nbsp;
                   <InfoTooltip
                     placement="top"
-                    tooltipContent={<p style={{paddingBottom: 0}}>This is the number of deep features from the feature embedding. You can let the server auto detect your embedding output dimension or set a custom value. Documentation is <a href={trainModelType==="EquineGP"?"https://mit-ll-responsible-ai.github.io/equine/reference/equine/equine_gp/":"https://mit-ll-responsible-ai.github.io/equine/reference/equine/equine_protonet/"} target="_blank">here</a></p>}
+                    tooltipContent={<p style={{paddingBottom: 0}}>This is the number of deep features from the feature embedding. You can let the server choose it from the number of classes or set a custom value. Documentation is <a href={trainModelType==="EquineGP"?"https://mit-ll-responsible-ai.github.io/equine/reference/equine/equine_gp/":"https://mit-ll-responsible-ai.github.io/equine/reference/equine/equine_protonet/"} target="_blank">here</a></p>}
                   />
                 </Form.Label>
                 <br/>
@@ -265,7 +263,7 @@ const Training = () => {
                   <ButtonGroup aria-label="Embedding Output Dimension">
                     <Button variant={embOutDimAutoDetect ? "secondary" : "outline-secondary"} onClick={() => {
                       setEmbOutDimAutoDetect(true)
-                    }}>Auto Detect</Button>
+                    }}>Automatic</Button>
                     <Button variant={embOutDimAutoDetect ? "outline-secondary" : "secondary"} onClick={() => {
                       setEmbOutDimAutoDetect(false)
                     }}>Custom</Button>
@@ -293,16 +291,32 @@ const Training = () => {
 
           <hr/>
 
-          <SelectOrUploadModel
-            customUploadText="Upload my own .jit file"
-            modelExtension=".jit"
-            modelName={modelName}
-            setModelName={setModelName}
-            setUploadModelFile={setUploadModelFile}
-            showTrainModelButton={false}
-            uploadModelFile={uploadModelFile}
-            title="Select existing .jit Model File"
-          />
+          <Row>
+            <Col sm={12} lg={6}>
+              <Form.Group controlId="hiddenSizes">
+                <Form.Label>Hidden Layer Sizes of the Embedding Network</Form.Label>
+                <Form.Control
+                  isInvalid={hiddenSizesError.length > 0}
+                  onChange={e => setHiddenSizesText(e.target.value)}
+                  placeholder="64, 64"
+                  type="text"
+                  value={hiddenSizesText}
+                />
+                <InputError error={hiddenSizesError}/>
+              </Form.Group>
+            </Col>
+            <Col sm={12} lg={6}>
+              <Form.Group controlId="activation">
+                <Form.Label>Activation of the Hidden Layers</Form.Label>
+                <Form.Control as="select" value={activation} onChange={e => setActivation(e.target.value)}>
+                  <option value="relu">ReLU</option>
+                  <option value="gelu">GELU</option>
+                  <option value="tanh">Tanh</option>
+                  <option value="sigmoid">Sigmoid</option>
+                </Form.Control>
+              </Form.Group>
+            </Col>
+          </Row>
 
           <br/>
 

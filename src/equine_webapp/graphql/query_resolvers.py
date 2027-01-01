@@ -10,18 +10,13 @@ from sklearn.decomposition import PCA
 import umap
 
 
-import equine as eq
-import torch
 import os
 
-from equine_webapp.model_manager import model_manager
-from equine_webapp.utils import SERVER_CONFIG, get_support_example_from_data_index, get_sample_from_data_index, get_model_path, use_label_names
+from equine_webapp.utils import SERVER_CONFIG, get_support_example_from_data_index, get_sample_from_data_index, get_class_names, get_model_path, load_model
 
-def resolve_available_models(_, info, extension):
-    model_folder = os.path.join(os.getcwd(), SERVER_CONFIG.MODEL_FOLDER_PATH)
-
-    filter_extension = extension if extension else SERVER_CONFIG.MODEL_EXT
-    model_files = sorted([x for x in os.listdir(model_folder) if filter_extension in x])
+def resolve_available_models(_, info):
+    model_folder = SERVER_CONFIG.MODEL_FOLDER_PATH
+    model_files = sorted([x for x in os.listdir(model_folder) if x.endswith(SERVER_CONFIG.MODEL_EXT)])
 
     request_data = []
     for file_name in model_files:
@@ -31,18 +26,20 @@ def resolve_available_models(_, info, extension):
     return request_data
 
 def resolve_model_summary(_, info, model_name):
-    model_path = get_model_path(model_name)
-    model_save = torch.load(model_path)
-    summary = model_save["train_summary"]
-    summary["lastModified"] = os.path.getmtime(model_path)
-    return summary
+    model = load_model(model_name)
+    class_names = get_class_names(model)
+    return {
+        "date_trained": model.train_summary["dateTrained"],
+        "last_modified": os.path.getmtime(get_model_path(model_name)),
+        "model_type": model.train_summary["modelType"],
+        "num_train_examples": [{
+            "label": class_names.get(int(count["label"]), str(count["label"])),
+            "num_examples": count["numExamples"],
+        } for count in model.train_summary["numTrainExamples"]],
+    }
 
 def resolve_get_protonet_support_embeddings(_, info, model_name):
-    model_path = get_model_path(model_name)
-    # Reuse the process-wide cached model (same as resolve_run_inference) so the
-    # model is not reloaded from disk on every request and any state EQUINE
-    # caches on the model object (e.g. per-class OOD score tables) is reused.
-    model = model_manager.get_model(model_path, eq.load_equine_model)
+    model = load_model(model_name)
     support_examples = model.get_support()
     prototypes = model.get_prototypes()
     
@@ -51,21 +48,21 @@ def resolve_get_protonet_support_embeddings(_, info, model_name):
     dataIndex = 0
 
     # get the string names of the labels that the model was trained on
-    label_names = use_label_names(model, len(support_examples.keys()))
+    class_names = get_class_names(model)
 
     # this list will hold all the prototype and support example embedding data for all labels
     embedding_data = []
 
-    # loop over all labels
-    for label_idx in support_examples.keys():
+    # loop over all labels; the prototypes are in the same order
+    for label, prototype in zip(support_examples.keys(), prototypes):
         prototype_and_support_data = {
-            "label": label_names[label_idx] if label_names is not None else str(label_idx), # get the label name
-            "prototype": prototypes[label_idx], # get the prototype
+            "label": class_names[label], # get the label name
+            "prototype": prototype, # get the prototype
             "training_examples": [] # initialize a list for the support examples
         }
 
         # run inference on all the support examples to get the embedding data
-        support_example_predictions = model.predict(support_examples[label_idx])
+        support_example_predictions = model.predict(support_examples[label])
         
         # loop over all the support examples
         for support_idx in range(len(support_example_predictions.embeddings)):
@@ -76,9 +73,9 @@ def resolve_get_protonet_support_embeddings(_, info, model_name):
                 "input_data": { "data_index": dataIndex, },
                 # get all the class confidence predictions for this support example
                 "labels": [{
-                    "label": label_names[nested_label_idx] if label_names is not None else str(nested_label_idx),
+                    "label": class_name,
                     "confidence": d,
-                } for nested_label_idx,d in enumerate(support_example_predictions.classes[support_idx])],
+                } for class_name,d in zip(class_names.values(), support_example_predictions.classes[support_idx])],
                 # get the OOD score for this support example
                 "ood": support_example_predictions.ood_scores[support_idx]
             })
@@ -94,12 +91,12 @@ def resolve_dimensionality_reduction(_, info, method, data, n_neighbors, random_
 
     if method == "pca":
         # ideally we want to get up to 5 scree values
-        # but that is not possible if the number of dimensions is less than 5
-        technique = PCA(n_components=min(high_dimensions, 5)) # we have more than 2 components so we can get the scree values
+        # but that is not possible if the number of dimensions or samples is less than 5
+        technique = PCA(n_components=min(high_dimensions, num_samples, 5)) # we have more than 2 components so we can get the scree values
     elif method == "tsne":
         technique = TSNE(n_components=2, perplexity=5, random_state=random_state)
     elif method == "mds":
-        technique = MDS(n_components=2, normalized_stress=True, metric=False, random_state=random_state)
+        technique = MDS(n_components=2, normalized_stress=True, metric_mds=False, random_state=random_state)
     else:
         technique = umap.UMAP(densmap=True, n_neighbors=min(high_dimensions, num_samples, n_neighbors), random_state=random_state, n_jobs=1) #densmap=True,
     data = np.array(data).astype(float)
@@ -107,20 +104,25 @@ def resolve_dimensionality_reduction(_, info, method, data, n_neighbors, random_
 
     scree = None
     if isinstance(technique, PCA):
-        scree = technique.explained_variance_ratio_.tolist()
+        scree = np.nan_to_num(technique.explained_variance_ratio_).tolist() # equal points have no variance to share
         embeddings = embeddings[:,0:2] # slice off dimensions 3+ that we don't need
 
-    zadu_obj = zadu.ZADU([
-        { "id": "tnc", "params": {"k": n_neighbors} },
-        { "id": "stress" },
-        { "id": "srho" }
-    ], data)
-    scores = zadu_obj.measure(embeddings)
+    distinct = np.unique(data, axis=0, return_index=True)[1] # one of each group of equal points: the metrics expect a point to be its own nearest neighbor
+    num_compared = min(n_neighbors, (len(distinct) - 1) // 2) # the metrics are defined for fewer neighbors than half of the points
+    if num_compared == 0: # up to two distinct points have no order of neighbors that a plot can change
+        continuity, trustworthiness, stress, srho = 1, 1, 0, 1
+    else:
+        zadu_obj = zadu.ZADU([
+            { "id": "tnc", "params": {"k": num_compared} },
+            { "id": "stress" },
+            { "id": "srho" }
+        ], data[distinct])
+        scores = zadu_obj.measure(embeddings[distinct])
 
-    trustworthiness = scores[0]["trustworthiness"]
-    continuity = scores[0]["continuity"]
-    stress = scores[1]["stress"]
-    srho = scores[2]["spearman_rho"]
+        trustworthiness = scores[0]["trustworthiness"]
+        continuity = scores[0]["continuity"]
+        stress = scores[1]["stress"]
+        srho = scores[2]["spearman_rho"]
 
     return {
         "continuity": continuity,
@@ -136,7 +138,7 @@ def resolve_render_inference_feature_data(_, info, run_id, model_name, data_inde
     columnHeaders = feature_names if feature_names is not None else list(range(len(featureData)))
     assert len(featureData) == len(columnHeaders)
     
-    return {"featureData": featureData, "columnHeaders": columnHeaders}
+    return {"feature_data": featureData, "column_headers": columnHeaders}
 
 def resolve_render_support_feature_data(_, info, model_name, data_index):
     support_example, _, feature_names = get_support_example_from_data_index(model_name, data_index)

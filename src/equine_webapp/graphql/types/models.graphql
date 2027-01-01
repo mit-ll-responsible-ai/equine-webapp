@@ -6,5 +6,5 @@ type Models {
 }
 
 extend type Query {
-    models(extension:String): [Models!]!
+    models: [Models!]!
 }

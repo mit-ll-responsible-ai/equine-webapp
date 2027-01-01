@@ -25,31 +25,22 @@ export const CUSTOM_MODEL_VALUE="custom"
 // this component abstracts querying available models on the server to let the user pick one
 // or to let the user upload a new model file
 export default function SelectOrUploadModel({
-  customUploadText="Upload My Own EQUI(NE)² Model",
-  modelExtension,
   modelName,
   setModelName,
   setUploadModelFile,
-  showTrainModelButton=true,
   uploadModelFile,
   title
 }:{
-  customUploadText?: string,
-  modelExtension?: string,
   modelName: string, //the name of the model, can be "custom"
   setModelName: React.Dispatch<React.SetStateAction<string>>, //set the name of the model to use
   setUploadModelFile: React.Dispatch<React.SetStateAction<File | null>>, //set the file to upload
-  showTrainModelButton?: boolean,
   uploadModelFile: File | null, //the file to be uploaded
   title:string,
 }) {
   const dispatch = useAppDispatch()
   const router = useRouter()
 
-  const { data:availableModels, error, isLoading } = useModelsQuery(
-    {extension: modelExtension || ""}, 
-    {staleTime: Infinity}
-  )
+  const { data:availableModels, error, isLoading } = useModelsQuery({}, {staleTime: Infinity})
   useEffect(() => {
     //check the URL to see if we need to pull out a model name
     if(typeof router.query.modelName === "string") {// if there is a model name in the URL
@@ -95,7 +86,7 @@ export default function SelectOrUploadModel({
           <div id={styles.uploadModelContainer}>
             <span>
               {/* THIS MUST BE A LABEL FOR loadEquineModelFile */}
-              <label htmlFor={styles.loadEquineModelFile} className="btn btn-primary">{customUploadText} <FontAwesomeIcon icon={faUpload}/></label> &nbsp;
+              <label htmlFor={styles.loadEquineModelFile} className="btn btn-primary">Upload My Own EQUI(NE)² Model <FontAwesomeIcon icon={faUpload}/></label> &nbsp;
               <input id={styles.loadEquineModelFile} type="file" accept=".eq" onChange={onChangeUploadModelFile}/>
             </span>
             {uploadModelFile && (
@@ -104,11 +95,9 @@ export default function SelectOrUploadModel({
           </div>
           <br/>
           <div>
-            {showTrainModelButton && (
-              <Link href={ROUTES.TRAINING}>
-                <Button variant="secondary">Train a New Model <FontAwesomeIcon icon={faSitemap}/></Button>
-              </Link>
-            )}
+            <Link href={ROUTES.TRAINING}>
+              <Button variant="secondary">Train a New Model <FontAwesomeIcon icon={faSitemap}/></Button>
+            </Link>
           </div>
         </div>
       )
@@ -130,7 +119,7 @@ export default function SelectOrUploadModel({
           {availableModels?.models.map(modelData => 
             <option key={modelData.name} value={modelData.name}>{modelData.name}</option>
           )}
-          <option value={CUSTOM_MODEL_VALUE}>{customUploadText}</option>
+          <option value={CUSTOM_MODEL_VALUE}>Upload My Own EQUI(NE)² Model</option>
         </Form.Control>
       </Form.Group>
       
