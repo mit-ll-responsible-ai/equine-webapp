@@ -8,12 +8,12 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faHome, faUpload } from '@fortawesome/free-solid-svg-icons'
 
 import DocumentTitle from "@/components/DocumentTitle"
-import { ClassProbabilitiesType, SampleType, rawSampleSchema, setModelName, setRunId } from "@/redux/inferenceSettings"
+import { ClassProbabilitiesType, INPUT_DATA_TYPES, InputDataType, SampleType, rawSampleSchema } from "@/redux/inferenceSettings"
 import { closeModal, showModal } from "@/redux/modal"
 import { useAppDispatch } from "@/redux/reduxHooks"
 
 import useAddress from "@/hooks/useAddress"
-import { useProcessAndSetSamples } from "@/hooks/useProcessAndSetSamples"
+import { useSetResults } from "@/hooks/useSetResults"
 
 import packageJson from "@/package.json"
 import ajvValidate from "@/utils/ajvValidate"
@@ -26,6 +26,7 @@ const dashboardDataSchema = {
   $id: "/dashboardDataSchema",
   type: "object",
   properties: {
+    inputDataType: {enum: INPUT_DATA_TYPES},
     modelName: {type: "string"},
     samples: {
       type: "array",
@@ -37,6 +38,7 @@ const dashboardDataSchema = {
 };
 
 export type DashboardDataType = {
+  inputDataType?: InputDataType, //undefined in the files of earlier versions
   modelName: string,
   runId: number,
   samples: SampleType[],
@@ -46,7 +48,7 @@ export type DashboardDataType = {
 
 export default function EmptyDashboard() {
   const dispatch = useAppDispatch()
-  const processAndSetSamples = useProcessAndSetSamples()
+  const setResults = useSetResults()
   const linkedSample = useAddress().get("sample")
 
   const uploadDataFile = async (e:React.ChangeEvent<HTMLInputElement>) => {
@@ -58,7 +60,7 @@ export default function EmptyDashboard() {
     const files = e.target.files
     if(files && files[0]) { //if there are files
       const reader = new FileReader() //initialize a file reader
-      reader.onload = (evt) => { //on load callback
+      reader.onload = async (evt) => { //on load callback
         try {
           if(typeof evt?.target?.result === "string") { //if the result is a string
             const data = JSON.parse(evt.target.result) as DashboardDataType //try to JSON parse the string
@@ -97,9 +99,7 @@ export default function EmptyDashboard() {
                 }
               })
 
-              dispatch(setModelName(data.modelName))
-              dispatch(setRunId(data.runId))
-              processAndSetSamples(data.samples)
+              await setResults(data)
             }
           }
           else {
@@ -137,7 +137,7 @@ export default function EmptyDashboard() {
     <div id={styles.emptyDashboard}>
       <DocumentTitle title="Dashboard"/>
       <div>
-        {linkedSample !== null && <Alert className="m-3 mx-auto" style={{maxWidth: "40rem"}} variant="warning">This link opens sample {linkedSample} of a run, but this browser tab has no results. They leave a tab when it is reloaded or closed. If you downloaded the data of the run, upload the JSON file below to open the sample. If not, analyze the files again and choose the sample in the table.</Alert>}
+        {linkedSample !== null && <Alert className="m-3 mx-auto" style={{maxWidth: "40rem"}} variant="warning">This link opens sample {linkedSample} of a run, but this browser has no results. If you downloaded the data of the run, upload the JSON file below to open the sample. If not, analyze the files again and choose the sample in the table.</Alert>}
         <div><b>You don&apos;t have any data for the dashboard yet. You can:</b></div>
         <br/>
         <div style={{marginBottom: "0.5em"}}>Go to the home page to run the pipeline</div>

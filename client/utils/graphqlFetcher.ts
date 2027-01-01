@@ -1,6 +1,10 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
 
+import store from "@/redux/store"
+
+const getServerUrl = () => store.getState().uiSettings.serverUrl
+
 /**
  * Create a fetcher for a GraphQL query. The hooks in graphql/generated.ts use it.
  * @param query     query string
@@ -21,7 +25,7 @@ export function fetcher<TData, TVariables>(query: string, variables?: TVariables
  * @returns    the data of the response
  */
 export async function fetchGraphql<TData>(init: RequestInit): Promise<TData> {
-  const serverUrl = localStorage.getItem("serverUrl")
+  const serverUrl = getServerUrl()
   const res = await fetchFromServer(serverUrl + "/graphql", init)
 
   const json = await res.json().catch(() => {
@@ -48,6 +52,6 @@ export async function fetchFromServer(url: string, init?: RequestInit) {
     await Promise.all(files.map(file => file.slice(0, 1).arrayBuffer().catch(() => {
       throw new Error(`The file ${file.name} cannot be read, or it changed after you selected it. Remove it and select it again.`)
     })))
-    throw new Error(`No answer from the server at ${localStorage.getItem("serverUrl")}. Start it with the command equine-webapp, or change the Server URL on the Settings page if it runs elsewhere.`)
+    throw new Error(`No answer from the server at ${getServerUrl()}. Start it with the command equine-webapp, or change the Server URL on the Settings page if it runs elsewhere.`)
   }
 }

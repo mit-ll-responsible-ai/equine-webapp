@@ -1,11 +1,14 @@
 import { useAppDispatch, useAppSelector } from '@/redux/reduxHooks'
 
 import { useEffect } from 'react'
+import useOtherTabs from '@/hooks/useOtherTabs'
 import getLocalStorageItem from '@/utils/localStorage/getLocalStorageItem'
 import LOCAL_STORAGE_KEYS from '@/utils/localStorage/localStorageKeys'
 import { setServerUrl, setDarkMode } from '@/redux/uiSettings'
 
 export default function UiSettingsWrapper({children}:{children: JSX.Element[]}) {
+  useOtherTabs()
+
   //this section is important for grabbing settings from cookies since NextJS uses server side rendering 
   const dispatch = useAppDispatch()
   useEffect(() => {

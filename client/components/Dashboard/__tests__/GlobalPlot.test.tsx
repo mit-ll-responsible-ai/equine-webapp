@@ -3,7 +3,7 @@
 import { act } from "react-dom/test-utils"
 import { expect, test, vi } from 'vitest'
 
-import { setModelName, setSamples } from "@/redux/inferenceSettings"
+import { setResults } from "@/redux/inferenceSettings"
 import store from "@/redux/store"
 import { render } from "@/utils/__tests__/render"
 
@@ -20,8 +20,8 @@ test("a click in the table does not draw the global scatterplot again", async ()
       : {dimensionalityReduction: {embeddings: variables.data.map(() => [0, 0])}}
     }))
   })
-  store.dispatch(setModelName("m.eq"))
-  store.dispatch(setSamples(Array.from({length: 60}, (_, dataIndex) => ({classProbabilities: {Boot: 1}, coordinates: [dataIndex], inputData: {dataIndex}, ood: dataIndex/60}))))
+  const samples = Array.from({length: 60}, (_, dataIndex) => ({classProbabilities: {Boot: 1}, coordinates: [dataIndex], inputData: {dataIndex}, ood: dataIndex/60}))
+  store.dispatch(setResults({inputDataType: "Tabular", modelName: "m.eq", runId: 1, samples, serverUrl: ""}))
   const page = await render(<Dashboard/>)
   await vi.waitFor(() => expect(page.querySelector("table[aria-labelledby]")).not.toBeNull())
   const click = (text: string) => act(async () => Array.from(page.querySelectorAll("button")).find(b => b.textContent?.trim().startsWith(text))!.click())

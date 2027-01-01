@@ -4,7 +4,7 @@ import React from 'react'
 
 import Form from 'react-bootstrap/Form'
 
-import { INPUT_DATA_TYPES, InputDataType, setInputDataType } from '@/redux/inferenceSettings'
+import { INPUT_DATA_TYPES, InputDataType, setSelectedInputDataType } from '@/redux/inferenceSettings'
 import { useAppDispatch, useAppSelector } from '@/redux/reduxHooks'
 
 export default function SelectInputDataType({
@@ -12,7 +12,7 @@ export default function SelectInputDataType({
 }:{
   title?: string,
 }) {
-  const inputDataType = useAppSelector(state => state.inferenceSettings.inputDataType)
+  const inputDataType = useAppSelector(state => state.inferenceSettings.selectedInputDataType)
   const dispatch = useAppDispatch()
 
   return (
@@ -20,7 +20,7 @@ export default function SelectInputDataType({
       <Form.Label>{title}</Form.Label>
       <Form.Select value={inputDataType} onChange={
         (e) => dispatch(
-          setInputDataType(e.target.value as InputDataType)
+          setSelectedInputDataType(e.target.value as InputDataType)
         )
       }>
         {INPUT_DATA_TYPES.map(t => 

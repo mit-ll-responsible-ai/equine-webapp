@@ -1,9 +1,13 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
-import { SampleType, setSamples } from "@/redux/inferenceSettings";
+import { useQueryClient } from "@tanstack/react-query";
+
+import { ModelSummaryDocument, ModelSummaryQuery, ModelSummaryQueryVariables, fetcher } from "@/graphql/generated";
+import { InputDataType, SampleType, setKept, setResults } from "@/redux/inferenceSettings";
 import { showModal } from "@/redux/modal";
+import { useAppDispatch, useAppSelector } from "@/redux/reduxHooks";
 import getSampleNumber from "@/utils/getSampleNumber";
-import { useDispatch } from "react-redux";
+import { keepResults } from "@/utils/keptResults";
 
 type InvalidScoreTrackerType = {
   number:number, 
@@ -16,13 +20,16 @@ type InvalidScoreTrackerType = {
 /**
  * This hook processes the OOD and class confidence scores to make sure they are valid,
  * and displays an error message in the model if they are not.
- * It also sets the data in redux.
- * @returns a function that processes and sets the samples in redux state
+ * It also sets the data in redux, and stores them in the browser.
+ * @returns a function that processes the results and sets them in redux state
  */
-export function useProcessAndSetSamples() {
-  const dispatch = useDispatch()
-  
-  return (samples: SampleType[]) => {
+export function useSetResults() {
+  const dispatch = useAppDispatch()
+  const queryClient = useQueryClient()
+  const selectedInputDataType = useAppSelector(state => state.inferenceSettings.selectedInputDataType)
+  const serverUrl = useAppSelector(state => state.uiSettings.serverUrl)
+
+  return async ({inputDataType=selectedInputDataType, modelName, runId, samples}: {inputDataType?: InputDataType, modelName: string, runId: number, samples: SampleType[]}) => {
     const invalidScores: InvalidScoreTrackerType[] = []
 
     //loop over all the samples to make sure the scores are valid
@@ -111,7 +118,14 @@ export function useProcessAndSetSamples() {
       }))
     }
 
-    dispatch(setSamples(samples))
+    const summary = await queryClient.fetchQuery({
+      queryKey: ["ModelSummary", {modelName}], //the key of useModelSummaryQuery
+      queryFn: fetcher<ModelSummaryQuery, ModelSummaryQueryVariables>(ModelSummaryDocument, {modelName}),
+      staleTime: Infinity,
+    }).catch(() => undefined)
+    const results = {dateTrained: summary?.modelSummary?.dateTrained, inputDataType, modelName, runId, samples, serverUrl}
+    dispatch(setResults(results))
+    keepResults(results).then(kept => dispatch(setKept(kept)))
   }
 }
 

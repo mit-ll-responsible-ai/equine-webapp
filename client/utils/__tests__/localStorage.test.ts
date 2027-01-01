@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import getLocalStorageItem, { parseStringValue } from "../localStorage/getLocalStorageItem"
 import setLocalStorageItem from "../localStorage/setLocalStorageItem"
@@ -81,6 +81,13 @@ describe("getLocalStorageItem and setLocalStorageItem",() => {
     setLocalStorageItem("aaa",false)
     expect(getLocalStorageItem("aaa",false)).toEqual(false)
   })
+})
+
+
+it("uses the default value if the browser blocks the storage", () => {
+  const getItem = vi.spyOn(window, "localStorage", "get").mockImplementation(() => { throw new DOMException("Access is denied.", "SecurityError") })
+  expect(getLocalStorageItem("aaa", "default")).toBe("default")
+  getItem.mockRestore()
 })
 
 
