@@ -7,7 +7,7 @@ import getPlotSize from "../getPlotSize"
 
 test("the sidebars go below a full width plot on a phone", () => {
   expect(getPlotSize(340, 800, 1)).toStrictEqual({
-    isStacked: true, sidebarWidth: 170, svgWidth: 340, svgHeight: 330, usedWidth: 290, usedHeight: 290, usedTop: 10,
+    imageSize: 0, isStacked: true, sidebarWidth: 170, svgWidth: 340, svgHeight: 330, usedWidth: 290, usedHeight: 290, usedLeft: 40, usedTop: 10,
   })
 })
 

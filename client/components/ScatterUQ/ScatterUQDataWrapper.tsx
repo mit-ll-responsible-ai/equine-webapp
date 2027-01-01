@@ -78,7 +78,6 @@ export default function ScatterUQDataWrapper({
           RenderSupportFeatureDataDocument, {dataIndex, modelName}
         )()).renderSupportFeatureData,
       }),
-      inDistributionThreshold,
       inputDataType,
       stress: dimRedQueryData.dimensionalityReduction.stress,
       sampleConditions,

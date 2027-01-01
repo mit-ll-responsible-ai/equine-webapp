@@ -84,6 +84,31 @@
     stroke-width: 4px;
   }
 
+  /* From a point to the panel that shows it */
+  .panelLine {
+    stroke: gray;
+    stroke-dasharray: 6 4;
+    stroke-width: 4px;
+  }
+
+  /* Around the point that the second panel shows */
+  .ring {
+    fill: none;
+    pointer-events: none;
+    stroke: currentColor;
+    stroke-width: 2px;
+  }
+
+  .pointList {
+    inset: 0;
+    pointer-events: none;
+    position: absolute;
+
+    &:focus-visible {
+      outline: 3px solid var(--likeliest-class);
+    }
+  }
+
   /* SCATTERPLOT POINT STYLING */
   .prototype-point, .training-example-point, .inference-sample-point {
     transition: 0.25s;

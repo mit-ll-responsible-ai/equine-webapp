@@ -42,7 +42,7 @@ test("the marks of the samples in a plot follow their verdicts", async () => {
   const point = {weight: 1, x: 0, y: 0}
   const plot = <ScatterUQ
     continuity={1} getInferenceSampleImageSrc={() => ""} getInferenceSampleTabularData={vi.fn()} getSupportExampleImageSrc={() => ""} getSupportExampleTabularData={vi.fn()}
-    inDistributionThreshold={95} inputDataType="Image" modelType="EquineProtonet"
+    inputDataType="Image" modelType="EquineProtonet"
     prototypeSupportEmbeddings={{getPrototypeSupportEmbeddings: [{label: "Boot", prototype: [], trainingExamples: []}]}}
     sampleConditions={[SAMPLE_CONDITIONS.IN_DISTRO_CONFIDENT, SAMPLE_CONDITIONS.CLASS_CONFUSION, SAMPLE_CONDITIONS.OOD]} samples={samples} srho={1} stress={0} structuredEmbeddings={{labels: [{prototype: point, trainingExamples: []}], samples: samples.map((_, i) => ({x: i + 1, y: i + 1}))}} trustworthiness={1}
   />
