@@ -10,11 +10,11 @@ import pytest
 import torch
 
 from equine_webapp.graphql import mutation_resolvers
-from equine_webapp.graphql.mutation_resolvers import explain_warning, index_labels
+from equine_webapp.graphql.mutation_resolvers import explain_warning
 from equine_webapp.tests.utils import (
     RUN_INFERENCE, assert_labels_are_consistent, get_summary, make_blobs, post_graphql, upload, upload_dataset
 )
-from equine_webapp.utils import SERVER_CONFIG, load_model
+from equine_webapp.utils import SERVER_CONFIG, combine_data_files, index_classes, load_model, name_labels
 
 START_TRAINING = """
     mutation Test(
@@ -253,7 +253,9 @@ def test_arguments_are_checked_before_the_data_is_read(client, model_type, argum
     (b"0,1\n1.0,2.0\n", "has no 'label' column. Put the class of each row"),
     (b"0,label,labels\n1.0,2,2\n", "has both a 'label' and a 'labels' column. Put the class of each row"),
     (b"0,1,label\n1.0,2.0,0.5\n", "one is 0.5"),
-    (b"0,1,label\n1.0,2.0,1\n1.0,2.0,\n", "one is nan"),
+    (b"0,1,label\n1.0,2.0,1\n1.0,2.0, \n", "has no label in row 2 of its data. Give the row its class or remove it."),
+    (b"0,1,label\n1.0,2.0,cat\n1.0,2.0,\n", "has no label in row 2 of its data"),
+    (b"0,color,label\n1.0,red,cat\n", "has columns that are not numbers: color"),
     (b"0,1,label\n1.0,2.0,4\n", "All the training data has the label 4"),
 ])
 def test_unusable_csv_files_are_explained(client, content, reason):
@@ -428,14 +430,38 @@ def test_the_words_of_equine_about_a_far_example_are_known():
     )
 
 
-def test_index_labels():
+def test_numbers_name_classes():
     for labels in (torch.tensor([5, 2, 2]), torch.tensor([5.0, 2.0, 2.0])):
-        indices, names = index_labels(labels)
-        assert indices.tolist() == [1, 0, 0]
-        assert names == ["2", "5"]
-    assert index_labels(torch.tensor([0, 2**53 - 1], dtype=torch.float64))[1] == ["0", "9007199254740991"]
+        assert name_labels(labels) == ["5", "2", "2"]
+    assert name_labels(torch.tensor([0, 2**53 - 1], dtype=torch.float64)) == ["0", "9007199254740991"]
     with pytest.raises(ValueError, match=r"below 2\*\*53, and one is 1e\+20"):
-        index_labels(torch.tensor([0, 1e20, 3e20], dtype=torch.float64))
+        name_labels(torch.tensor([0, 1e20, 3e20], dtype=torch.float64))
+
+
+def test_a_label_has_the_same_name_in_every_file(client):
+    upload(client, "uploadFile", "numbers.csv", b"a,label\n1,01\n2,2.0\n")
+    upload(client, "uploadFile", "both.csv", b"a,label\n1,01\n2,2\n3,2.5 mm\n4,B\n")
+    assert combine_data_files(["numbers.csv", "both.csv"], is_train=True)[1] == ["1", "2", "1", "2", "2.5 mm", "B"]
+
+
+@pytest.mark.parametrize("labels, names", [
+    (["10", "9", "-1", "9"], ["-1", "9", "10"]),
+    (["dog", "cat", "dog", "10", "9"], ["10", "9", "cat", "dog"]),
+])
+def test_classes_are_in_the_order_of_numbers_or_of_the_alphabet(labels, names):
+    indices, classes = index_classes(labels)
+    assert classes == names and [classes[index] for index in indices.tolist()] == labels
+
+
+@pytest.mark.parametrize("model_type", ["EquineProtonet", "EquineGP"])
+def test_the_label_column_can_hold_names(client, model_type):
+    X, Y = make_blobs([0, 1, 2], [60, 60, 60])
+    names = ["no defect", "None", "2b"] # a reader of tables takes None for a missing value
+    true_names = [names[label] for label in Y.tolist()]
+    upload(client, "uploadFile", "train.csv", pd.DataFrame(X.numpy()).assign(label=[f" {name}" for name in true_names]).to_csv(index=False).encode())
+    assert start_training(client, model_type, "train.csv")["data"]["startTraining"]["success"]
+    assert assert_labels_are_consistent(client, "trained.eq", X, true_names) == ["2b", "None", "no defect"]
+    assert {entry["label"] for entry in get_summary(client, "trained.eq")["numTrainExamples"]} == set(names)
 
 
 def test_only_model_files_are_uploaded_as_models(client):

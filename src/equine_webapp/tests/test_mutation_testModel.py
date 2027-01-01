@@ -1,13 +1,16 @@
 # Copyright (c) 2026 Massachusetts Institute of Technology
 # SPDX-License-Identifier: MIT
 """Tests of models on tables. Those of models on pictures are in test_media.py."""
+import os
+
+import equine as eq
 import pytest
 import torch
 
 from equine_webapp import utils
 from equine_webapp.graphql import mutation_resolvers
 from equine_webapp.tests.utils import RUN_INFERENCE, TEST_MODEL, assert_test_matches_inference, make_blobs, post_graphql, upload, upload_dataset
-from equine_webapp.utils import get_sample_from_data_index
+from equine_webapp.utils import SERVER_CONFIG, get_sample_from_data_index
 
 START_TRAINING = """
     mutation Test($type: String!) {
@@ -75,7 +78,19 @@ def test_two_runs_in_one_second_keep_their_own_data(client, model_name, monkeypa
         torch.testing.assert_close(get_sample_from_data_index(run, 0)[0].float(), X[i])
 
 
+def test_a_model_whose_classes_have_names_is_tested(client):
+    X, Y = make_blobs([0, 1, 2], [40, 40, 40])
+    model = eq.EquineProtonet(eq.MLP(3, [], 3), 3, label_names=["bee", "ant", "cow"])
+    model.train_model(torch.utils.data.TensorDataset(X, Y), num_episodes=50, support_size=10)
+    model.save(os.path.join(SERVER_CONFIG.MODEL_FOLDER_PATH, "named.eq"))
+    upload(client, "uploadFile", "names.csv", write_csv(X[::10], [["bee", "ant", "cow"][label] for label in Y[::10].tolist()]))
+    result = post_graphql(client, TEST_MODEL, modelName="named.eq", filenames=["names.csv"])["data"]["testModel"]
+    assert [entry["label"] for entry in result["numTestExamples"]] == ["bee", "ant", "cow"]
+    assert result["confusionMatrix"] == [[4, 0, 0], [0, 4, 0], [0, 0, 4]]
+
+
 @pytest.mark.parametrize("filename, content, message", [
+    ("data.csv", b"a,b,c,label\n1,2,3,cat\n", "classes that the model does not know, such as cat. It knows 1, 2, 3."),
     ("data.csv", b"a,b,c,label\n1,2,3,1\n1,2,3,7\n1,2,3,0\n", "classes that the model does not know, such as 0, 7. It knows 1, 2, 3."),
     ("data.csv", b"a,b,c\n1,2,3\n", "'data.csv' has no 'label' column"),
     ("data.csv", b"a,b,c,label\n1,2,3,1.5\n", "The labels must be whole numbers"),

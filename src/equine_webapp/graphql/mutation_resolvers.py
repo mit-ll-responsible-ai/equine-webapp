@@ -15,7 +15,7 @@ from equine_webapp.encoders import get_encoder_folder, read_encoder, save_encode
 from equine_webapp.media import get_classes, list_media, read_media
 from equine_webapp.training_processes import run_in_training_process
 from equine_webapp.utils import (
-    SERVER_CONFIG, combine_data_files, get_class_names, get_file_path, get_upload_path, index_labels, load_model, new_run_id, read_samples, save_run, save_upload
+    SERVER_CONFIG, combine_data_files, get_class_names, get_file_path, get_upload_path, index_classes, load_model, new_run_id, read_samples, save_run, save_upload
 )
 
 # What startTraining uses for each model type when the request does not say
@@ -154,11 +154,11 @@ def resolve_train_model(_, info, sample_filenames, new_model_name, train_model_t
         }
 
     with refusals_about("sampleFilenames"):
-        sample_dataset = combine_data_files(sample_filenames, is_train=True)
-        X, Y = sample_dataset.dataset.tensors
+        sample_dataset, labels = combine_data_files(sample_filenames, is_train=True)
+        X, = sample_dataset.dataset.tensors
         if X.dim() != 2:
             raise ValueError(f"The training data has shape {tuple(X.shape)}. Upload one row of features for each example.")
-        Y, label_names = index_labels(Y)
+        Y, label_names = index_classes(labels)
         if len(label_names) < 2:
             raise ValueError(f"All the training data has the label {label_names[0]}. Upload examples of at least 2 classes.")
 
@@ -201,8 +201,7 @@ def train_on_media(save_path, model_type, modality, files, encoder_folder, emb_o
         arguments, weights, reader = read_encoder(encoder_folder, modality)
     with refusals_about("sampleFilenames"):
         found, _ = list_media(files, modality)
-        classes = get_classes(found, modality)
-        label_names = sorted(set(classes))
+        Y, label_names = index_classes(get_classes(found, modality))
         if len(label_names) < 2:
             raise ValueError(f"All the training data has the class {label_names[0]}. Upload examples of at least 2 classes.")
         X = read_media(found, modality, reader, arguments["shape"])
@@ -215,7 +214,6 @@ def train_on_media(save_path, model_type, modality, files, encoder_folder, emb_o
         network.known = known
         return network
 
-    Y = torch.tensor([label_names.index(name) for name in classes])
     if model_type == "EquineProtonet" and support_size is None: # the most that the smallest class allows, up to the default
         smallest = int(Y.bincount().min())
         support_size = max(MIN_DEFAULT_SUPPORT, min(TRAINING_DEFAULTS[model_type]["support_size"], smallest - round(smallest / 5) - 1))

@@ -78,9 +78,11 @@ def test_training_files_are_joined_with_their_labels(client):
     upload(client, "uploadFile", "train.csv", b"a,b,labels\n1,2,7\n3,4,8\n")
     upload(client, "uploadFile", "train.pt", saved(torch.utils.data.TensorDataset(torch.ones(1, 2), torch.tensor([9]))))
 
-    X, Y = combine_data_files(["train.csv", "train.pt"], is_train=True).dataset.tensors
-    assert X.tolist() == [[1, 2], [3, 4], [1, 1]]
-    assert Y.tolist() == [7, 8, 9]
+    upload(client, "uploadFile", "names.csv", b"a,b,label\n5,6,cat\n")
+
+    samples, labels = combine_data_files(["train.csv", "train.pt", "names.csv"], is_train=True)
+    assert samples.dataset.tensors[0].tolist() == [[1, 2], [3, 4], [1, 1], [5, 6]]
+    assert labels == ["7", "8", "9", "cat"]
 
 
 def test_a_training_file_without_features_is_refused(client):

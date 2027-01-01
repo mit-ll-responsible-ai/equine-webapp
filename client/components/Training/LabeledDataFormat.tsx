@@ -19,7 +19,7 @@ export function countInputs(count: number, inputType: InputType) {
 /** How a file says the class of each of its examples */
 export default function LabeledDataFormat({inputType}: {inputType: InputType}) {
   if(inputType === InputType.Table) {
-    return <>A .csv file needs headings, and one column with the heading &quot;label&quot; or &quot;labels&quot; that holds the class of each row as a whole number. All other columns must hold numbers.</>
+    return <>A .csv file needs headings, and one column with the heading &quot;label&quot; or &quot;labels&quot; that holds the class of each row: a name such as cat, or a whole number. All other columns must hold numbers.</>
   }
   const {name, reading} = INPUTS[inputType]
   return <>Put the {name} of each class in a folder with the name of the class, and upload the folders in one .zip file. They can be {reading}</>
