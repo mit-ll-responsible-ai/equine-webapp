@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 import numpy as np
 import os
+import pandas as pd
 from sklearn.datasets import make_blobs
 import torch
 
@@ -40,7 +41,17 @@ def train_model_for_testing(save_path):
     test_x  = testset.dataset.tensors[0][testset.indices]
     test_y  = testset.dataset.tensors[1][testset.indices]
 
-    vanilla_nn = EmbeddingModel()
+    embedding_model = eq.MLP(
+        TEST_MODEL_CONFIG["tensor_dim"],
+        [TEST_MODEL_CONFIG["emb_out_dim"], TEST_MODEL_CONFIG["emb_out_dim"]],
+        TEST_MODEL_CONFIG["emb_out_dim"],
+    )
+    # Train the embedding with a classification layer after it
+    vanilla_nn = torch.nn.Sequential(
+        embedding_model,
+        torch.nn.ReLU(),
+        torch.nn.Linear(TEST_MODEL_CONFIG["emb_out_dim"], TEST_MODEL_CONFIG["num_classes"]),
+    )
     loss_fn = torch.nn.CrossEntropyLoss()
     optimizer = torch.optim.Adam(vanilla_nn.parameters())
 
@@ -59,16 +70,6 @@ def train_model_for_testing(save_path):
         if epoch%50 == 49 or epoch == 0:
             print(f"Epoch {epoch+1} has loss {epoch_loss:3.2f}")
 
-    # Load weights from the trained model
-    sd = vanilla_nn.state_dict()
-    em = EmbeddingModel()
-    em.load_state_dict(sd)
-
-    # Pull out the feature embedding
-    all_layers = list(vanilla_nn.children())
-    embedding_layers = all_layers[0][:-1] # Remove the last layer
-    embedding_model = torch.nn.Sequential(*embedding_layers) # Rebuild the NN
-
     # Create the EQUINE model, support examples, and pointers to those examples 
     model = eq.EquineProtonet(embedding_model, emb_out_dim=TEST_MODEL_CONFIG["emb_out_dim"])
 
@@ -83,19 +84,3 @@ def train_model_for_testing(save_path):
     test_df.to_csv(os.path.join(SERVER_CONFIG.UPLOAD_FOLDER_PATH, "test_no_labels.csv"),index=False) #save to a csv
 
     return
-
-class EmbeddingModel(torch.nn.Module):
-    def __init__(self):
-        super(EmbeddingModel, self).__init__()
-        self.linear_relu_stack = torch.nn.Sequential(
-            torch.nn.Linear(TEST_MODEL_CONFIG["tensor_dim"], TEST_MODEL_CONFIG["emb_out_dim"]),
-            torch.nn.ReLU(),
-            torch.nn.Linear(TEST_MODEL_CONFIG["emb_out_dim"], TEST_MODEL_CONFIG["emb_out_dim"]),
-            torch.nn.ReLU(),
-            torch.nn.Linear(TEST_MODEL_CONFIG["emb_out_dim"], TEST_MODEL_CONFIG["emb_out_dim"]),
-            torch.nn.ReLU(),
-            torch.nn.Linear(TEST_MODEL_CONFIG["emb_out_dim"], TEST_MODEL_CONFIG["num_classes"])
-        )
-    def forward(self, x):
-        logits = self.linear_relu_stack(x)
-        return logits

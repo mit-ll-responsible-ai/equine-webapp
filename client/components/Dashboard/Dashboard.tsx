@@ -11,17 +11,17 @@ import { useAppDispatch, useAppSelector } from "@/redux/reduxHooks"
 import type { SampleType } from "@/redux/inferenceSettings"
 import { showModal } from "@/redux/modal"
 
-import { GetPrototypeSupportEmbeddingsQuery, useGetPrototypeSupportEmbeddingsQuery } from "@/graphql/generated"
+import { GetPrototypeSupportEmbeddingsQuery, useGetPrototypeSupportEmbeddingsQuery, useModelSummaryQuery } from "@/graphql/generated"
 
 import ControlBar from "@/components/ControlBar/ControlBar"
 import EmptyDashboard, { DashboardDataType } from "./EmptyDashboard"
 import Filters from "@/components/Filters/Filters"
 import FilteredTable from "@/components/FilteredTable/FilteredTable"
-import InfoTooltip from "@/components/InfoTooltip/InfoTooltip"
 import SamplesBarChart from "@/components/SamplesBarChart/SamplesBarChart"
 
-import useFilters, { sampleMatchesFilters } from "@/hooks/useFilters"
+import useFilters, { getFilterLabels, sampleMatchesFilters } from "@/hooks/useFilters"
 
+import determineSampleCondition from "@/utils/determineSampleCondition"
 import { downloadStringAsFile } from "@/utils/downloadFile"
 import getLocalStorageItem from "@/utils/localStorage/getLocalStorageItem"
 import { ROUTES } from "@/utils/routes"
@@ -31,7 +31,6 @@ import setLocalStorageItem from "@/utils/localStorage/setLocalStorageItem"
 import packageJson from "@/package.json"
 
 import getClassCounts from "./getClassCounts"
-import processConfidenceThresholds from "./processConfidenceThresholds"
 
 import styles from "./Dashboard.module.scss"
 import Link from "next/link"
@@ -57,7 +56,7 @@ export default function Dashboard() {
 
 function DashboardContent() {
   //initialize state from local storage
-  const [classConfidenceThreshold, setClassConfidenceThreshold] = useState<number>(getLocalStorageItem("classConfidenceThreshold", 95))
+  const [classConfidenceThreshold, setClassConfidenceThreshold] = useState<number>(getLocalStorageItem("confidenceThreshold", 70))
   const [inDistributionThreshold, setInDistributionThreshold] = useState<number>(getLocalStorageItem("inDistributionThreshold", 95))
 
   const dispatch = useAppDispatch()
@@ -70,12 +69,11 @@ function DashboardContent() {
   const serverUrl = useAppSelector(state => state.uiSettings.serverUrl)
 
   //memoize processing the samples and application class counts
-  const processedClassesProbabilities = useMemo(() => processConfidenceThresholds(
-    samples,
-    classConfidenceThreshold,
-    inDistributionThreshold,
+  const sampleConditions = useMemo(() => samples.map(
+    sample => determineSampleCondition(sample, classConfidenceThreshold, inDistributionThreshold)
   ),[classConfidenceThreshold,inDistributionThreshold,samples])
-  const { classCounts, labels } = useMemo(() => getClassCounts(processedClassesProbabilities), [processedClassesProbabilities])
+  const classCounts = useMemo(() => getClassCounts(samples, sampleConditions), [sampleConditions, samples])
+  const labels = useMemo(() => getFilterLabels(samples), [samples])
   
   const { filters, setFilters, toggleFilter } = useFilters(labels)
 
@@ -84,6 +82,8 @@ function DashboardContent() {
     error: uqVizError, 
     isLoading: uqVizIsLoading,
   } = useGetPrototypeSupportEmbeddingsQuery({modelName}, {staleTime: Infinity, retry: false})
+  const { data: summary, isLoading: summaryIsLoading } = useModelSummaryQuery({modelName}, {staleTime: Infinity, retry: false})
+  const modelType = summary?.modelSummary?.modelType
 
 
   const downloadData = (samples: SampleType[], runId: number, fileName: string) => {
@@ -107,7 +107,7 @@ function DashboardContent() {
     )
   }
 
-  if(uqVizIsLoading) {
+  if(uqVizIsLoading || summaryIsLoading) {
     return <div className="box"><p>Loading...</p></div>
   }
   else if(uqVizError) {
@@ -122,16 +122,16 @@ function DashboardContent() {
     //filter the samples depending on the selections the user made in the filters
     const filteredPlotDataForSamples = samples.map((sample,i) => ({
       sample,
-      processedClassProbabilities: processedClassesProbabilities[i],
+      sampleCondition: sampleConditions[i],
     })).filter(
-      ({sample, processedClassProbabilities}) => sampleMatchesFilters(filters, processedClassProbabilities)
+      ({sample, sampleCondition}) => sampleMatchesFilters(filters, sample, sampleCondition)
     ).map(
       //we want to run getPlotDataForSample here, once for each sample,
       //because it's used for each local plot and for the global plot
-      ({sample, processedClassProbabilities}) => getPlotDataForSample(sample,processedClassProbabilities,prototypeSupportEmbeddings)
+      ({sample, sampleCondition}) => getPlotDataForSample(sample,sampleCondition,prototypeSupportEmbeddings)
     )
     const filteredSamples = filteredPlotDataForSamples.map(d => d.sample)
-    const filteredProcessedAppClasses = filteredPlotDataForSamples.map(d => d.processedClassProbabilities)
+    const filteredSampleConditions = filteredPlotDataForSamples.map(d => d.sampleCondition)
     
 
     return (
@@ -152,7 +152,7 @@ function DashboardContent() {
               }
               placement="bottom"
             >
-              <Button id={styles.downloadButton} variant="secondary" onClick={() => downloadData(samples, runId, "equine_data.json")}>
+              <Button aria-label="Download all data as JSON file" id={styles.downloadButton} variant="secondary" onClick={() => downloadData(samples, runId, "equine_data.json")}>
                 <FontAwesomeIcon icon={faDownload}/>
               </Button>
             </OverlayTrigger>
@@ -163,8 +163,9 @@ function DashboardContent() {
           <ControlBar
             classConfidenceThreshold={classConfidenceThreshold}
             inDistributionThreshold={inDistributionThreshold}
+            modelType={modelType}
             changeClassConfidenceThreshold={(newThreshold: number) => {
-              setLocalStorageItem("classConfidenceThreshold", newThreshold)
+              setLocalStorageItem("confidenceThreshold", newThreshold)
               setClassConfidenceThreshold(newThreshold)
             }}
             changeInDistributionThreshold={(newThreshold: number) => {
@@ -175,26 +176,20 @@ function DashboardContent() {
         </div>
 
         <div className="box">
-          <h3>
-            Number of Samples in Each Label &nbsp;
-            <InfoTooltip placement="top" tooltipContent="This chart shows the breakdown of samples-per-label based on the above confidence thresholds."/>
-          </h3>
-          <SamplesBarChart
-            labels={labels}
-            processedClassesProbabilities={processedClassesProbabilities}
-            samples={samples}
-          />
+          <SamplesBarChart classCounts={classCounts} modelType={modelType}/>
         </div>
 
         <Filters
           classCounts={classCounts}
           filters={filters}
           labels={labels}
+          modelType={modelType}
           setFilters={setFilters}
           toggleFilter={toggleFilter}
         />
 
         <FilteredTable
+          classConfidenceThreshold={classConfidenceThreshold}
           downloadFilteredData={() => downloadData(
             filteredSamples,
             runId,
@@ -202,6 +197,7 @@ function DashboardContent() {
           )}
           plotDataForSamples={filteredPlotDataForSamples}
           inDistributionThreshold={inDistributionThreshold}
+          modelType={modelType}
         />
 
         <div className="box">
@@ -230,7 +226,7 @@ function DashboardContent() {
                 inputDataType={inputDataType}
                 method="umap"
                 modelName={modelName}
-                processedClassesProbabilities={filteredProcessedAppClasses}
+                sampleConditions={filteredSampleConditions}
                 prototypeSupportEmbeddings={{
                   getPrototypeSupportEmbeddings: mergedPrototypeSupportEmbeddings
                 }}
@@ -242,6 +238,7 @@ function DashboardContent() {
                   <ScatterUQ
                     {...props}
                     height={800}
+                    modelType={modelType}
                     thresholds={5}
                   />
                 )}

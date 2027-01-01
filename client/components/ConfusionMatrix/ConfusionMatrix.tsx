@@ -3,15 +3,10 @@
 import React, { useCallback, useMemo } from 'react'
 import { scaleLinear } from 'd3'
 
-import { useAppSelector } from '@/redux/reduxHooks'
-
-import ColoredLabel from "@/components/ColoredLabel/ColoredLabel"
 import InfoTooltip from "@/components/InfoTooltip/InfoTooltip"
 import Matrix from "@/components/Matrix/Matrix"
 
-import useGetColorFromLabel from '@/hooks/useGetColorFromLabel'
-
-import { COLORS, COLOR_BLIND_COLORS } from '@/utils/colors'
+import { COLORS } from '@/utils/colors'
 
 import "./confusionMatrix.scss"
 
@@ -28,9 +23,6 @@ const ConfusionMatrix = ({
   labels,
   num_test_examples,
 }: Props) => {
-  const colorBlindMode = useAppSelector(state => state.uiSettings.colorBlindMode)
-  const getColorFromLabel = useGetColorFromLabel()
-
   const columns = useMemo(() => {
     return labels.map((l,i) => ({ //make an array of column headings
       name: l,
@@ -67,14 +59,13 @@ const ConfusionMatrix = ({
     }
   }, [rows, columns])
 
-  const colors = colorBlindMode ? COLOR_BLIND_COLORS : COLORS
   const colorScales:{
     green: (value: number) => string,
     red: (value: number) => string,
   } = useMemo(() => ({
-    green: scaleLinear<string>().domain([0,0.001,1]).range(["#bbb", colors.LIGHT_GREEN, colors.MEDIUM_GREEN]),
-    red: scaleLinear<string>().domain([0,0.001,1]).range(["#eee", colors.LIGHT_PINK, colors.PINK]),
-  }), [colors])
+    green: scaleLinear<string>().domain([0,0.001,1]).range(["#bbb", COLORS.LIGHT_GREEN, COLORS.MEDIUM_GREEN]),
+    red: scaleLinear<string>().domain([0,0.001,1]).range(["#eee", COLORS.LIGHT_PINK, COLORS.PINK]),
+  }), [])
 
   const matrixData = useMemo(() => data.map((row, i) => {
     const colorFunction = (i: number, j: number, value: number) => {
@@ -119,11 +110,11 @@ const ConfusionMatrix = ({
 
       return (
         <span>
-          There {plural?"were":"was"} {value} data point{plural?"s":""} with label <ColoredLabel color={getColorFromLabel(labelTrue)} label={labelTrue}/> that the model {correctPrediction?"":"in"}correctly predicted to be <ColoredLabel color={getColorFromLabel(labelPredicted)} label={labelPredicted}/>. {postContent}
+          There {plural?"were":"was"} {value} data point{plural?"s":""} with label <b>{labelTrue}</b> that the model {correctPrediction?"":"in"}correctly predicted to be <b>{labelPredicted}</b>. {postContent}
         </span>
       )
     },
-    [getColorFromLabel, labels, matrixData]
+    [labels, matrixData]
   )
 
 

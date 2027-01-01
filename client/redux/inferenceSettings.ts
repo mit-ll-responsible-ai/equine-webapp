@@ -58,6 +58,13 @@ const inferenceSettingsSlice = createSlice({
   name: 'inferenceSettings',
   initialState: INITIAL_STATE,
   reducers: {
+    //clear the run if it comes from this model
+    clearRunOf: (state, action: PayloadAction<string>) => {
+      if(state.modelName === action.payload) {
+        state.runId = INITIAL_STATE.runId
+        state.samples = INITIAL_STATE.samples
+      }
+    },
     setInputDataType: (state, action: PayloadAction<InputDataType>) => {
       state.inputDataType = action.payload
     },
@@ -76,5 +83,5 @@ const inferenceSettingsSlice = createSlice({
   },
 })
 
-export const { setInputDataType, setModelName, setRunId, setSampleFileNames, setSamples } = inferenceSettingsSlice.actions
+export const { clearRunOf, setInputDataType, setModelName, setRunId, setSampleFileNames, setSamples } = inferenceSettingsSlice.actions
 export default inferenceSettingsSlice.reducer

@@ -15,6 +15,7 @@ import { showModal } from "@/redux/modal"
 import { useAppDispatch, useAppSelector } from "@/redux/reduxHooks"
 
 import { useProcessAndSetSamples } from "@/hooks/useProcessAndSetSamples"
+import useRefresh from "@/hooks/useRefresh"
 
 import { ROUTES } from "@/utils/routes"
 import uploadModelAndSampleFiles from "@/utils/uploadModelAndSampleFiles"
@@ -34,6 +35,7 @@ export default function SettingsForm() {
 
   const dispatch = useAppDispatch()
   const processAndSetSamples = useProcessAndSetSamples()
+  const refresh = useRefresh()
   const modelName = useAppSelector(state => state.inferenceSettings.modelName)
 
   const [uploadModelFile, setUploadModelFile] = useState<File | null>(null)
@@ -42,13 +44,12 @@ export default function SettingsForm() {
 
   const {mutate:runPipeline, isLoading: runPipelineIsLoading} = useMutation({
     mutationFn: async () => {
-      await uploadModelAndSampleFiles( //first upload the model and sample files
-        modelSelection===CUSTOM_MODEL_VALUE ? uploadModelFile : null,
-        sampleFiles
-      )
+      const newModelFile = modelSelection===CUSTOM_MODEL_VALUE ? uploadModelFile : null
+      await uploadModelAndSampleFiles(newModelFile, sampleFiles) //first upload the model and sample files
+      refresh(newModelFile?.name)
 
       /* Run pipeline */
-      const runPipelineModelName = (uploadModelFile!==null) && (modelSelection===CUSTOM_MODEL_VALUE) ? uploadModelFile.name : modelSelection
+      const runPipelineModelName = newModelFile?.name || modelSelection
       const data = await graphqlMultipartFormFetcher<RunInferenceMutation, RunInferenceMutationVariables>(
         RunInferenceDocument, 
         { 

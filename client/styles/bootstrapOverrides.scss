@@ -7,3 +7,17 @@
 .popover {
   max-width: none;
 }
+
+/* TEXT IN DARK MODE */
+.dark {
+  --bs-link-color-rgb: 110, 168, 254;
+  --bs-link-hover-color-rgb: 139, 185, 254;
+
+  .form-text {
+    color: inherit;
+  }
+
+  .btn-outline-primary, .btn-outline-secondary {
+    --bs-btn-color: white;
+  }
+}

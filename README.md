@@ -6,7 +6,7 @@
 
 ![TypeScript](https://badgen.net/badge/-/TypeScript/blue?icon=typescript&label)
 <p align="center">
-  This is a web application utilizing EQUINE for neural network uncertainty quantification through a visual user interface. The webapp allows you to upload your own model and data, and let the server retrain the model with EQUINE. The visualization dashboard also allows you to analyze your samples and view uncertainty quantification visualizations to explain model uncertainty.
+  This is a web application utilizing EQUINE for neural network uncertainty quantification through a visual user interface. The webapp lets you upload your own data and train a new EQUINE model on it, or upload an EQUINE model that you already trained. The visualization dashboard also allows you to analyze your samples and view uncertainty quantification visualizations to explain model uncertainty.
 </p>
 
 <p align="center">
@@ -30,10 +30,43 @@ Our data and analysis script can be found in this release: https://github.com/mi
 
 You can install and run the equine-webapp as a command in your terminal with python. These commands create a new conda environment, activate the environment, install [equine-webapp from PyPI](https://pypi.org/project/equine-webapp/), and start the equine-webapp which will be available at `localhost:8080`.
 ```
-conda create --name my-environment-name python=3.10
+conda create --name my-environment-name python=3.12
 conda activate my-environment-name
 pip install equine-webapp
 equine-webapp
+```
+
+## Model files
+
+The server reads the model files that EQUINE 0.2 and later save. It keeps them in the folder that this command prints:
+```
+python -c "from equine_webapp.utils import SERVER_CONFIG; print(SERVER_CONFIG.MODEL_FOLDER_PATH)"
+```
+
+### Converting models from EQUINE 0.1
+
+A model file saved by EQUINE 0.1 must be converted once. Every model that an earlier equine-webapp trained is such a file. The conversion runs code from the old file, so convert only files you trust.
+
+Only EQUINE 0.2 converts these files, and it needs torch 2.15 or earlier, because torch 2.16 no longer reads `.jit` files. Make an environment for it:
+```
+conda create --name convert-equine-models python=3.12
+conda activate convert-equine-models
+pip install equine-webapp "equine<0.3" "torch<2.16"
+```
+
+The command below converts `model.eq` in place when its `.jit` file was a `torch.nn.Sequential` of linear layers with a ReLU between each two. `sizes` holds the number of input features, the width of each hidden layer and the number of outputs:
+```
+python -m equine.upgrade model.eq --import equine_webapp.architectures \
+    --recipe '{"builder": "webapp.sequential_mlp", "kwargs": {"sizes": [4, 16, 16, 8]}}'
+```
+
+Add `-o new_model.eq` to keep the old file. The converted file works with every torch release that equine-webapp supports. For a `.jit` file with other layers, register its architecture as shown in the next section and give the name of your module to `--import`.
+
+### Models with your own architecture
+
+A model file names the architecture of its embedding model, and the server must know that name. EQUINE's own architectures are known. For your own, put the class and its `@equine.embedding_architecture("my_name")` decorator in a module, for example `my_architectures.py`, and start the server from the folder that holds the module:
+```
+python -c "import my_architectures, equine_webapp; equine_webapp.main()"
 ```
 
 ## Reproducing demo site
@@ -63,7 +96,7 @@ npm run build
 4. Install the package locally from the root of the repo and run it
 ```
 ../
-conda create --name equine-webapp python=3.10
+conda create --name equine-webapp python=3.12
 conda activate equine-webapp
 pip install -e .
 equine-webapp
@@ -91,7 +124,7 @@ npm run test
 
 Create a new Anaconda environment, activate it, install the requirements, and start the dev server
 ```
-conda create --name equine-webapp python=3.10
+conda create --name equine-webapp python=3.12
 conda activate equine-webapp
 pip install -r requirements.txt
 python start_dev_server.py

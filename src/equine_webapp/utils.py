@@ -2,14 +2,17 @@
 # SPDX-License-Identifier: MIT
 
 import os
-import sys
+import pickle
+import uuid
 
+import pandas as pd
 import torch
 from torch.utils.data import TensorDataset
 import equine as eq
 from pathlib import Path
 from typing import Optional
 
+import equine_webapp.architectures # registers the architectures that model files name
 from equine_webapp.model_manager import model_manager
 
 class Config:
@@ -27,8 +30,10 @@ class Config:
             
         self.MODEL_FOLDER_PATH = os.path.join(self.OUTPUT_FOLDER, "models/") #pylint: disable=no-member
         self.UPLOAD_FOLDER_PATH = os.path.join(self.OUTPUT_FOLDER, "uploads/") #pylint: disable=no-member
+        self.RUN_FOLDER_PATH = os.path.join(self.OUTPUT_FOLDER, "runs/") #pylint: disable=no-member
         Path(self.MODEL_FOLDER_PATH).mkdir(parents=True, exist_ok=True)
         Path(self.UPLOAD_FOLDER_PATH).mkdir(parents=True, exist_ok=True)
+        Path(self.RUN_FOLDER_PATH).mkdir(parents=True, exist_ok=True)
 
 SERVER_CONFIG = Config()
 
@@ -38,51 +43,88 @@ class SampleDataset:
         self.filenames = filenames
         self.column_headers = column_headers
 
+# The classes besides tensors that torch.load accepts, in data files and in the data of a run
+torch.serialization.add_safe_globals([SampleDataset, TensorDataset])
+
 
 def combine_data_files(filename_list, is_train=False):
+    if len(filename_list) == 0:
+        raise ValueError("There are no data files. Select at least one.")
+
     dataset_list = []
     dataset_filenames = []
     column_headers = []
 
     for filename in filename_list:
-        file_path = os.path.join(os.getcwd(), SERVER_CONFIG.UPLOAD_FOLDER_PATH, filename)
+        file_path = get_file_path(SERVER_CONFIG.UPLOAD_FOLDER_PATH, filename)
         if not os.path.isfile(file_path):
-            raise ValueError(f"Data File '{file_path}' not found")
+            raise ValueError(f"Data file '{filename}' is not on the server. Upload it again.")
         
         file_ext = os.path.splitext(filename)[1]
         if file_ext == ".csv":
-            dataframe = pd.read_csv(file_path)
+            try:
+                dataframe = pd.read_csv(file_path)
+            except ValueError as error:
+                raise ValueError(f"Data file '{filename}' is not a readable .csv file: {error}") from error
+            if len(dataframe) == 0:
+                raise ValueError(f"Data file '{filename}' has no rows below its headings. Add one row for each example.")
+            text_columns = [str(name) for name in dataframe if not pd.api.types.is_numeric_dtype(dataframe[name])]
+            if text_columns:
+                raise ValueError(f"Data file '{filename}' has columns that are not numbers: {', '.join(text_columns)}. Remove them or replace their values with numbers.")
+
             if is_train:
-                data_labels = dataframe["labels"].to_numpy()
-                dataframe = dataframe.drop(["labels"], axis=1)
-                torch_labels = torch.from_numpy(data_labels)
-            
-            data_array = dataframe.to_numpy()
-            torch_data = torch.from_numpy(data_array)
+                label_columns = [name for name in ("label", "labels") if name in dataframe]
+                if len(label_columns) != 1:
+                    problem = "has both a 'label' and a 'labels' column" if label_columns else "has no 'label' column"
+                    raise ValueError(f"Data file '{filename}' {problem}. Put the class of each row, as a whole number, in one column with the heading 'label'.")
+                torch_labels = torch.from_numpy(dataframe.pop(label_columns[0]).to_numpy())
+
+            torch_data = torch.from_numpy(dataframe.to_numpy(dtype=float))
             if is_train:
                 tensor_dataset = TensorDataset(torch_data, torch_labels)
             else:
                 tensor_dataset = TensorDataset(torch_data)
 
-            column_headers = dataframe.columns
-            
+            column_headers = list(dataframe.columns)
+
         elif file_ext == ".pt":
-            data = torch.load(file_path)
+            try:
+                data = torch.load(file_path, map_location="cpu", weights_only=True)
+            except (pickle.UnpicklingError, RuntimeError, OSError, EOFError) as error:
+                raise ValueError(f"Data file '{filename}' holds more than tensors, or is not a complete file from torch.save. Save your data again as a Tensor or TensorDataset.") from error
             if isinstance(data, TensorDataset):
-                tensor_dataset = data
+                tensors = data.tensors
             elif isinstance(data, torch.Tensor): # this is a Tensor
-                tensor_dataset = TensorDataset(data) # convert this to a TensorDataset
+                tensors = (data,)
             else:
-                raise ValueError(f"We do not support data type {type(data)}. Please package your data as a Tensor or TensorDataset")
+                raise ValueError(f"Data file '{filename}' has unsupported data type {type(data).__name__}. Please package your data as a Tensor or TensorDataset")
+
+            if is_train and len(tensors) < 2:
+                raise ValueError(f"Data file '{filename}' has no labels. Save a TensorDataset that holds the inputs and their labels.")
+            if any(tensor.layout != torch.strided or tensor.is_meta for tensor in tensors):
+                raise ValueError(f"Data file '{filename}' has a sparse or meta tensor. Save your data again as dense tensors.")
+            if tensors[0].dim() < 2:
+                raise ValueError(f"Data file '{filename}' has shape {tuple(tensors[0].shape)}. Save one row of features for each example.")
+            tensor_dataset = TensorDataset(*tensors)
         else:
-            raise ValueError(f"Given file '{filename} has unsupported file type '{file_ext}'")
+            raise ValueError(f"Data file '{filename}' has unsupported file type '{file_ext}'. Upload .csv or .pt files.")
+
+        if len(tensor_dataset.tensors[0]) == 0:
+            raise ValueError(f"Data file '{filename}' has no examples. Add at least one.")
+        if 0 in tensor_dataset.tensors[0].shape[1:]:
+            raise ValueError(f"Data file '{filename}' has no features. Add at least one column of numbers besides the labels.")
+        if not tensor_dataset.tensors[0].isfinite().all():
+            raise ValueError(f"Data file '{filename}' has missing or infinite values. Fill them in or remove their rows.")
         dataset_filenames += [filename]*len(tensor_dataset.tensors[0])
         dataset_list.append(tensor_dataset)
 
+    shapes = [tuple(data.tensors[0].shape[1:]) for data in dataset_list]
+    if len(set(shapes)) > 1:
+        raise ValueError(f"The examples in the data files have different shapes: {', '.join(f'{shape} in {name!r}' for name, shape in zip(filename_list, shapes))}. Upload files with the same features.")
     dataset = torch.concat([data.tensors[0] for data in dataset_list], dim=0)
     
     if is_train:
-        dataset_labels = torch.concat([data[1] for data in dataset_list], dim=0)
+        dataset_labels = torch.concat([data.tensors[1] for data in dataset_list], dim=0)
         tensor_dataset = TensorDataset(dataset, dataset_labels) #TODO Typechecking?
     else:
         tensor_dataset = TensorDataset(dataset) #TODO Typechecking?
@@ -97,23 +139,16 @@ def get_support_example_from_data_index(model_name, data_index):
     data_index = int(data_index)
     assert data_index >= 0
     
-    model_path = get_model_path(model_name)
-    model = model_manager.get_model(
-        model_path,
-        eq.load_equine_model
-    )
+    model = load_model(model_name)
     support = model.get_support()
     feature_names = model.get_feature_names()
 
-    num_classes = len(support)
-    num_support_per_class = support[0].shape[0]
-    assert num_classes*num_support_per_class > data_index
+    # data_index counts the support examples of all the classes, in the order of the classes
+    support_examples = [example for examples in support.values() for example in examples]
+    assert len(support_examples) > data_index
 
-    support_idx = data_index % num_support_per_class
-    class_idx = int(data_index / num_support_per_class)
-
-    # inverse transform support[class_idx][support_idx] if necessary here
-    return support[class_idx][support_idx], support, feature_names
+    # inverse transform support_examples[data_index] if necessary here
+    return support_examples[data_index], support, feature_names
 
 def get_sample_from_data_index(run_id, data_index, model_name:Optional[str]=None):
     data_index = int(data_index)
@@ -121,38 +156,63 @@ def get_sample_from_data_index(run_id, data_index, model_name:Optional[str]=None
 
     feature_names = None
     if model_name is not None:
-        model_path = get_model_path(model_name)
-        model = model_manager.get_model(
-            model_path,
-            eq.load_equine_model
-        )
-        feature_names = model.get_feature_names()
+        feature_names = load_model(model_name).get_feature_names()
 
-    run_id = int(run_id)
-    sample_dataset = torch.load(os.path.join(SERVER_CONFIG.UPLOAD_FOLDER_PATH, f"{run_id}_run_data.pt"))
+    run_path = get_run_path(run_id)
+    if not os.path.isfile(run_path):
+        raise ValueError(f"The data of run {run_id} is not on the server. Analyze the data files again.")
+    sample_dataset = torch.load(run_path, weights_only=True)
     assert len(sample_dataset.dataset) > data_index
     
     return sample_dataset.dataset[data_index][0], sample_dataset, feature_names
 
+def load_model(model_name:str):
+    model_path = get_model_path(model_name)
+    try:
+        return model_manager.get_model(model_path, eq.load_equine_model)
+    except eq.LegacyFormatError as error:
+        raise ValueError(
+            f"Model file '{model_name}' was saved by EQUINE 0.1 and must be converted once. "
+            "Run python -m equine.upgrade on it as shown in "
+            "https://github.com/mit-ll-responsible-ai/equine-webapp#converting-models-from-equine-01, "
+            "then upload the converted file. Convert only files you trust."
+        ) from error
+    except ValueError as error:
+        raise ValueError(str(error).replace(model_path, model_name)) from error
+
 def get_model_path(model_name:str):
-    model_file = model_name if SERVER_CONFIG.MODEL_EXT in model_name else model_name + SERVER_CONFIG.MODEL_EXT
-    # we want to allow files from where the user is running equine-webapp (i.e. os.getcwd())
-    # and where equine-webapp is stored as a package (i.e. sys.prefix)
-    model_path = sanitize_path(os.path.join(SERVER_CONFIG.MODEL_FOLDER_PATH, model_file), [os.getcwd(), sys.prefix])
+    model_file = model_name if model_name.endswith(SERVER_CONFIG.MODEL_EXT) else model_name + SERVER_CONFIG.MODEL_EXT
+    model_path = get_file_path(SERVER_CONFIG.MODEL_FOLDER_PATH, model_file)
     if not os.path.isfile(model_path):
-        raise ValueError(f"Model File '{model_path}' not found")
+        raise ValueError(f"Model file '{model_file}' is not on the server. Upload it or train a new model.")
     return model_path
 
-def sanitize_path(file_path, allowed_bases):
-    fullpath = os.path.normpath(file_path)
-    for base_path in allowed_bases:
-        if fullpath.startswith(base_path):
-            return fullpath
-    raise Exception("Path not allowed")
+def get_run_path(run_id):
+    return os.path.join(SERVER_CONFIG.RUN_FOLDER_PATH, f"{int(run_id)}_run_data.pt")
 
-def use_label_names(model, num_labels:int):
+def get_file_path(folder:str, filename:str):
+    """Get the path of a file directly inside a folder. A name that leads anywhere else is refused."""
+    if filename in ("", ".", "..") or "\\" in filename or "\0" in filename or os.path.basename(filename) != filename:
+        raise ValueError(f"'{filename}' is not a file name. Use a name without slashes or null characters.")
+    if len(filename.encode()) > 255:
+        raise ValueError(f"The name '{filename[:20]}...' takes {len(filename.encode())} bytes, and a file name holds at most 255. Use a shorter name.")
+    return os.path.join(folder, filename)
+
+def save_upload(file, folder:str):
+    """Save an uploaded file under its name, replacing a file of that name once the upload is complete."""
+    path = get_file_path(folder, file.filename)
+    partial_path = os.path.join(folder, f".{uuid.uuid4().hex}.upload")
+    try:
+        file.save(partial_path)
+        os.replace(partial_path, path)
+    finally:
+        Path(partial_path).unlink(missing_ok=True)
+
+def get_class_names(model):
+    """Get the name of each class of a model by its label, in the order of the columns of its predictions."""
+    labels = range(model.num_outputs) if isinstance(model, eq.EquineGP) else model.get_support().keys()
     label_names = model.get_label_names()
-    if label_names is not None and len(label_names) != num_labels:
-        print(f"The number of label names ({len(label_names)}) does not match the number of classes ({num_labels}) in the predictions. The server will ignore the label names.")
-        return None
-    return label_names
+    if label_names is not None and len(label_names) != len(labels):
+        print(f"The number of label names ({len(label_names)}) does not match the number of classes ({len(labels)}) of the model. The server will ignore the label names.")
+        label_names = None
+    return dict(zip(labels, label_names if label_names is not None else map(str, labels)))

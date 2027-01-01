@@ -31,13 +31,14 @@ const TrainingSuccess = ({
   trainAnother,
 }: Props) => {
   const modelNameWithExtension = modelName + ".eq"
+  const modelQuery = new URLSearchParams({modelName: modelNameWithExtension})
 
   const dispatch = useAppDispatch()
   const serverUrl = useAppSelector(state => state.uiSettings.serverUrl)
 
   const downloadModel = () => {
     downloadUrlAsFile(
-      `${serverUrl}${ROUTES.API_DOWNLOAD_MODEL}/${modelNameWithExtension}`,
+      `${serverUrl}${ROUTES.API_DOWNLOAD_MODEL}/${encodeURIComponent(modelNameWithExtension)}`,
       `${modelNameWithExtension}`,
     ).catch(err => {
       dispatch(
@@ -56,9 +57,9 @@ const TrainingSuccess = ({
         <div>
           <h3><pre style={{marginTop: "1rem"}}>{modelNameWithExtension}</pre> Trained Successfully!</h3>
           <br/><br/>
-          <Link href={`${ROUTES.LANDING}?modelName=${modelNameWithExtension}`}><Button variant="primary">Analyze files with this Model <FontAwesomeIcon icon={faHome}/></Button></Link>
+          <Link href={`${ROUTES.LANDING}?${modelQuery}`}><Button variant="primary">Analyze files with this Model <FontAwesomeIcon icon={faHome}/></Button></Link>
           <br/><br/>
-          <Link href={`${ROUTES.MODEL_SUMMARY_PAGE}/${modelNameWithExtension}`}><Button variant="primary">See Model Summary <FontAwesomeIcon icon={faNewspaper}/></Button></Link>
+          <Link href={`${ROUTES.MODEL_SUMMARY_PAGE}?${modelQuery}`}><Button variant="primary">See Model Summary <FontAwesomeIcon icon={faNewspaper}/></Button></Link>
           <br/><br/>
           <Button variant="primary" onClick={e => downloadModel()}>
             Download Model <FontAwesomeIcon icon={faDownload}/>

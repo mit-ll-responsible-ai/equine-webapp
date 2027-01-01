@@ -3,6 +3,12 @@
 @use "../utils/variables" as *;
 
 #app {
+  --box-background: white;
+  --likeliest-class: #3972da;
+  --other-class: #949494;
+  --runner-up-class: #006b3a;
+  --sample: #7f3f98;
+
   height: 100vh;
   overflow-y: auto;
   width: 100vw;
@@ -33,6 +39,11 @@
   }
 }
 #app.dark {
+  --box-background: #{$box-dark-color};
+  --likeliest-class: #7dccf8;
+  --runner-up-class: #3aa648;
+  --sample: #c06ad9;
+
   color: white;
   background-color: #222;
 }
@@ -41,10 +52,7 @@
   margin: 0.5rem;
   padding: 1rem;
   box-shadow: 0 0 10px rgba(0,0,0,0.2);
-  background: white;
-}
-.dark .box {
-  background: $box-dark-color;
+  background: var(--box-background);
 }
 
 .svg-inline--fa {

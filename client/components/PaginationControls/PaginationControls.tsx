@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
+import { useEffect, useState } from 'react'
 import Button from 'react-bootstrap/Button'
 import Form from 'react-bootstrap/Form'
 
@@ -14,6 +15,10 @@ type Props = {
 }
 
 export function PaginationControls({numRows,table}: Props) {
+  const page = table.getState().pagination.pageIndex + 1
+  const [pageText, setPageText] = useState<string>("1") //the text of the page number box, empty while the user replaces it
+  useEffect(() => setPageText(page.toString()), [page])
+
   return (
     <div id={styles["pagination-container"]}>
       <div id={styles["pagination-buttons"]}>
@@ -50,25 +55,30 @@ export function PaginationControls({numRows,table}: Props) {
       <span>
         Page{' '}
         <strong>
-          {table.getState().pagination.pageIndex + 1} of {table.getPageCount()}
+          {page} of {table.getPageCount()}
         </strong>
       </span>
       
       <span>
         Go to page
         <Form.Control
+          aria-label="Page number"
           type="number"
-          defaultValue={table.getState().pagination.pageIndex + 1}
+          value={pageText}
           min={1}
           max={table.getPageCount()}
+          onBlur={() => setPageText(page.toString())}
           onChange={(e) => {
-            const page = e.target.value ? Number(e.target.value) - 1 : 0;
-            table.setPageIndex(page);
+            if(e.target.value === "") return setPageText("")
+            const newPage = Math.max(1, Math.min(table.getPageCount(), parseInt(e.target.value)))
+            setPageText(newPage.toString())
+            table.setPageIndex(newPage - 1)
           }}
         />
       </span>
       
       <Form.Select
+        aria-label="Samples per page"
         value={table.getState().pagination.pageSize}
         onChange={(e) => table.setPageSize(Number(e.target.value))}
       >

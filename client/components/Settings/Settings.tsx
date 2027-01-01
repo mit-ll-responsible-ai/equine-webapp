@@ -6,16 +6,14 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   faLink,
   faMoon,
-  faPalette,
 } from '@fortawesome/free-solid-svg-icons'
 import { Container, Form } from "react-bootstrap";
 
 import { useAppDispatch, useAppSelector } from "@/redux/reduxHooks";
-import { setServerUrl, setColorBlindMode, setDarkMode } from "@/redux/uiSettings";
+import { setServerUrl, setDarkMode } from "@/redux/uiSettings";
 
 
 export default function Settings() {
-  const colorBlindMode = useAppSelector(state => state.uiSettings.colorBlindMode)
   const darkMode = useAppSelector(state => state.uiSettings.darkMode)
   const serverUrl = useAppSelector(state => state.uiSettings.serverUrl)
 
@@ -40,18 +38,6 @@ export default function Settings() {
 
           <br/>
           
-          <Form.Group>
-            <Form.Check 
-              checked={colorBlindMode}
-              id="color-blind-mode-switch"
-              label={<>Color Blind Mode <FontAwesomeIcon icon={faPalette}/></>}
-              onChange={() => dispatch(setColorBlindMode(!colorBlindMode))}
-              type="switch"
-            />
-          </Form.Group>
-
-          <br/>
-
           <Form.Group>
             <Form.Check 
               checked={darkMode}
