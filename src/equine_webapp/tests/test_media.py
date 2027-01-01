@@ -300,8 +300,8 @@ def test_the_frames_of_a_video_lie_at_equal_distances():
 
     for kind, count in (("mp4", 20), ("avi", 20), ("mp4", 3)):
         frames = media.read_video(io.BytesIO(make_video(0, count, kind)), Uncut(), [8])
-        expected = np.linspace(0, count - 1, 8).round() * 10 + 20
-        np.testing.assert_allclose(frames.float().mean((1, 2, 3)), expected, atol=2)
+        numbers = ((frames.float().mean((1, 2, 3)) - 20) / 10).round() # a file keeps the brightness only roughly
+        assert numbers.tolist() == np.linspace(0, count - 1, 8).round().tolist()
 
 
 def test_a_photo_is_read_upright():
