@@ -12,8 +12,11 @@ import equine as eq
 from pathlib import Path
 from typing import Optional
 
-import equine_webapp.architectures # registers the architectures that model files name
+from equine_webapp.architectures import TransformersEncoder # the module registers the architectures that model files name
+from equine_webapp.media import list_media, read_media
 from equine_webapp.model_manager import model_manager
+
+MAX_RUN_BYTES = 20 * 2**30 # of the data of all runs together
 
 class Config:
     MODEL_EXT: str = ".eq"
@@ -29,19 +32,22 @@ class Config:
             self.OUTPUT_FOLDER = os.path.join(dir_path, "webapp-output")
             
         self.MODEL_FOLDER_PATH = os.path.join(self.OUTPUT_FOLDER, "models/") #pylint: disable=no-member
+        self.ENCODER_FOLDER_PATH = os.path.join(self.OUTPUT_FOLDER, "encoders/") #pylint: disable=no-member
         self.UPLOAD_FOLDER_PATH = os.path.join(self.OUTPUT_FOLDER, "uploads/") #pylint: disable=no-member
         self.RUN_FOLDER_PATH = os.path.join(self.OUTPUT_FOLDER, "runs/") #pylint: disable=no-member
         Path(self.MODEL_FOLDER_PATH).mkdir(parents=True, exist_ok=True)
+        Path(self.ENCODER_FOLDER_PATH).mkdir(parents=True, exist_ok=True)
         Path(self.UPLOAD_FOLDER_PATH).mkdir(parents=True, exist_ok=True)
         Path(self.RUN_FOLDER_PATH).mkdir(parents=True, exist_ok=True)
 
 SERVER_CONFIG = Config()
 
 class SampleDataset:
-    def __init__(self, tensor_dataset, filenames, column_headers):
+    def __init__(self, tensor_dataset, filenames, column_headers, sampling_rate=None):
         self.dataset = tensor_dataset
         self.filenames = filenames
         self.column_headers = column_headers
+        self.sampling_rate = sampling_rate # of recordings, None for other data
 
 # The classes besides tensors that torch.load accepts, in data files and in the data of a run
 torch.serialization.add_safe_globals([SampleDataset, TensorDataset])
@@ -56,10 +62,7 @@ def combine_data_files(filename_list, is_train=False):
     column_headers = []
 
     for filename in filename_list:
-        file_path = get_file_path(SERVER_CONFIG.UPLOAD_FOLDER_PATH, filename)
-        if not os.path.isfile(file_path):
-            raise ValueError(f"Data file '{filename}' is not on the server. Upload it again.")
-        
+        file_path = get_upload_path(filename)
         file_ext = os.path.splitext(filename)[1]
         if file_ext == ".csv":
             try:
@@ -135,6 +138,45 @@ def combine_data_files(filename_list, is_train=False):
     return SampleDataset(tensor_dataset, dataset_filenames, column_headers)
 
 
+def get_upload_path(filename):
+    path = get_file_path(SERVER_CONFIG.UPLOAD_FOLDER_PATH, filename)
+    if not os.path.isfile(path):
+        raise ValueError(f"Data file '{filename}' is not on the server. Upload it again.")
+    return path
+
+
+def read_samples(filenames, model):
+    """Read uploaded data files as a model expects its inputs."""
+    network = model.embedding_model
+    if not isinstance(network, TransformersEncoder):
+        samples = combine_data_files(filenames)
+        # transform the samples if necessary here
+        X = samples.dataset.tensors[0]
+        return samples, X.to(next(network.parameters()).dtype)
+    if len(filenames) == 0:
+        raise ValueError("There are no data files. Select at least one.")
+    found, _ = list_media([(get_upload_path(name), name) for name in filenames], network.modality)
+    inputs = read_media(found, network.modality, network.get_reader(), network.shape)
+    return SampleDataset(TensorDataset(inputs), [name for _, _, name in found], [], get_sampling_rate(model)), inputs
+
+
+def get_sampling_rate(model):
+    """Get the samples per second of the recordings that a model reads, None for a model that reads other data."""
+    return getattr(model.embedding_model, "processor", {}).get("sampling_rate")
+
+
+def save_run(run_id, samples):
+    """Save the data of a run, and remove that of the oldest runs beyond MAX_RUN_BYTES."""
+    path = get_run_path(run_id)
+    torch.save(samples, path)
+    runs = sorted(Path(SERVER_CONFIG.RUN_FOLDER_PATH).glob("*_run_data.pt"), key=lambda run: run.stat().st_mtime, reverse=True)
+    size = 0
+    for run in runs:
+        size += run.stat().st_size
+        if size > MAX_RUN_BYTES and run != Path(path):
+            run.unlink()
+
+
 def get_support_example_from_data_index(model_name, data_index):
     data_index = int(data_index)
     assert data_index >= 0
@@ -169,7 +211,7 @@ def get_sample_from_data_index(run_id, data_index, model_name:Optional[str]=None
 def load_model(model_name:str):
     model_path = get_model_path(model_name)
     try:
-        return model_manager.get_model(model_path, eq.load_equine_model)
+        return model_manager.get_model(model_path, open_model)
     except eq.LegacyFormatError as error:
         raise ValueError(
             f"Model file '{model_name}' was saved by EQUINE 0.1 and must be converted once. "
@@ -179,6 +221,12 @@ def load_model(model_name:str):
         ) from error
     except ValueError as error:
         raise ValueError(str(error).replace(model_path, model_name)) from error
+
+def open_model(path):
+    model = eq.load_equine_model(path)
+    if isinstance(model.embedding_model, TransformersEncoder):
+        model.embedding_model.known = {} # an encoder takes long, and the pages ask for the same examples again
+    return model
 
 def get_model_path(model_name:str):
     model_file = model_name if model_name.endswith(SERVER_CONFIG.MODEL_EXT) else model_name + SERVER_CONFIG.MODEL_EXT

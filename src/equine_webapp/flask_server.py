@@ -4,6 +4,7 @@
 import os
 import io
 import json
+import wave
 
 from flask import Flask, request, jsonify, send_file, send_from_directory
 from flask_cors import CORS
@@ -13,8 +14,9 @@ from ariadne import combine_multipart_data, graphql_sync
 import torch
 from torchvision.transforms import ToPILImage
 
+from equine_webapp.architectures import cut_padding
 from equine_webapp.training_processes import end_on_ctrl_c
-from equine_webapp.utils import SERVER_CONFIG, get_support_example_from_data_index, get_sample_from_data_index
+from equine_webapp.utils import SERVER_CONFIG, get_sampling_rate, get_support_example_from_data_index, get_sample_from_data_index, load_model
 from equine_webapp.graphql.graphql_config import schema
 
 # Flask App Setup ################################
@@ -75,12 +77,34 @@ def handle_render_support_image(model_name, data_index):
     return send_img_tensor_as_file(support_example, f"{model_name}_{data_index}")
 
 def send_img_tensor_as_file(img_tensor, filename):
+    if img_tensor.dim() == 4: # the frames of a video: the one in the middle unless the request names one
+        img_tensor = img_tensor[request.args.get("frame", len(img_tensor) // 2, type=int)]
     img = ToPILImage()(img_tensor.to(torch.uint8))
     img_buf = io.BytesIO()
     img.save(img_buf, format="png")
     img_buf.seek(0)
 
     return send_file(img_buf, download_name=f"{filename}.png")
+
+@app.route("/api/render-sound/inference/<run_id>/<data_index>", methods=["GET"])
+def handle_render_inference_sound(run_id, data_index):
+    samples, run, _ = get_sample_from_data_index(run_id, data_index)
+    return send_samples_as_file(samples, run.sampling_rate, f"{run_id}_{data_index}")
+
+@app.route("/api/render-sound/support/<model_name>/<data_index>", methods=["GET"])
+def handle_render_support_sound(model_name, data_index):
+    samples, _, _ = get_support_example_from_data_index(model_name, data_index)
+    return send_samples_as_file(samples, get_sampling_rate(load_model(model_name)), f"{model_name}_{data_index}")
+
+def send_samples_as_file(samples, sampling_rate, filename):
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(sampling_rate)
+        file.writeframes(cut_padding(samples).numpy().astype("<i2").tobytes())
+    buffer.seek(0)
+    return send_file(buffer, download_name=f"{filename}.wav", mimetype="audio/wav")
 
 @app.route("/api/models/<model_name>", methods=["GET"])
 def handle_send_model(model_name):
