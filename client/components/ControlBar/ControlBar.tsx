@@ -1,15 +1,12 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
 import React, { useCallback, useEffect, useState } from "react"
-import OverlayTrigger from 'react-bootstrap/OverlayTrigger'
-import Tooltip from 'react-bootstrap/Tooltip'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faQuestionCircle } from '@fortawesome/free-solid-svg-icons'
 
 import { useAppDispatch, useAppSelector } from "@/redux/reduxHooks"
 import { toggleOodColorMode } from "@/redux/uiSettings"
 
-import { DEFAULT_CONFIDENCE_FLOOR } from "@/utils/labelColors"
+import InfoTooltip from "@/components/InfoTooltip/InfoTooltip"
+import getOutlierScoreText from "@/utils/getOutlierScoreText"
 
 import styles from "./ControlBar.module.scss"
 
@@ -17,7 +14,9 @@ interface Props {
   changeClassConfidenceThreshold: (n: number) => void,
   changeInDistributionThreshold: (n: number) => void,
   classConfidenceThreshold: number,
+  disabled?: boolean, //whether the sliders are fixed
   inDistributionThreshold: number,
+  modelType?: string,
 }
 
 const ControlBar = (props: Props) => {
@@ -25,7 +24,9 @@ const ControlBar = (props: Props) => {
     changeClassConfidenceThreshold,
     changeInDistributionThreshold,
     classConfidenceThreshold: initialClassConfidenceThreshold,
+    disabled,
     inDistributionThreshold: initialInDistributionThreshold,
+    modelType,
   } = props
 
   const dispatch = useAppDispatch()
@@ -54,24 +55,24 @@ const ControlBar = (props: Props) => {
         <div>
           <b>
             Outlier Tolerance: &nbsp;
-            <OverlayTrigger
-              overlay={
-                <Tooltip id="inDistributionThresholdTooltip">
-                   <p>Screen out predictions for data that the model may not have seen before.</p>
-                   <p>Moves to &quot;out of distribution&quot; (OOD) those examples that are farther from the mean of the predicted class than {Math.min(inDistributionThreshold, 99)}% of the training data. 
-                   A high tolerance lets the model make its best guess from its known classes; a low tolerance filters out more outliers to OOD.</p>
-                </Tooltip>
-              }
+            <InfoTooltip
               placement="bottom"
-            >
-              <FontAwesomeIcon icon={faQuestionCircle}/>
-            </OverlayTrigger>
+              tooltipContent={
+                <>
+                  <p>Screen out predictions for data that the model may not have seen before.</p>
+                  <p>{getOutlierScoreText(modelType)}</p>
+                  <p>{inDistributionThreshold===100 ? "At a tolerance of 100%, no sample is moved" : `Samples with a score of ${inDistributionThreshold}% or more are moved`} to &quot;out of distribution&quot; (OOD).
+                  A high tolerance lets the model make its best guess from its known classes; a low tolerance filters out more outliers to OOD.</p>
+                </>
+              }
+            />
           </b>
           <span>
             <input
-              aria-label="inDistributionThresholdInput"
+              aria-label="Outlier Tolerance"
+              disabled={disabled}
               max="100"
-              min={DEFAULT_CONFIDENCE_FLOOR}
+              min={0}
               onChange={e => setInDistributionThreshold(parseInt(e.target.value))}
               step={1}
               type="range"
@@ -96,20 +97,15 @@ const ControlBar = (props: Props) => {
         <div>
           <b>
             Class Confidence Threshold: &nbsp;
-            <OverlayTrigger
-              overlay={
-                <Tooltip id="classConfidenceThresholdTooltip">
-                 &quot;I want the model to be at least {classConfidenceThreshold}% confident that the label is correct.&quot;
-                </Tooltip>
-              }
+            <InfoTooltip
               placement="bottom"
-            >
-              <FontAwesomeIcon icon={faQuestionCircle}/>
-            </OverlayTrigger>
+              tooltipContent={`"I want the model to be at least ${classConfidenceThreshold}% confident that the label is correct."`}
+            />
           </b>
           <span>
             <input
-              aria-label="classConfidenceThresholdInput"
+              aria-label="Class Confidence Threshold"
+              disabled={disabled}
               max="99"
               min={0}
               onChange={e => setClassConfidenceThreshold(parseInt(e.target.value))}

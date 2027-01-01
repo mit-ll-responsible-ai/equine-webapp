@@ -61,9 +61,9 @@ const Filters = ({
           <div><b>Filter Labels</b></div>
 
           <div className={styles.selectDeselectContainer}>
-            <span className={styles.selectDeselectOption} onClick={e => setFilters([...labels])}>Select All</span>
+            <button type="button" className={`btn p-0 ${styles.selectDeselectOption}`} onClick={e => setFilters([...labels])}>Select All</button>
             &nbsp; /
-            &nbsp; <span className={styles.selectDeselectOption} onClick={e => setFilters([])}>Deselect All</span>
+            &nbsp; <button type="button" className={`btn p-0 ${styles.selectDeselectOption}`} onClick={e => setFilters([])}>Deselect All</button>
           </div>
 
           <Row>

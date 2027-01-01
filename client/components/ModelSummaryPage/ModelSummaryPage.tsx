@@ -6,7 +6,7 @@ import { ColumnChart } from 'react-chartkick';
 import Button from 'react-bootstrap/Button'
 import { timeFormat } from 'd3'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faChartBar, faHome, faUndo, faAngleDoubleRight } from '@fortawesome/free-solid-svg-icons'
+import { faChartBar, faHome, faUndo } from '@fortawesome/free-solid-svg-icons'
 
 
 import { useAppDispatch, useAppSelector } from '@/redux/reduxHooks';
@@ -64,7 +64,7 @@ const ModelSummaryPage = () => {
     data: prototypeSupportEmbeddings,
     error: prototypeSupportEmbeddingsError,
     isLoading: prototypeSupportEmbeddingsIsLoading
-  } = useGetPrototypeSupportEmbeddingsQuery({modelName: modelName.replace(".eq", "")})
+  } = useGetPrototypeSupportEmbeddingsQuery({modelName})
 
 
 
@@ -98,21 +98,18 @@ const ModelSummaryPage = () => {
               Number of Training Examples per Label:&nbsp;
               <InfoTooltip placement="top" tooltipContent="This graph shows how many examples per label were in the training files that were uploaded during training."/>
             </h4>
-            <ColumnChart
-              data={numTrainExamples.reduce((acc:{[label:string]: number}, {label, numExamples}) => {
-                const labelName = prototypeSupportEmbeddings?.getPrototypeSupportEmbeddings?.[parseInt(label)]?.label || label
-                acc[labelName] = numExamples
-                return acc
-              }, {})}
-              dataset={{ backgroundColor: colors.map(c => `${c}77`), borderColor: colors }}
-              ytitle={'# of Training Examples'}
-              xtitle={'Class'}
-              library={darkMode ? darkModeLibraryOptions : {}}
-            />
-          </div>
-
-          <div className="box">
-            <p>Eventually we want to add a way to test the model to evaluate accuracy, brier score, micro F1 score, and a confusion matrix.</p>
+            <div aria-label={`Bar chart: ${numTrainExamples.map(e => `${e.label}: ${e.numExamples}`).join(", ")}`} role="img">
+              <ColumnChart
+                data={numTrainExamples.reduce((acc:{[label:string]: number}, {label, numExamples}) => {
+                  acc[label] = numExamples
+                  return acc
+                }, {})}
+                dataset={{ backgroundColor: colors.map(c => `${c}77`), borderColor: colors }}
+                ytitle={'# of Training Examples'}
+                xtitle={'Class'}
+                library={darkMode ? darkModeLibraryOptions : {}}
+              />
+            </div>
           </div>
 
           <div className="box">
@@ -197,10 +194,6 @@ const ModelSummaryPage = () => {
 
           {data && (
             <React.Fragment>
-              <Link href={ROUTES.RETRAINING+modelName}>
-                <Button variant="secondary">Retrain Model <FontAwesomeIcon icon={faAngleDoubleRight}/></Button>
-              </Link>&nbsp;
-    
               <span>
                 {
                   samples.length > 0 //if there are samples

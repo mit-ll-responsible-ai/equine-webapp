@@ -29,22 +29,10 @@ const processStackData = (
   const tmpStackData:{
     name: string,
     data: {[label:string]: number}
-  }[] = oodThresholds.map((t,i) => { //for each threshold
-    const nextValue = oodThresholds[i + 1] || 1
-
-    let name_text = `These samples are within ${OodPercent(t)} - ${OodPercent(nextValue)}% of the bounds of the training data`
-    if (i === 0) {
-      name_text = `These samples are similar to up to ${OodPercent(nextValue)}% of the training data`
-    }
-    else if ( i === oodThresholds.length -1 ){
-      name_text = `These samples are more extreme than ${OodPercent(t)}% of the training data`
-    }
-
-    return {
-      name: name_text,
-      data: {}, //initialize an empty object
-    }
-  })
+  }[] = oodThresholds.map((t,i) => ({ //for each threshold
+    name: `Outlier score ${OodPercent(t)}% to ${OodPercent(oodThresholds[i + 1] || 1)}%`,
+    data: {}, //initialize an empty object
+  }))
 
   samples.forEach((s,sIdx) => { //for each sample
     //get the index of the oodThreshold given the sample's ood value

@@ -1,3 +1,5 @@
+import { fetchGraphql } from "./graphqlFetcher"
+
 /**
  * Create a multipart form fetcher for GraphQL to allow multiple files upload
  * Based off this documentation https://github.com/jaydenseric/graphql-multipart-request-spec
@@ -10,26 +12,10 @@ export default function graphqlMultipartFormFetcher<TData, TVariables>(
   query: string,
   variables: TVariables
 ) {
-  return async (): Promise<TData> => {
-    const body =  createMultipartFormData<TVariables>(query, variables)
-
-    //the rest of the code is mostly copied from the generated graphql fetcher in 
-    //client/src/graphql/generated.ts
-    const res = await fetch(
-      localStorage.getItem('serverUrl')+'/graphql' as string,
-      { method:"POST", body }
-    )
-
-    const json = await res.json();
-
-    if (json.errors) {
-      const { message } = json.errors[0];
-
-      throw new Error(message);
-    }
-
-    return json.data;
-  }
+  return () => fetchGraphql<TData>({
+    method: "POST",
+    body: createMultipartFormData<TVariables>(query, variables),
+  })
 }
 
 /**

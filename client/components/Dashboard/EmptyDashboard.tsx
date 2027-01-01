@@ -142,9 +142,9 @@ export default function EmptyDashboard() {
         <div>- or -</div>
         <br/>
         <div style={{marginBottom: "0.5em"}}>Upload a JSON data file you had previously downloaded</div>
-        {/* THIS MUST BE A LABEL FOR loadDataFile */}
-        <label htmlFor={styles.loadDataFile} className="btn btn-primary">Upload JSON File <FontAwesomeIcon icon={faUpload}/></label> &nbsp;
-        <input id={styles.loadDataFile} type="file" accept=".json" onChange={uploadDataFile}/>
+        {/* btn-check hides the input and shows its focus on the label after it */}
+        <input id="loadDataFile" className="btn-check" type="file" accept=".json" onChange={uploadDataFile}/>
+        <label htmlFor="loadDataFile" className="btn btn-primary">Upload JSON File <FontAwesomeIcon icon={faUpload}/></label>
       </div>
     </div>
   )

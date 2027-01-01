@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 import React from "react"
 import { InputDataType } from "@/redux/inferenceSettings";
-import { ScatterUQDataProps } from "./types";
+import { FeatureDataQuery, ScatterUQDataProps } from "./types";
 import { useQuery } from "@tanstack/react-query";
 
 type RenderInputProps = {
@@ -19,7 +19,14 @@ export default function RenderInput(props:RenderInputProps) {
     return <RenderInputAsImage {...props}/>
   }
   //if you want to render other input types, create a new component to handle that
-  return <QueryAndRenderInputAsTabular {...props}/>
+  const { dataIndex, getInferenceSampleTabularData, getSupportExampleTabularData } = props
+  const getQuery = getInferenceSampleTabularData || getSupportExampleTabularData
+  if(!getQuery || (getInferenceSampleTabularData && getSupportExampleTabularData)) {
+    const text = "The RenderInput component expects either getInferenceSampleTabularData or getSupportExampleTabularData props to be defined, and not both"
+    console.warn(text)
+    return <p>{text}</p>
+  }
+  return <QueryAndRenderInputAsTabular {...getQuery(dataIndex)}/>
 }
 
 
@@ -58,21 +65,8 @@ function RenderInputAsImage({
 //In React we're not supposed to conditionally use hooks
 //Instead this parent component picks which respective child component to render
 //An each child component uses a different hook
-function QueryAndRenderInputAsTabular({
-  dataIndex,
-  getInferenceSampleTabularData,
-  getSupportExampleTabularData,
-}:RenderInputProps) {
-  const {data, error, isLoading} = useQuery({
-    //the query key is important, otherwise react-query will cache the last result and incorrectly reuse the same result for different samples
-    queryKey: [getInferenceSampleTabularData ? `renderInferenceFeatureData-${dataIndex}` : `renderSupportFeatureData-${dataIndex}`],
-    queryFn: async () => {
-      if(getInferenceSampleTabularData && getSupportExampleTabularData) return
-      else if(getInferenceSampleTabularData) return (await getInferenceSampleTabularData(dataIndex))?.renderInferenceFeatureData
-      else if(getSupportExampleTabularData) return (await getSupportExampleTabularData(dataIndex))?.renderSupportFeatureData
-      else return
-    }
-  })
+function QueryAndRenderInputAsTabular(query:FeatureDataQuery) {
+  const {data, error, isLoading} = useQuery(query)
   if(isLoading) {
     return <p>Loading...</p>
   }
@@ -94,16 +88,6 @@ function QueryAndRenderInputAsTabular({
     if(error instanceof Error) {
       return <p>{error.message}</p>
     }
-  }
-  else if(getInferenceSampleTabularData && getSupportExampleTabularData) {
-    const text = "The QueryAndRenderInputAsTabular component expects either getInferenceSampleTabularData or getSupportExampleTabularData props to be defined, but not both to be defined"
-    console.warn(text)
-    return <p>{text}</p>
-  }
-  else if(!getInferenceSampleTabularData && !getSupportExampleTabularData) {
-    const text = "The QueryAndRenderInputAsTabular component expects either getInferenceSampleTabularData or getSupportExampleTabularData props to be defined, but both are undefined"
-    console.warn(text)
-    return <p>{text}</p>
   }
   
   return <p>Something in the component went wrong</p>

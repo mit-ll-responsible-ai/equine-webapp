@@ -65,17 +65,19 @@ export default function ScatterUQDataWrapper({
     const childProps:ScatterUQDataProps = {
       continuity: dimRedQueryData.dimensionalityReduction.continuity,
       getInferenceSampleImageSrc: (dataIndex: number) => `${serverUrl}${ROUTES.API_INFERENCE_IMAGE}/${runId}/${dataIndex}`,
-      getInferenceSampleTabularData: async (dataIndex: number) => {
-        return fetcher<RenderInferenceFeatureDataQuery, RenderInferenceFeatureDataQueryVariables>(
+      getInferenceSampleTabularData: (dataIndex: number) => ({
+        queryKey: ["RenderInferenceFeatureData", {dataIndex, modelName, runId}],
+        queryFn: async () => (await fetcher<RenderInferenceFeatureDataQuery, RenderInferenceFeatureDataQueryVariables>(
           RenderInferenceFeatureDataDocument, {dataIndex, modelName, runId}
-        )()
-      },
-      getSupportExampleImageSrc: (dataIndex: number) => `${serverUrl}${ROUTES.API_SUPPORT_IMAGE}/${modelName}/${dataIndex}`,
-      getSupportExampleTabularData: async (dataIndex: number) => {
-        return fetcher<RenderSupportFeatureDataQuery, RenderSupportFeatureDataQueryVariables>(
+        )()).renderInferenceFeatureData,
+      }),
+      getSupportExampleImageSrc: (dataIndex: number) => `${serverUrl}${ROUTES.API_SUPPORT_IMAGE}/${encodeURIComponent(modelName)}/${dataIndex}`,
+      getSupportExampleTabularData: (dataIndex: number) => ({
+        queryKey: ["RenderSupportFeatureData", {dataIndex, modelName}],
+        queryFn: async () => (await fetcher<RenderSupportFeatureDataQuery, RenderSupportFeatureDataQueryVariables>(
           RenderSupportFeatureDataDocument, {dataIndex, modelName}
-        )()
-      },
+        )()).renderSupportFeatureData,
+      }),
       inDistributionThreshold,
       inputDataType,
       stress: dimRedQueryData.dimensionalityReduction.stress,
