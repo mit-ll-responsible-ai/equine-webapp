@@ -1,5 +1,6 @@
-import Settings from '@/components/Settings/Settings'
+import dynamic from "next/dynamic"
 
-export default function SettingsPage() {
-  return <Settings/>
-}
+/** The settings page, drawn only in the browser */
+const SettingsPage = dynamic(() => import("@/components/Settings/Settings"), {ssr: false})
+
+export default SettingsPage
