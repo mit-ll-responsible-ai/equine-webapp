@@ -4,13 +4,25 @@ import { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition"
 export function SampleConditionText({
   condition,
   sortedLabels,
+  isGP = false,
 }:{
   condition: SAMPLE_CONDITIONS,
   sortedLabels: GetPrototypeSupportEmbeddingsQuery["getPrototypeSupportEmbeddings"],
+  isGP?: boolean,
 }) {
   if(sortedLabels.length === 0) return null
   
   const closestClass = sortedLabels[0].label
+  if(isGP) {
+    switch (condition) {
+      case SAMPLE_CONDITIONS.IN_DISTRO_CONFIDENT:
+        return <p>The sample is not flagged as an outlier, and the model&apos;s confidence in <code>{closestClass}</code> meets the selected threshold.</p>
+      case SAMPLE_CONDITIONS.CLASS_CONFUSION:
+        return <p>The sample is not flagged as an outlier, but the model&apos;s highest class confidence is below the selected threshold. The plot shows the highest-probability classes.</p>
+      default:
+        return <p>The model&apos;s outlier score meets the selected threshold. This flag does not establish that the sample is out of distribution.</p>
+    }
+  }
   switch (condition) {
     case SAMPLE_CONDITIONS.IN_DISTRO_CONFIDENT:
       return <p>Based on your selected thresholds, the model is confident that this sample is in distribution and of class <code>{closestClass}</code> because it is closest to the <code>{closestClass}</code> prototype and lands in the middle of other <code>{closestClass}</code> training examples.</p>

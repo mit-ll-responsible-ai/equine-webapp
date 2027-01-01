@@ -86,6 +86,17 @@ export default function ScatterUQ({
     structuredEmbeddings.samples.forEach(s => {
       updateDomains(domainX,domainY,getX(s),getY(s))
     })
+
+    if(domainX[0] === domainX[1]) {
+      const padding = (domainY[1] - domainY[0] || 1) / 2
+      domainX[0] -= padding
+      domainX[1] += padding
+    }
+    if(domainY[0] === domainY[1]) {
+      const padding = (domainX[1] - domainX[0] || 1) / 2
+      domainY[0] -= padding
+      domainY[1] += padding
+    }
     
     return { domainX, domainY }
   }, [structuredEmbeddings])
@@ -181,7 +192,7 @@ export default function ScatterUQ({
   useEffect(() => {
     //if the data is now ready or has changed
     if(prototypeSupportEmbeddings && structuredEmbeddings.labels.length>0) {
-      if(inDistributionThreshold && processedClassesProbabilities && samples) { //if there are samples (ex dashboard)
+      if(inDistributionThreshold !== undefined && processedClassesProbabilities && samples) { //if there are samples (ex dashboard)
         //the left focus point will always be the first sample
         setLeftFocusPoint(
           getSampleFocusPointDetails({
