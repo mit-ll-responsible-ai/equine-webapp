@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
 const LOCAL_STORAGE_KEYS = {
-  colorBlindMode: "colorBlindMode",
   darkMode: "darkMode",
   serverUrl: "serverUrl",
 } as const

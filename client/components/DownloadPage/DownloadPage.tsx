@@ -23,7 +23,7 @@ function DownloadPage() {
   const dispatch = useAppDispatch()
   const serverUrl = useAppSelector(state => state.uiSettings.serverUrl)
 
-  const { data:modelsData, error:modelsError } = useModelsQuery({extension: ""})
+  const { data:modelsData, error:modelsError } = useModelsQuery({})
 
   useEffect(() => setDocumentTitle("Download"), [])
   useEffect(() => {
@@ -38,7 +38,7 @@ function DownloadPage() {
 
   const downloadModel = (modelName: string) => {
     downloadUrlAsFile(
-      `${serverUrl}${ROUTES.API_DOWNLOAD_MODEL}/${modelName}`,
+      `${serverUrl}${ROUTES.API_DOWNLOAD_MODEL}/${encodeURIComponent(modelName)}`,
       `${modelName}`,
     ).catch(err => {
       dispatch(showModal({
@@ -69,7 +69,7 @@ function DownloadPage() {
               <td>{m.name}</td>
               <td>{formatTime(new Date(m.lastModified*1000))}</td>
               <td>
-                <Button variant="secondary" onClick={e => downloadModel(m.name)} size="sm">
+                <Button aria-label={`Download ${m.name}`} variant="secondary" onClick={e => downloadModel(m.name)} size="sm">
                   <FontAwesomeIcon icon={faDownload}/>
                 </Button>
               </td>

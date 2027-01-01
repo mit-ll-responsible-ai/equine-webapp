@@ -18,7 +18,7 @@ export default function SelectInputDataType({
   return (
     <Form.Group controlId="inputDataType">
       <Form.Label>{title}</Form.Label>
-      <Form.Control as="select" value={inputDataType} onChange={
+      <Form.Select value={inputDataType} onChange={
         (e) => dispatch(
           setInputDataType(e.target.value as InputDataType)
         )
@@ -26,7 +26,7 @@ export default function SelectInputDataType({
         {INPUT_DATA_TYPES.map(t => 
           <option key={t} value={t}>{t}</option>
         )}
-      </Form.Control>
+      </Form.Select>
     </Form.Group>
   )
 }

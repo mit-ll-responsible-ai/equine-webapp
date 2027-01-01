@@ -62,8 +62,12 @@ export default function EmptyDashboard() {
             // else if(!isValidVersion(data.version, packageJson.version)) {
             //   throw new Error(`The uploaded file has a version ${data.version} which is incompatible with the current app version ${packageJson.version}`)
             // }
+            const indexWithoutClasses = data.samples.findIndex(s => Object.keys(s.classProbabilities).length === 0)
             if(data.samples.length === 0) {
               throw new Error("The uploaded file has no data")
+            }
+            else if(indexWithoutClasses >= 0) {
+              throw new Error(`Sample ${indexWithoutClasses + 1} of the uploaded file has no class probabilities. Download the data again from the dashboard, or delete this sample from the file.`)
             }
             else { //parsed data successfully
               if(data.version !== packageJson.version) {
@@ -142,9 +146,9 @@ export default function EmptyDashboard() {
         <div>- or -</div>
         <br/>
         <div style={{marginBottom: "0.5em"}}>Upload a JSON data file you had previously downloaded</div>
-        {/* THIS MUST BE A LABEL FOR loadDataFile */}
-        <label htmlFor={styles.loadDataFile} className="btn btn-primary">Upload JSON File <FontAwesomeIcon icon={faUpload}/></label> &nbsp;
-        <input id={styles.loadDataFile} type="file" accept=".json" onChange={uploadDataFile}/>
+        {/* btn-check hides the input and shows its focus on the label after it */}
+        <input id="loadDataFile" className="btn-check" type="file" accept=".json" onChange={uploadDataFile}/>
+        <label htmlFor="loadDataFile" className="btn btn-primary">Upload JSON File <FontAwesomeIcon icon={faUpload}/></label>
       </div>
     </div>
   )

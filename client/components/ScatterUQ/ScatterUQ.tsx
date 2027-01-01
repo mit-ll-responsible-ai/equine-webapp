@@ -1,26 +1,28 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { axisBottom, axisLeft, contourDensity, geoPath, ScaleLinear, scaleLinear, select } from 'd3'
 
-import { ClassProbabilitiesType, InputDataType, SampleType } from '@/redux/inferenceSettings'
+import { InputDataType, SampleType } from '@/redux/inferenceSettings'
 
-import useGetColorFromLabel from '@/hooks/useGetColorFromLabel'
 import { Sample, GetPrototypeSupportEmbeddingsQuery } from '@/graphql/generated'
 
 import InfoTooltip from '@/components/InfoTooltip/InfoTooltip'
+import Verdict from '@/components/Verdict/Verdict'
+import { SAMPLE_CONDITIONS } from '@/utils/determineSampleCondition'
+import getMostLikelyClass from '@/utils/getMostLikelyClass'
 
 import RenderInput from './RenderInput'
+import getPlotSize, { PADDING } from './getPlotSize'
 import { Coordinate2DType, ScatterUQDataProps, StructuredDimRedOutputType, WeightedCoordinate2DType } from './types'
 
 import styles from "./ScatterUQ.module.scss"
 
 type Props = ScatterUQDataProps & {
   height?: number,
+  modelType?: string,
   thresholds?: number,
 }
 
-const PADDING = {t:10,l:40,b:30,r:10}
-
-type FocusPointType = { msg:React.ReactNode, x: number, y: number }
+type FocusPointType = { label: string, msg:React.ReactNode, x: number, y: number } //label is the class that the panel shows
 
 const contourToPath = geoPath()
 const getX = (d:Coordinate2DType | WeightedCoordinate2DType) => d.x
@@ -37,8 +39,9 @@ export default function ScatterUQ({
   height=400,
   inDistributionThreshold,
   inputDataType,
+  modelType,
   stress,
-  processedClassesProbabilities,
+  sampleConditions,
   samples,
   scree,
   srho,
@@ -47,11 +50,14 @@ export default function ScatterUQ({
   trustworthiness,
   prototypeSupportEmbeddings,
 }:Props) {
+  const halfFilledId = useId()
+  const sampleFills = { //the same fills as in Verdict.module.scss
+    [SAMPLE_CONDITIONS.IN_DISTRO_CONFIDENT]: "var(--sample)",
+    [SAMPLE_CONDITIONS.CLASS_CONFUSION]: `url(#${halfFilledId})`,
+    [SAMPLE_CONDITIONS.OOD]: "var(--box-background)",
+  }
+
   const [containerWidth, setContainerWidth] = useState<number>(500)
-
-  const sidebarWidth = containerWidth > 1000 ? 300 : 200
-
-  const svgWidth = containerWidth - 2*sidebarWidth
   const containerRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     if (!containerRef.current) return;
@@ -90,35 +96,19 @@ export default function ScatterUQ({
     return { domainX, domainY }
   }, [structuredEmbeddings])
 
-  //calculate the aspect-ratio preserved range of the data, ie the min and max values of the pixels for the x and y axes
-  //we want to preserve the aspect ratio of the data otherwise distances will be skewed
-  const { rangeX, rangeY, usedWidth } = useMemo(() => {
-    const aspectRatio = (domainX[1]-domainX[0]) / (domainY[1]-domainY[0]) //width/height of the data
-    const availableHeight = height - PADDING.b - PADDING.t //height minus padding
-    const availableWidth = svgWidth - PADDING.r - PADDING.l //width minus padding
-
-    //get the desired width based off the height and aspect ratio, and restrict to the available width
-    //then calculate the used height from the used width
-    const usedWidth = Math.min(availableWidth, availableHeight*aspectRatio) //the pixel width we will actually use
-    const usedHeight = usedWidth / aspectRatio //the pixel height we will actually use
-
-    return {
-      rangeX: [PADDING.l, PADDING.l + usedWidth] as [number,number],
-      rangeY: [PADDING.t + usedHeight, PADDING.t] as [number,number],
-      usedHeight,
-      usedWidth,
-    }
-  }, [domainX, domainY, height, svgWidth])
-
+  const { isStacked, sidebarWidth, svgHeight, svgWidth, usedHeight, usedTop, usedWidth } = getPlotSize(
+    containerWidth,
+    height,
+    (domainX[1]-domainX[0]) / (domainY[1]-domainY[0]),
+  )
 
   /* Scales, Axes, Contours */
   const scaleX = useMemo(() => {
-    return scaleLinear().domain(domainX).range(rangeX)
-  }, [domainX, rangeX])
+    return scaleLinear().domain(domainX).range([PADDING.l, PADDING.l + usedWidth])
+  }, [domainX, usedWidth])
   const scaleY = useMemo(() => {
-    return scaleLinear().domain(domainY).range(rangeY)
-  }, [domainY, rangeY])
-  const getColorFromLabel = useGetColorFromLabel()
+    return scaleLinear().domain(domainY).range([usedTop + usedHeight, usedTop])
+  }, [domainY, usedHeight, usedTop])
   
   const xAxisRef = useRef<SVGGElement | null>(null)
   useEffect(() => {
@@ -130,18 +120,18 @@ export default function ScatterUQ({
 
   const yAxisRef = useRef<SVGGElement | null>(null)
   useEffect(() => {
-    const yAxis = axisLeft(scaleY).ticks(5)
+    const yAxis = axisLeft(scaleY).ticks(Math.min(5, usedHeight/20))
     //@ts-ignore
     yAxisRef.current?.replaceChildren()
     select(yAxisRef.current).append("g").call(yAxis)
-  }, [scaleY])
+  }, [scaleY, usedHeight])
 
   const contours = useMemo(() => {
     return structuredEmbeddings.labels.map((l,i) => ( //concat the prototype and training examples into one array
       [l.prototype].concat(l.trainingExamples)
     )).map((labelPoints,i) => { //for each label
       //initialize a contour function for this label
-      const contourFunction = contourDensity<WeightedCoordinate2DType>().size([svgWidth, height])
+      const contourFunction = contourDensity<WeightedCoordinate2DType>().size([svgWidth, svgHeight])
       .cellSize(4).thresholds(thresholds).bandwidth(40).weight(getWeight).x(getX).y(getY)
       
       return contourFunction( //calculate the contours for all the points for this label
@@ -154,7 +144,7 @@ export default function ScatterUQ({
         }))
       )
     })
-  }, [height, scaleX, scaleY, structuredEmbeddings, thresholds, svgWidth])
+  }, [scaleX, scaleY, structuredEmbeddings, thresholds, svgHeight, svgWidth])
   
   const opacityScales = contours.map((c,i) => (
     scaleLinear().domain([0, c.length]).range([0.08, 0.5])
@@ -165,15 +155,26 @@ export default function ScatterUQ({
   /* Focus Interactions */
   const [leftFocusPoint, setLeftFocusPoint] = useState<FocusPointType | null>(null)
   const [rightFocusPoint, setRightFocusPoint] = useState<FocusPointType | null>(null)
-  const onMouseEnterPoint = useCallback((x: number, y: number, msg: React.ReactNode) => {
-    setRightFocusPoint({ msg, x, y }) //only update the right focus point
+  const onMouseEnterPoint = useCallback((x: number, y: number, label: string, msg: React.ReactNode) => {
+    setRightFocusPoint({ label, msg, x, y }) //only update the right focus point
   }, [samples])
-  const onClickPoint = useCallback((x: number, y: number, msg: React.ReactNode) => {
+  const onClickPoint = useCallback((x: number, y: number, label: string, msg: React.ReactNode) => {
     if(!samples || samples.length > 1) { //if there are multiple samples (ex dashboard global view) or no samples (ex model summary page)
-      setLeftFocusPoint({ msg, x, y }) //update the left hover point
+      setLeftFocusPoint({ label, msg, x, y }) //update the left hover point
     }
     //else there is only one sample, don't do anything
   }, [samples])
+
+
+
+  /* Class Colors */
+  const isOneSample = samples?.length === 1 //such a plot shows the most likely class of the sample and, if it is between classes, the runner-up
+  const firstClass = isOneSample ? getMostLikelyClass(samples[0]) : leftFocusPoint?.label
+  const getClassColor = (label?: string) => {
+    if(label === firstClass) return "var(--likeliest-class)"
+    if(isOneSample || label === rightFocusPoint?.label) return "var(--runner-up-class)"
+    return "var(--other-class)"
+  }
 
 
 
@@ -181,13 +182,13 @@ export default function ScatterUQ({
   useEffect(() => {
     //if the data is now ready or has changed
     if(prototypeSupportEmbeddings && structuredEmbeddings.labels.length>0) {
-      if(inDistributionThreshold && processedClassesProbabilities && samples) { //if there are samples (ex dashboard)
+      if(inDistributionThreshold && sampleConditions && samples) { //if there are samples (ex dashboard)
         //the left focus point will always be the first sample
         setLeftFocusPoint(
           getSampleFocusPointDetails({
             sampleIndex: 0, //use the first sample
-            getInferenceSampleImageSrc, getInferenceSampleTabularData, inputDataType,
-            processedClassesProbabilities, samples, scaleX, scaleY, structuredEmbeddings,
+            getInferenceSampleImageSrc, getInferenceSampleTabularData, inputDataType, modelType,
+            sampleConditions, samples, scaleX, scaleY, structuredEmbeddings,
           })
         )
 
@@ -195,8 +196,8 @@ export default function ScatterUQ({
           setRightFocusPoint(
             getSampleFocusPointDetails({
               sampleIndex: 1, //use the second sample
-              getInferenceSampleImageSrc, getInferenceSampleTabularData, inputDataType,
-              processedClassesProbabilities, samples, scaleX, scaleY, structuredEmbeddings,
+              getInferenceSampleImageSrc, getInferenceSampleTabularData, inputDataType, modelType,
+              sampleConditions, samples, scaleX, scaleY, structuredEmbeddings,
             })
           )
         }
@@ -266,29 +267,38 @@ export default function ScatterUQ({
   }, [
     getInferenceSampleImageSrc, getInferenceSampleTabularData,
     getSupportExampleImageSrc, getSupportExampleTabularData,
-    inDistributionThreshold, inputDataType, processedClassesProbabilities, samples,
+    inDistributionThreshold, inputDataType, modelType, sampleConditions, samples,
     scaleX, scaleY, structuredEmbeddings, prototypeSupportEmbeddings
   ])
 
 
 
   return (
-    <div className={styles["uq-viz-container"]} ref={containerRef}>
-      <div className={styles["uq-viz-sidebar"]} style={{width: sidebarWidth}}>
+    <div className={`${styles["uq-viz-container"]} ${isStacked ? styles.stacked : ""}`} ref={containerRef}>
+      <div className={styles["uq-viz-sidebar"]} style={{width: sidebarWidth, "--panel-class": getClassColor(leftFocusPoint?.label)} as React.CSSProperties}>
         {leftFocusPoint && leftFocusPoint.msg}
       </div>
 
-      <div>
+      <div className={styles["uq-viz-plot"]}>
         <div style={{position: "relative"}}>
           <svg
-            style={{ width: svgWidth, height }}
+            aria-label={`Scatter plot of ${samples ? `${samples.length} inference sample(s) and ` : ""}the training examples and prototypes of ${prototypeSupportEmbeddings.getPrototypeSupportEmbeddings.map(l => l.label).join(", ")}`}
+            role="img"
+            style={{ width: svgWidth, height: svgHeight }}
             // onClick={onClickInvertSvgPixelSpace}
           >
-            <g className="xAxis" ref={xAxisRef} transform={`translate(0,${height - 20})`}/>
+            <defs>
+              <linearGradient id={halfFilledId} x1="0" x2="0" y1="1" y2="0">
+                <stop offset="50%" stopColor="var(--sample)"/>
+                <stop offset="50%" stopColor="var(--box-background)"/>
+              </linearGradient>
+            </defs>
+
+            <g className="xAxis" ref={xAxisRef} transform={`translate(0,${svgHeight - 20})`}/>
             <g className="yAxis" ref={yAxisRef} transform={`translate(30,0)`}/>
 
             {contours.map((contoursForLabel, labelIdx) => {
-              const color = getColorFromLabel(prototypeSupportEmbeddings?.getPrototypeSupportEmbeddings[labelIdx].label)
+              const color = getClassColor(prototypeSupportEmbeddings?.getPrototypeSupportEmbeddings[labelIdx].label)
               const opacityScale = opacityScales[labelIdx]
               return contoursForLabel.map((c,i) => {
                 const d = contourToPath(c) || ""
@@ -306,6 +316,7 @@ export default function ScatterUQ({
                       d={d}
                       opacity={opacityScale(i)}
                       stroke={color}
+                      strokeDasharray={color==="var(--runner-up-class)" ? "5 3" : undefined}
                       strokeWidth={1}
                     />
                   </g>
@@ -319,8 +330,6 @@ export default function ScatterUQ({
               return (
                 <g key={labelIdx}>
                   {label.trainingExamples.map((point, pointIdx) => {
-                    //get the confidence associated with this label
-                    const confidence = point.labels.find((l) => l.label === label.label)?.confidence || 1
                     const dimRedPoint = dimRedLabel.trainingExamples[pointIdx]
 
                     const cx = scaleX(getX(dimRedPoint))
@@ -341,10 +350,9 @@ export default function ScatterUQ({
                         className={`point ${styles["training-example-point"]}`}
                         cx={cx}
                         cy={cy}
-                        fill={getColorFromLabel(label.label)}
-                        onClick={() => onClickPoint(cx, cy, msg)}
-                        onMouseEnter={() => onMouseEnterPoint(cx, cy, msg)}
-                        opacity={samples ? confidence/2 + 0.5 : 1}
+                        fill={getClassColor(label.label)}
+                        onClick={() => onClickPoint(cx, cy, label.label, msg)}
+                        onMouseEnter={() => onMouseEnterPoint(cx, cy, label.label, msg)}
                         // r={5}
                         stroke="white"
                         strokeWidth="2"
@@ -369,8 +377,8 @@ export default function ScatterUQ({
                     cx={cx}
                     cy={cy}
                     fill="black"
-                    onClick={() => onClickPoint(cx, cy, msg)}
-                    onMouseEnter={() => onMouseEnterPoint(cx, cy, msg)}
+                    onClick={() => onClickPoint(cx, cy, label.label, msg)}
+                    onMouseEnter={() => onMouseEnterPoint(cx, cy, label.label, msg)}
                     // r={5}
                     stroke="white"
                     strokeWidth="2"
@@ -380,18 +388,20 @@ export default function ScatterUQ({
             })}
 
             <g>
-              {processedClassesProbabilities && samples && samples.map((s,sIdx) => {
-                const processedClassProbabilities = processedClassesProbabilities[sIdx]
+              {sampleConditions && samples && samples.map((s,sIdx) => {
                 const dimRedSample = structuredEmbeddings.samples[sIdx]
                 const cx = scaleX(getX(dimRedSample))
                 const cy = scaleY(getY(dimRedSample))
+
+                const mostLikelyClass = getMostLikelyClass(s)
 
                 const msg = <InferenceExampleMessage
                   getInferenceSampleImageSrc={getInferenceSampleImageSrc}
                   getInferenceSampleTabularData={getInferenceSampleTabularData}
                   inputDataType={inputDataType}
-                  processedClassProbabilities={processedClassProbabilities}
+                  modelType={modelType}
                   sample={s}
+                  sampleCondition={sampleConditions[sIdx]}
                 />
 
                 return (
@@ -401,19 +411,38 @@ export default function ScatterUQ({
                     className={`point ${styles["inference-sample-point"]}`}
                     cx={cx}
                     cy={cy}
-                    fill={getColorFromLabel(getMaxLabel(processedClassProbabilities))}
-                    onClick={() => onClickPoint(cx, cy, msg)}
-                    onMouseEnter={() => onMouseEnterPoint(cx, cy, msg)}
+                    fill={sampleFills[sampleConditions[sIdx]]}
+                    onClick={() => onClickPoint(cx, cy, mostLikelyClass, msg)}
+                    onMouseEnter={() => onMouseEnterPoint(cx, cy, mostLikelyClass, msg)}
                     // r={7}
-                    stroke="black"
-                    strokeWidth="2"
+                    stroke="var(--sample)"
+                    strokeWidth="3"
                   />
                 )
               })}
             </g>
+
+            {prototypeSupportEmbeddings?.getPrototypeSupportEmbeddings.map(({label}, labelIdx) => {
+              const { prototype } = structuredEmbeddings.labels[labelIdx]
+              const cx = scaleX(getX(prototype))
+              const cy = scaleY(getY(prototype))
+              const isBelowSample = isOneSample && scaleY(getY(structuredEmbeddings.samples[0])) < cy
+
+              return (
+                <text //the name of the class next to its prototype, on the side away from a single sample
+                  key={labelIdx}
+                  className={styles.className}
+                  textAnchor={cx < svgWidth/4 ? "start" : cx > svgWidth*3/4 ? "end" : "middle"}
+                  x={cx}
+                  y={isBelowSample ? cy + 22 : Math.max(cy - 12, 14)}
+                >
+                  {label}
+                </text>
+              )
+            })}
           </svg>
 
-          {rightFocusPoint && <div style={{
+          {rightFocusPoint && !isStacked && <div style={{
             position: "absolute",
             top: rightFocusPoint.y - 2,
             left: rightFocusPoint.x + 7,
@@ -421,7 +450,7 @@ export default function ScatterUQ({
             border: "2px dashed gray",
           }}/>}
 
-          {leftFocusPoint && <div style={{
+          {leftFocusPoint && !isStacked && <div style={{
             position: "absolute",
             top: leftFocusPoint.y - 2,
             left: 0,
@@ -433,6 +462,7 @@ export default function ScatterUQ({
             <InfoTooltip placement='left' tooltipContent={(
               <div style={{textAlign: "left"}}>
                 <p><b>Dimensionality Reduction Metrics</b></p>
+                <p>Continuity, Spearman&apos;s rank and trustworthiness are best at 1, stress at 0.{scree && " The scree values are the share of the variance along each main direction of the data."}</p>
                 <div style={{width: "100%"}}>
                   <p style={{marginBottom: "0"}}><b>Continuity:</b> <span style={{float: "right"}}>{formatConfidence(continuity, 5)}</span></p>
                   <p style={{marginBottom: "0"}}><b>Stress: &nbsp;</b> <span style={{float: "right"}}>{formatConfidence(stress, 5)}</span></p>
@@ -444,10 +474,11 @@ export default function ScatterUQ({
             )}/>
           </div>
         </div>
-        
+
+        {!isOneSample && <p className="small">Click a dot to show it in the first panel, or point at it to show it in the second. Blue dots are training examples of the class in the first panel, green dots of the class in the second, and gray dots of the other classes.</p>}
       </div>
 
-      <div className={styles["uq-viz-sidebar"]} style={{width: sidebarWidth}}>
+      <div className={styles["uq-viz-sidebar"]} style={{width: sidebarWidth, "--panel-class": getClassColor(rightFocusPoint?.label)} as React.CSSProperties}>
         {rightFocusPoint && rightFocusPoint.msg}
       </div>
     </div>
@@ -505,14 +536,16 @@ const InferenceExampleMessage = ({
   getInferenceSampleImageSrc,
   getInferenceSampleTabularData,
   inputDataType,
-  processedClassProbabilities,
+  modelType,
   sample,
+  sampleCondition,
 }:{
   getInferenceSampleImageSrc: ScatterUQDataProps["getInferenceSampleImageSrc"],
   getInferenceSampleTabularData: ScatterUQDataProps["getInferenceSampleTabularData"],
   inputDataType: InputDataType,
-  processedClassProbabilities: ClassProbabilitiesType,
+  modelType?: string,
   sample:SampleType,
+  sampleCondition: SAMPLE_CONDITIONS,
 }) => {
   return (
     <div>
@@ -524,13 +557,8 @@ const InferenceExampleMessage = ({
       />
       
       <div style={{padding: "0.5em"}}>
-        <div>
-          {Object.entries(processedClassProbabilities).filter(
-            ([label,confidence]) => confidence === 1
-          ).map(([label,confidence]) => (
-            <p key={label}>This is an inference sample with prediction <LabelAndCircle label={label}/></p>
-          ))}
-        </div>
+        <p>This is an inference sample, marked as <b><Verdict condition={sampleCondition} modelType={modelType}/></b></p>
+        <p>Its most likely class is <LabelAndCircle label={getMostLikelyClass(sample)}/></p>
         <p><b>Class Confidence Scores</b></p>
         <div className={styles["uq-sidebar-table-container"]}>
           <table>
@@ -565,13 +593,9 @@ function PrototypeMessage({label}:{label: string}) {
 }
 
 
-const LabelAndCircle = (props:{label:string}) => {
-  const label = props.label
-  const getColorFromLabel = useGetColorFromLabel()
-  return (
-    <b style={{whiteSpace: "nowrap"}}>{label} <span className="circle" style={{backgroundColor:getColorFromLabel(label)}}></span></b>
-  )
-}
+const LabelAndCircle = ({label}:{label:string}) => (
+  <b>{label} <span className={styles.circle}></span></b>
+)
 
 /**
  * updates the min and max values for the x and y domains in place
@@ -594,20 +618,6 @@ function updateDomains(
   domainY[1] = force ? y : Math.max(domainY[1],y)
 }
 
-function getMaxLabel(classProbabilities: ClassProbabilitiesType) {
-  let maxLabel = ""
-  let maxValue = 0
-
-  Object.keys(classProbabilities).forEach((label) => {
-    if(classProbabilities[label] > maxValue) {
-      maxLabel = label
-      maxValue = classProbabilities[label]
-    }
-  })
-
-  return maxLabel
-}
-
 function formatConfidence(n:number, toFixedValue:number=2) {
   const toFixed = n.toFixed(toFixedValue)
   if(toFixed === "0.00") {
@@ -619,7 +629,7 @@ function formatConfidence(n:number, toFixedValue:number=2) {
 /**
  * This function is used to get the details necessary for focusing on a sample point and displaying the info 
  * @param sampleIndex 
- * @param processedClassesProbabilities 
+ * @param sampleConditions 
  * @param samples 
  * @param scaleX 
  * @param scaleY 
@@ -630,7 +640,8 @@ function getSampleFocusPointDetails({
   getInferenceSampleImageSrc,
   getInferenceSampleTabularData,
   inputDataType,
-  processedClassesProbabilities,
+  modelType,
+  sampleConditions,
   sampleIndex,
   samples,
   scaleX,
@@ -641,7 +652,8 @@ function getSampleFocusPointDetails({
   getInferenceSampleImageSrc: ScatterUQDataProps["getInferenceSampleImageSrc"],
   getInferenceSampleTabularData: ScatterUQDataProps["getInferenceSampleTabularData"],
   inputDataType: InputDataType,
-  processedClassesProbabilities: ClassProbabilitiesType[],
+  modelType?: string,
+  sampleConditions: SAMPLE_CONDITIONS[],
   sampleIndex: number,
   samples: SampleType[],
   scaleX: ScaleLinear<number, number, never>,
@@ -652,15 +664,15 @@ function getSampleFocusPointDetails({
   const firstSampleDimRed = structuredEmbeddings.samples[sampleIndex]
   const firstSampleCx = scaleX(getX(firstSampleDimRed))
   const firstSampleCy = scaleY(getY(firstSampleDimRed))
-  const processedClassProbabilities = processedClassesProbabilities[sampleIndex]
   return { //set the initial content for the focus point
-    x: firstSampleCx, y: firstSampleCy,
+    label: getMostLikelyClass(samples[sampleIndex]), x: firstSampleCx, y: firstSampleCy,
     msg: <InferenceExampleMessage
       getInferenceSampleImageSrc={getInferenceSampleImageSrc}
       getInferenceSampleTabularData={getInferenceSampleTabularData}
       inputDataType={inputDataType}
-      processedClassProbabilities={processedClassProbabilities}
+      modelType={modelType}
       sample={samples[sampleIndex]}
+      sampleCondition={sampleConditions[sampleIndex]}
     />
   }
 }
@@ -693,7 +705,7 @@ function getTrainingSampleFocusPointDetails({
   const label = prototypeSupportEmbeddings.getPrototypeSupportEmbeddings[labelIdx]
 
   return { //set the initial content for the focus point
-    x: cx, y: cy,
+    label: label.label, x: cx, y: cy,
     msg: <TrainingLabelMessage
       getSupportExampleImageSrc={getSupportExampleImageSrc}
       getSupportExampleTabularData={getSupportExampleTabularData}

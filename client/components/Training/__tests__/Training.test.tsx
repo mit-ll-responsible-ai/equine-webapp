@@ -1,0 +1,84 @@
+// Copyright (c) 2026 Massachusetts Institute of Technology
+// SPDX-License-Identifier: MIT
+import { act } from "react-dom/test-utils"
+import { beforeEach, expect, test, vi } from 'vitest'
+
+import getOutlierScoreText from "@/utils/getOutlierScoreText"
+import { change, render } from "@/utils/__tests__/render"
+
+import Training from "../Training"
+
+let page: HTMLElement
+let sent: {[name: string]: any}[] //the variables of the training requests
+const start = () => page.querySelector<HTMLButtonElement>("#submitButtonContainer button, [id*=submitButtonContainer] button")!
+const field = (id: string) => page.querySelector("#" + id)
+
+beforeEach(async () => {
+  sent = []
+  vi.stubGlobal("fetch", async (_: string, {body}: {body: FormData}) => {
+    const {query, variables} = JSON.parse(body.get("operations") as string)
+    if(!query.includes("StartTraining")) return new Response(JSON.stringify({data: {uploadFile: {success: true}}}))
+    sent.push(variables)
+    return new Promise(() => {}) //the training goes on
+  })
+
+  page = await render(<Training/>)
+  const input = page.querySelector<HTMLInputElement>("input[type=file]")!
+  Object.defineProperty(input, "files", {value: [new File(["a,label"], "data.csv")]})
+  await act(async () => input.dispatchEvent(new Event("change", {bubbles: true})))
+})
+
+test.each([
+  ["episodes", "0"], ["episodes", "-5"], ["episodes", "1.5"], ["episodes", "many"],
+  ["supportSize", "0"], ["supportSize", "2147483648"], ["hiddenSizes", "64, x"], ["hiddenSizes", "2147483648"], ["hiddenSizes", Array(65).fill(4).join()], ["newModelName", " "],
+])("a wrong value stops the training: %s %s", async (id, value) => {
+  expect(start().disabled).toBe(false)
+  await change(field(id), value)
+  expect(start().disabled).toBe(true)
+})
+
+test("the form explains the outlier score of the model type", async () => {
+  const help = () => document.getElementById(field("trainModelType")!.getAttribute("aria-describedby")!)?.textContent
+  expect(help()).toBe(getOutlierScoreText("EquineProtonet"))
+  await change(field("trainModelType"), "EquineGP")
+  expect(help()).toBe(getOutlierScoreText("EquineGP"))
+})
+
+test("a protonet needs a support size of 2", async () => {
+  await change(field("supportSize"), "1")
+  expect(start().disabled).toBe(true)
+  await change(field("trainModelType"), "EquineGP")
+  expect(start().disabled).toBe(false)
+})
+
+test("a custom embedding needs a dimension, of at least 3 for a Gaussian process", async () => {
+  await act(async () => Array.from(page.querySelectorAll("button")).find(b => b.textContent==="Custom")?.click())
+  expect(start().disabled).toBe(true)
+  await change(field("embOutDim"), "2")
+  expect(start().disabled).toBe(false)
+  await change(field("trainModelType"), "EquineGP")
+  expect(start().disabled).toBe(true)
+})
+
+test.each([
+  ["empty numbers leave the choice to the server", "", undefined],
+  ["numbers are sent", "12", 12],
+])("%s, and a second start is not possible", async (_, text, number) => {
+  await change(field("episodes"), text)
+  await change(field("supportSize"), text)
+  await act(async () => start().click())
+  await vi.waitFor(() => expect(sent.length).toBe(1))
+  expect(sent[0]).toMatchObject({embOutDim: 0, sampleFilenames: ["data.csv"], trainModelType: "EquineProtonet"})
+  expect([sent[0].episodes, sent[0].supportSize]).toStrictEqual([number, number])
+  await vi.waitFor(() => expect(start().disabled).toBe(true))
+})
+
+test("an error is announced and describes its field", async () => {
+  const describedBy = () => field("supportSize")?.getAttribute("aria-describedby")?.split(" ").map(id => document.getElementById(id)?.textContent)
+  expect([field("supportSize")?.getAttribute("aria-invalid"), describedBy()?.length]).toStrictEqual(["false", 1])
+  await change(field("supportSize"), "0")
+  const error = "Support Size must be a whole number from 2 to 2147483647"
+  expect(page.querySelector("[role=alert]")?.textContent).toBe(error)
+  expect(field("supportSize")?.getAttribute("aria-invalid")).toBe("true")
+  expect(describedBy()).toStrictEqual([expect.stringContaining("The model keeps"), error])
+})

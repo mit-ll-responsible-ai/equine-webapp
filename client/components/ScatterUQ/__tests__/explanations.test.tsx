@@ -1,0 +1,76 @@
+// Copyright (c) 2026 Massachusetts Institute of Technology
+// SPDX-License-Identifier: MIT
+import { renderToStaticMarkup } from "react-dom/server"
+import { act } from "react-dom/test-utils"
+import { expect, test, vi } from 'vitest'
+
+import { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition"
+import getOutlierScoreText from "@/utils/getOutlierScoreText"
+import { render } from "@/utils/__tests__/render"
+
+import ScatterUQ from "../ScatterUQ"
+import { SampleConditionText } from "../SampleConditionText"
+
+test.each([
+  ["EquineGP", SAMPLE_CONDITIONS.IN_DISTRO_CONFIDENT, 0.936, 0.236, 95, ["Confident: Boot", "94% confident", "threshold of 70%", "outlier score, 24%, is within your tolerance of 95%"]],
+  ["EquineProtonet", SAMPLE_CONDITIONS.IN_DISTRO_CONFIDENT, 0.7, 0.9499, 95, ["70% confident", "outlier score, 94%, is within your tolerance of 95%"]],
+  ["EquineProtonet", SAMPLE_CONDITIONS.IN_DISTRO_CONFIDENT, 0.94, 1, 100, ["outlier score, 100%, is within your tolerance of 100%"]],
+  ["EquineProtonet", SAMPLE_CONDITIONS.CLASS_CONFUSION, 0.6999, 0.2, 95, ["Between classes: Boot or Bag", "Boot with 69% and Bag with 30%", "threshold is 70%"]],
+  ["EquineProtonet", SAMPLE_CONDITIONS.OOD, 0.94, 0.95, 95, ["Unfamiliar: Boot?", "out of distribution (OOD)", "outlier score, 95%, reaches your tolerance of 95%"]],
+  ["EquineGP", SAMPLE_CONDITIONS.OOD, 0.55, 0.96, 95, ["Spread over classes: Boot?", "does not say that the sample is unlike the training data", "outlier score, 96%, reaches your tolerance of 95%"]],
+  [undefined, SAMPLE_CONDITIONS.OOD, 0.94, 0.95, 95, ["Outlier: Boot?", "outlier score, 95%, reaches your tolerance of 95%"]],
+])("%s: %s with confidence %d and outlier score %d", (modelType, condition, confidence, ood, inDistributionThreshold, expected) => {
+  const text = renderToStaticMarkup(
+    <SampleConditionText
+      classConfidenceThreshold={70}
+      condition={condition}
+      inDistributionThreshold={inDistributionThreshold}
+      modelType={modelType}
+      sample={{classProbabilities: {Boot: confidence, Bag: 1 - confidence}, coordinates: [], inputData: {dataIndex: 0}, ood}}
+      sortedLabels={["Boot", "Bag"].map(label => ({label, prototype: [], trainingExamples: []}))}
+    />
+  ).replace(/<h4>(.*?)<\/h4>/, "$1 ").replace(/<.*?>/g, "")
+  expected.forEach(part => expect(text).toContain(part))
+  expect(text).not.toMatch(/prototype|closest|lands|CLASS_CONFUSION/)
+  expect(/unfamiliar|OOD/i.test(text)).toBe(modelType==="EquineProtonet" && condition===SAMPLE_CONDITIONS.OOD)
+})
+
+test("the marks of the samples in a plot follow their verdicts", async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
+  const samples = [0.9, 0.6, 0.9].map((Boot, dataIndex) => ({classProbabilities: {Bag: 1 - Boot, Boot}, coordinates: [], inputData: {dataIndex}, ood: 0}))
+  const point = {weight: 1, x: 0, y: 0}
+  const plot = <ScatterUQ
+    continuity={1} getInferenceSampleImageSrc={() => ""} getInferenceSampleTabularData={vi.fn()} getSupportExampleImageSrc={() => ""} getSupportExampleTabularData={vi.fn()}
+    inDistributionThreshold={95} inputDataType="Image" modelType="EquineProtonet"
+    prototypeSupportEmbeddings={{getPrototypeSupportEmbeddings: [{label: "Boot", prototype: [], trainingExamples: []}]}}
+    sampleConditions={[SAMPLE_CONDITIONS.IN_DISTRO_CONFIDENT, SAMPLE_CONDITIONS.CLASS_CONFUSION, SAMPLE_CONDITIONS.OOD]} samples={samples} srho={1} stress={0} structuredEmbeddings={{labels: [{prototype: point, trainingExamples: []}], samples: samples.map((_, i) => ({x: i + 1, y: i + 1}))}} trustworthiness={1}
+  />
+  const page = await render(<>{plot}{plot}</>)
+  const gradients = Array.from(page.querySelectorAll("linearGradient"))
+  expect(new Set(gradients.map(gradient => gradient.id)).size).toBe(2)
+  gradients.forEach(gradient => {
+    const samples = Array.from(gradient.closest("svg")!.querySelectorAll("circle[class*=inference]"))
+    expect(samples.map(c => c.getAttribute("fill"))).toStrictEqual(["var(--sample)", `url(#${gradient.id})`, "var(--box-background)"])
+  })
+  expect(page.textContent).toMatch(/marked as\s+Confident.*most likely class is Boot.*marked as\s+Between classes.*most likely class is Boot/)
+})
+
+test("the outlier score compares distances only for a protonet", () => {
+  expect(getOutlierScoreText("EquineProtonet")).toMatch(/kept out of training.*closer .* to that class than to the middle of all classes/)
+  expect(getOutlierScoreText("EquineGP")).toContain("not a distance")
+  expect(getOutlierScoreText()).not.toMatch(/closer|distance|spread/)
+})
+
+test.each([[null, false], [[0.7, 0.3], true]])("the help on the metrics says which value is best, scree values: %s", async (scree, namesScree) => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
+  const labels = ["Boot", "Bag"].map((label, i) => ({label, prototype: {weight: 1, x: i, y: i}, trainingExamples: [{weight: 1, x: i, y: 1 - i}]}))
+  const example = {coordinates: [], inputData: {dataIndex: 0}, labels: [], ood: 0}
+  const page = await render(<ScatterUQ
+    continuity={1} getInferenceSampleImageSrc={() => ""} getInferenceSampleTabularData={vi.fn()} getSupportExampleImageSrc={() => ""} getSupportExampleTabularData={vi.fn()}
+    inputDataType="Image" prototypeSupportEmbeddings={{getPrototypeSupportEmbeddings: labels.map(({label}) => ({label, prototype: [], trainingExamples: [example]}))}}
+    scree={scree} srho={1} stress={0} structuredEmbeddings={{labels, samples: []}} trustworthiness={1}
+  />)
+  await act(async () => page.querySelector<HTMLButtonElement>("button[aria-label=Help]")!.focus())
+  await vi.waitFor(() => expect(document.querySelector("[role=tooltip]")?.textContent).toContain("Continuity, Spearman's rank and trustworthiness are best at 1, stress at 0."))
+  expect(document.querySelector("[role=tooltip]")?.textContent?.includes("share of the variance")).toBe(namesScree)
+})

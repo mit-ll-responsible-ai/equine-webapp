@@ -15,6 +15,7 @@ import ScatterUQDataWrapper from "@/components/ScatterUQ/ScatterUQDataWrapper";
 
 import styles from "./FilteredTable.module.scss"
 import { PlotDataForSample } from "@/utils/getPlotDataForSample";
+import HowToReadPlots from "../ScatterUQ/HowToReadPlots";
 import { SampleConditionText } from "../ScatterUQ/SampleConditionText";
 
 import {
@@ -27,14 +28,18 @@ import {
 import { PaginationControls } from "../PaginationControls/PaginationControls";
 
 type Props = {
+  classConfidenceThreshold: number,
   downloadFilteredData: () => void,
   inDistributionThreshold: number,
+  modelType?: string,
   plotDataForSamples: PlotDataForSample[],
 }
 
 const FilteredTable = ({
+  classConfidenceThreshold,
   downloadFilteredData,
   inDistributionThreshold,
+  modelType,
   plotDataForSamples,
 }: Props) => {
   // Define columns with custom renderers
@@ -43,7 +48,9 @@ const FilteredTable = ({
       accessorKey: 'id',
       cell: (info) => (
         <LocalPlot
+          classConfidenceThreshold={classConfidenceThreshold}
           inDistributionThreshold={inDistributionThreshold}
+          modelType={modelType}
           plotDataForSample={info.row.original}
         />
       ),
@@ -78,11 +85,12 @@ const FilteredTable = ({
                 }
                 placement="top"
               >
-                <Button variant="secondary" onClick={e => downloadFilteredData()}><FontAwesomeIcon icon={faDownload}/></Button>
+                <Button aria-label="Download filtered data as JSON file" variant="secondary" onClick={e => downloadFilteredData()}><FontAwesomeIcon icon={faDownload}/></Button>
               </OverlayTrigger>
             </span>
 
             <h3>Scatter UQ Inference Samples</h3>
+            <HowToReadPlots/>
           </div>
 
           {plotDataForSamples.length===0 && <NoDataMessage/>}
@@ -119,16 +127,19 @@ export default FilteredTable
 
 
 function LocalPlot({
+  classConfidenceThreshold,
   inDistributionThreshold,
+  modelType,
   plotDataForSample: {
     getPrototypeSupportEmbeddings,
     labelsSortedByProbability,
-    processedClassProbabilities,
     sample,
     sampleCondition,
   },
 }:{
+  classConfidenceThreshold: number,
   inDistributionThreshold: number,
+  modelType?: string,
   plotDataForSample: PlotDataForSample,
 }) {
   const {
@@ -144,19 +155,26 @@ function LocalPlot({
       <br/>
       {(
         <div>
-          <SampleConditionText condition={sampleCondition} sortedLabels={labelsSortedByProbability}/>
+          <SampleConditionText
+            classConfidenceThreshold={classConfidenceThreshold}
+            condition={sampleCondition}
+            inDistributionThreshold={inDistributionThreshold}
+            modelType={modelType}
+            sample={sample}
+            sortedLabels={labelsSortedByProbability}
+          />
           {getPrototypeSupportEmbeddings ? (
             <ScatterUQDataWrapper
               inDistributionThreshold={inDistributionThreshold}
               inputDataType={inputDataType}
               modelName={modelName}
-              processedClassesProbabilities={[processedClassProbabilities]}
+              sampleConditions={[sampleCondition]}
               prototypeSupportEmbeddings={getPrototypeSupportEmbeddings}
               runId={runId}
               samples={[sample]}
               serverUrl={serverUrl}
             >
-              {props => <ScatterUQ height={800} {...props}/>}
+              {props => <ScatterUQ height={800} modelType={modelType} {...props}/>}
             </ScatterUQDataWrapper>
           ) : <p>There was an error getting the prototype support embeddings for this sample.</p>}
         </div>

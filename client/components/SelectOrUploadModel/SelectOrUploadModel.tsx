@@ -25,43 +25,35 @@ export const CUSTOM_MODEL_VALUE="custom"
 // this component abstracts querying available models on the server to let the user pick one
 // or to let the user upload a new model file
 export default function SelectOrUploadModel({
-  customUploadText="Upload My Own EQUI(NE)² Model",
-  modelExtension,
   modelName,
   setModelName,
   setUploadModelFile,
-  showTrainModelButton=true,
   uploadModelFile,
   title
 }:{
-  customUploadText?: string,
-  modelExtension?: string,
   modelName: string, //the name of the model, can be "custom"
   setModelName: React.Dispatch<React.SetStateAction<string>>, //set the name of the model to use
   setUploadModelFile: React.Dispatch<React.SetStateAction<File | null>>, //set the file to upload
-  showTrainModelButton?: boolean,
   uploadModelFile: File | null, //the file to be uploaded
   title:string,
 }) {
   const dispatch = useAppDispatch()
   const router = useRouter()
 
-  const { data:availableModels, error, isLoading } = useModelsQuery(
-    {extension: modelExtension || ""}, 
-    {staleTime: Infinity}
-  )
+  const { data:availableModels, error, isLoading } = useModelsQuery({}, {staleTime: Infinity})
   useEffect(() => {
     //check the URL to see if we need to pull out a model name
     if(typeof router.query.modelName === "string") {// if there is a model name in the URL
       setModelName(router.query.modelName) // preset the model name in the UI dropdown
     }
-    else if(availableModels && availableModels.models[0]) { //else if there are available models
-      setModelName(availableModels.models[0].name) //auto set to the first one
+  },[router.query.modelName, setModelName])
+  useEffect(() => {
+    if(!isLoading) {
+      //keep the selected model if it is an option, else select the first option
+      const options = [...(availableModels?.models.map(m => m.name) || []), CUSTOM_MODEL_VALUE]
+      setModelName(selected => options.includes(selected) ? selected : options[0])
     }
-    else {
-      setModelName(CUSTOM_MODEL_VALUE) //otherwise set to custom
-    }
-  },[availableModels, router.query.modelName, setModelName])
+  },[availableModels, isLoading, router.query.modelName, setModelName])
   
   useEffect(() => {
     if(error) {
@@ -94,9 +86,9 @@ export default function SelectOrUploadModel({
         <div>
           <div id={styles.uploadModelContainer}>
             <span>
-              {/* THIS MUST BE A LABEL FOR loadEquineModelFile */}
-              <label htmlFor={styles.loadEquineModelFile} className="btn btn-primary">{customUploadText} <FontAwesomeIcon icon={faUpload}/></label> &nbsp;
-              <input id={styles.loadEquineModelFile} type="file" accept=".eq" onChange={onChangeUploadModelFile}/>
+              {/* btn-check hides the input and shows its focus on the label after it */}
+              <input id="loadEquineModelFile" className="btn-check" type="file" accept=".eq" onChange={onChangeUploadModelFile}/>
+              <label htmlFor="loadEquineModelFile" className="btn btn-primary">Upload My Own EQUI(NE)² Model <FontAwesomeIcon icon={faUpload}/></label> &nbsp;
             </span>
             {uploadModelFile && (
               <p>{uploadModelFile.name}</p>
@@ -104,11 +96,9 @@ export default function SelectOrUploadModel({
           </div>
           <br/>
           <div>
-            {showTrainModelButton && (
-              <Link href={ROUTES.TRAINING}>
-                <Button variant="secondary">Train a New Model <FontAwesomeIcon icon={faSitemap}/></Button>
-              </Link>
-            )}
+            <Link href={ROUTES.TRAINING}>
+              <Button variant="secondary">Train a New Model <FontAwesomeIcon icon={faSitemap}/></Button>
+            </Link>
           </div>
         </div>
       )
@@ -124,14 +114,14 @@ export default function SelectOrUploadModel({
     <div className={styles.selectOrUploadModel}>
       <Form.Group controlId="model">
         <Form.Label>{title}</Form.Label>
-        <Form.Control as="select" value={modelName} onChange={
+        <Form.Select value={modelName} onChange={
           (e) => setModelName(e.target.value)
         }>
           {availableModels?.models.map(modelData => 
             <option key={modelData.name} value={modelData.name}>{modelData.name}</option>
           )}
-          <option value={CUSTOM_MODEL_VALUE}>{customUploadText}</option>
-        </Form.Control>
+          <option value={CUSTOM_MODEL_VALUE}>Upload My Own EQUI(NE)² Model</option>
+        </Form.Select>
       </Form.Group>
       
       {showUploadModelButton()}

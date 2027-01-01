@@ -10,8 +10,4 @@ generates:
           placement: append
           content: "export { fetcher }"
     config:
-      fetcher:
-        endpoint: localStorage.getItem('serverUrl')+'/graphql'
-        fetchParams:
-          headers:
-            Content-Type: application/json # https://stackoverflow.com/questions/36691554/graphql-post-body-must-provide-query-string
+      fetcher: ../utils/graphqlFetcher#fetcher
