@@ -39,7 +39,7 @@ def store_model(name, content):
 def assert_model_is_accepted(client, name, content):
     """Upload a model and predict one example at the center of each class it was trained on."""
     assert upload(client, "uploadFile", "corners.csv", b"0,1\n3,0\n0,3\n-3,-3\n")["data"]["uploadFile"]["success"]
-    assert upload(client, "uploadModel", name, content)["data"]["uploadModel"]["success"]
+    assert upload(client, "uploadModel", name, content, "replace: true")["data"]["uploadModel"]["success"]
     samples = post_graphql(client, RUN_INFERENCE, modelName=name)["data"]["runInference"]["samples"]
     predicted = [max(sample["labels"], key=lambda label: label["confidence"])["label"] for sample in samples]
     assert predicted == ["0", "1", "2"]

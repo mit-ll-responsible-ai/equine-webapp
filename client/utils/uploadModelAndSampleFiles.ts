@@ -16,11 +16,13 @@ export const uploadNewSampleFiles = (sampleFiles: File[]) => (
  * Upload a model and/or sample files to the server in parallel Promises
  * @param uploadModelFile model file to upload, or null
  * @param sampleFiles     array of sample files to upload (can be empty)
+ * @param replace         whether the model takes the place of another one with its name
  * @returns               result of Promise.all
  */
 export default async function uploadModelAndSampleFiles(
   uploadModelFile: File | null,
   sampleFiles: File[],
+  replace=false,
 ) {
   const uploadPromises:Promise<UploadModelMutation | UploadSampleFileMutation>[] = []
 
@@ -30,7 +32,7 @@ export default async function uploadModelAndSampleFiles(
     uploadPromises.push( //upload the model file 
       graphqlMultipartFormFetcher<UploadModelMutation, UploadModelMutationVariables>(
         UploadModelDocument, 
-        { modelFile: uploadModelFile }
+        { modelFile: uploadModelFile, replace }
       )()
     )
   }

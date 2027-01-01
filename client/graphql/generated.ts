@@ -137,6 +137,7 @@ export type MutationUploadFileArgs = {
 
 export type MutationUploadModelArgs = {
   modelFile: Scalars['Upload']['input'];
+  replace?: Scalars['Boolean']['input'];
 };
 
 export type PredictiveConfidence = {
@@ -292,6 +293,7 @@ export type UploadEncoderMutation = { __typename?: 'Mutation', uploadEncoder: { 
 
 export type UploadModelMutationVariables = Exact<{
   modelFile: Scalars['Upload']['input'];
+  replace: Scalars['Boolean']['input'];
 }>;
 
 
@@ -471,8 +473,8 @@ export const useUploadEncoderMutation = <
       options
     );
 export const UploadModelDocument = `
-    mutation UploadModel($modelFile: Upload!) {
-  uploadModel(modelFile: $modelFile) {
+    mutation UploadModel($modelFile: Upload!, $replace: Boolean!) {
+  uploadModel(modelFile: $modelFile, replace: $replace) {
     success
   }
 }

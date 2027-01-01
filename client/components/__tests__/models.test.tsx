@@ -4,6 +4,7 @@ import { act } from "react-dom/test-utils"
 import { QueryClient } from "@tanstack/react-query"
 import { beforeEach, expect, test, vi } from 'vitest'
 
+import FeedbackModal from "@/components/FeedbackModal/FeedbackModal"
 import SettingsForm from "@/components/Landing/SettingsForm/SettingsForm"
 import ModelsPage from "@/components/ModelsPage/ModelsPage"
 import ModelSummaryPage from "@/components/ModelsPage/ModelSummaryPage"
@@ -54,7 +55,7 @@ beforeEach(() => {
 const click = (page: Element, text: string) => act(async () => Array.from(page.querySelectorAll("button")).find(b => b.textContent?.includes(text))?.click())
 const chooseFile = (page: Element, selector: string, name: string) => act(async () => {
   const input = page.querySelector(selector)!
-  Object.defineProperty(input, "files", {value: [new File([], name)]})
+  Object.defineProperty(input, "files", {configurable: true, value: [new File([], name)]})
   input.dispatchEvent(new Event("change", {bubbles: true}))
 })
 
@@ -88,6 +89,43 @@ test("the models page opens the summary of a listed or an uploaded model under i
   expect(page.querySelector("tbody a")!.getAttribute("href")).toBe(link)
   await chooseFile(page, "input[accept='.eq']", NAME)
   await vi.waitFor(() => expect(router.push.mock.calls).toStrictEqual([[link]]))
+})
+
+test.each([
+  ["models page", ModelsPage, undefined],
+  ["home page", SettingsForm, "Analyze Files"],
+])("the %s asks before an upload replaces another model", async (_, Page, button) => {
+  const answer = globalThis.fetch
+  let refusal: object = {message: "This is no model."}
+  vi.stubGlobal("fetch", async (url: string, init: {body: string | FormData}) => {
+    const response = await answer(url, init)
+    const isRefused = init.body instanceof FormData && JSON.parse(init.body.get("operations") as string).variables.replace === false
+    return isRefused ? new Response(JSON.stringify({errors: [refusal]})) : response
+  })
+  const uploads = () => requests.filter(([operation]) => operation === "UploadModel").map(([, variables]) => (variables as {replace: boolean}).replace)
+  const upload = async (message: string) => {
+    await chooseFile(page, "input[accept='.eq']", NAME)
+    if(button) await click(page, button)
+    await vi.waitFor(() => expect(document.body.textContent).toContain(message))
+  }
+  const question = `The server already has another model named ${NAME}.`
+
+  const page = await render(<><Page/><FeedbackModal/></>)
+  await vi.waitFor(() => expect(page.querySelector("input[accept='.eq']")).not.toBeNull())
+  if(button) await chooseFile(page, "input[multiple]", "data.csv")
+  await upload("This is no model.")
+  expect(document.body.textContent).not.toContain(question)
+
+  refusal = {message: "Taken", extensions: {argument: "replace"}}
+  await upload(question)
+  await click(document.body, "Keep the Old Model")
+  expect([uploads(), store.getState().modal.show]).toStrictEqual([[false, false], false])
+
+  await vi.waitFor(() => expect(document.querySelector("[role=dialog]")).toBeNull())
+  await upload(question)
+  await click(document.body, "Replace It")
+  await vi.waitFor(() => expect([uploads(), store.getState().modal.show]).toStrictEqual([[false, false, false, true], false]))
+  await vi.waitFor(() => button ? expect(requests.at(-1)![0]).toBe("RunInference") : expect(router.push).toHaveBeenCalledOnce())
 })
 
 test("the models page says how to get a model if the server has none", async () => {

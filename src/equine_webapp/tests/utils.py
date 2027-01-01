@@ -68,12 +68,12 @@ def post_graphql(client, query, **variables):
     return client.post("/graphql", json={"query": query, "variables": variables}).json
 
 
-def upload(client, mutation, filename, content):
-    """Upload bytes as a file, through uploadFile or uploadModel, and return the response as JSON."""
+def upload(client, mutation, filename, content, options=""):
+    """Upload bytes as a file, through uploadFile or uploadModel with these options, and return the response as JSON."""
     argument = {"uploadFile": "file", "uploadModel": "modelFile"}[mutation]
     return client.post("/graphql", data={
         "operations": json.dumps({
-            "query": f"mutation Test($file: Upload!) {{ {mutation}({argument}: $file) {{ success }} }}",
+            "query": f"mutation Test($file: Upload!) {{ {mutation}({argument}: $file {options}) {{ success }} }}",
             "variables": {"file": None},
         }),
         "map": json.dumps({"0": ["variables.file"]}),

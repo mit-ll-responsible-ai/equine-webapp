@@ -1,6 +1,9 @@
 # Copyright (c) 2026 Massachusetts Institute of Technology
 # SPDX-License-Identifier: MIT
+import filecmp
+import os
 import re
+import threading
 import warnings
 from collections import Counter
 from contextlib import contextmanager
@@ -32,10 +35,21 @@ TRAINING_MINIMUMS = {
 ENCODER_EMB_OUT_DIM = 64 # the default for the output of a pretrained encoder
 MIN_DEFAULT_SUPPORT = 5 # of an EquineProtonet, if the smallest class is small
 
-def resolve_upload_model(_, info, model_file):
+model_upload_lock = threading.Lock() # no model is stored between the check of an upload and its storage
+
+def resolve_upload_model(_, info, model_file, replace=False):
     if not model_file.filename.endswith(SERVER_CONFIG.MODEL_EXT):
         raise ValueError(f"'{model_file.filename}' is not a model file. Upload one whose name ends in {SERVER_CONFIG.MODEL_EXT}.")
-    save_upload(model_file, SERVER_CONFIG.MODEL_FOLDER_PATH, check=lambda path: open_model(path, model_file.filename))
+
+    def check(path):
+        open_model(path, model_file.filename)
+        stored_path = get_file_path(SERVER_CONFIG.MODEL_FOLDER_PATH, model_file.filename)
+        if not replace and os.path.isfile(stored_path) and not filecmp.cmp(path, stored_path, shallow=False):
+            with refusals_about("replace"):
+                raise ValueError(f"The server already has another model named '{model_file.filename}'. Rename your file, or set replace to true to replace that model.")
+
+    with model_upload_lock:
+        save_upload(model_file, SERVER_CONFIG.MODEL_FOLDER_PATH, check)
     return {"success" : True}
 
 def resolve_upload_file(_, info, file):

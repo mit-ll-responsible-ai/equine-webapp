@@ -17,6 +17,7 @@ import { useAppDispatch, useAppSelector } from "@/redux/reduxHooks"
 import useRefresh from "@/hooks/useRefresh"
 import { useSetResults } from "@/hooks/useSetResults"
 
+import getReplaceQuestion from "@/utils/getReplaceQuestion"
 import { ROUTES } from "@/utils/routes"
 import uploadModelAndSampleFiles from "@/utils/uploadModelAndSampleFiles"
 
@@ -54,9 +55,9 @@ export default function SettingsForm() {
   const inputType = useModelSummaryQuery({modelName: modelSelection}, {enabled: isOnServer, retry: false}).data?.modelSummary?.inputType
 
   const {mutate:runPipeline, isLoading: runPipelineIsLoading} = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (replace: boolean) => {
       const newModelFile = modelSelection===CUSTOM_MODEL_VALUE ? uploadModelFile : null
-      await uploadModelAndSampleFiles(newModelFile, sampleFiles) //first upload the model and sample files
+      await uploadModelAndSampleFiles(newModelFile, sampleFiles, replace) //first upload the model and sample files
       refresh(newModelFile?.name)
 
       /* Run pipeline */
@@ -87,7 +88,7 @@ export default function SettingsForm() {
       router.push(ROUTES.DASHBOARD) //redirect to dashboard
     },
     onError: (error) => {
-      dispatch(showModal({
+      dispatch(showModal(getReplaceQuestion(error, uploadModelFile?.name ?? "", () => runPipeline(true)) ?? {
         body: (error as Error).message,
         canClose: true,
         header: "Error Running Pipeline",
@@ -163,7 +164,7 @@ export default function SettingsForm() {
 
       <hr/>
 
-      <Button variant="primary" onClick={() => !disabled && runPipeline()} disabled={disabled}>{text}</Button>
+      <Button variant="primary" onClick={() => !disabled && runPipeline(false)} disabled={disabled}>{text}</Button>
       <br/>
     </div>
   )
