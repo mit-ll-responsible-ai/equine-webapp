@@ -1,31 +1,19 @@
 # Copyright (c) 2026 Massachusetts Institute of Technology
 # SPDX-License-Identifier: MIT
-import os
-
 import time
 import torch
 import equine as eq
 
-from equine_webapp.utils import SERVER_CONFIG, combine_data_files, get_model_path, use_label_names
+from equine_webapp.utils import SERVER_CONFIG, combine_data_files, get_file_path, get_model_path, get_run_path, save_upload, use_label_names
 from equine_webapp.model_manager import model_manager
 
 def resolve_upload_model(_, info, model_file):
-    model_save_path = os.path.join(os.getcwd(), SERVER_CONFIG.MODEL_FOLDER_PATH, model_file.filename)
-    model_file.save(model_save_path)
+    save_upload(model_file, SERVER_CONFIG.MODEL_FOLDER_PATH)
+    return {"success" : True}
 
-    if os.path.isfile(model_save_path):
-        return {"success" : True}
-    else:
-        raise OSError("File not saved")
-    
-def resolve_upload_file(_, info, file): #TODO Deduplicate code from upload model endpoint
-    save_path = os.path.join(os.getcwd(), SERVER_CONFIG.UPLOAD_FOLDER_PATH, file.name)
-    file.save(save_path)
-
-    if os.path.isfile(save_path):
-        return {"success" : True}
-    else:
-        raise OSError("File not saved")
+def resolve_upload_file(_, info, file):
+    save_upload(file, SERVER_CONFIG.UPLOAD_FOLDER_PATH)
+    return {"success" : True}
 
 def resolve_run_inference(_, info, model_name, sample_filenames):
     run_id = int(time.time()) #TODO Better way to generate ID?
@@ -67,8 +55,7 @@ def resolve_run_inference(_, info, model_name, sample_filenames):
 
         samples_json.append(json_data)
 
-    save_filename = f"{run_id}_run_data.pt"
-    torch.save(sample_dataset, os.path.join(SERVER_CONFIG.UPLOAD_FOLDER_PATH, save_filename))
+    torch.save(sample_dataset, get_run_path(run_id))
 
     return {
         "samples": samples_json,
@@ -79,7 +66,8 @@ def resolve_run_inference(_, info, model_name, sample_filenames):
 
 def resolve_train_model(_, info, episodes, sample_filenames, embed_model_name, new_model_name, train_model_type, emb_out_dim = 0):
     model_file = embed_model_name if ".jit" in embed_model_name else embed_model_name + ".jit"
-    model_path = os.path.join(os.getcwd(), SERVER_CONFIG.MODEL_FOLDER_PATH, model_file)
+    model_path = get_file_path(SERVER_CONFIG.MODEL_FOLDER_PATH, model_file)
+    save_path = get_file_path(SERVER_CONFIG.MODEL_FOLDER_PATH, new_model_name + SERVER_CONFIG.MODEL_EXT)
     embed_model = torch.jit.load(model_path)
     input_dtype = next(embed_model.parameters()).dtype
 
@@ -109,6 +97,6 @@ def resolve_train_model(_, info, episodes, sample_filenames, embed_model_name, n
     else:
         raise ValueError(f"Given train_model_type '{train_model_type}' is not valid.")
     
-    model.save(os.path.join(os.getcwd(), SERVER_CONFIG.MODEL_FOLDER_PATH, new_model_name+SERVER_CONFIG.MODEL_EXT))
+    model.save(save_path)
 
     return {"success": True}
