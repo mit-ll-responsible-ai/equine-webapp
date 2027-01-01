@@ -12,25 +12,28 @@ from functools import lru_cache
 
 from tqdm import tqdm
 
-processes_lock = threading.Lock()
+processes_lock = threading.RLock()
 
 
 @lru_cache
 def get_processes():
     """Get the pool of processes. It starts one when a training finds none that is free, and keeps it."""
-    return ProcessPoolExecutor(mp_context=multiprocessing.get_context("spawn"), initializer=prepare_process)
+    server_ends_them = signal.getsignal(signal.SIGINT) is end_trainings
+    return ProcessPoolExecutor(
+        mp_context=multiprocessing.get_context("spawn"), initializer=prepare_process, initargs=(server_ends_them,)
+    )
 
 
-def prepare_process():
-    """End this process without a message on Ctrl-C and when the server's process ends, and lock progress bars within
-    this process only."""
+def prepare_process(server_ends_it):
+    """End this process without a message when the server's process ends, and on Ctrl-C unless end_trainings does it.
+    Lock progress bars within this process only."""
     def wait_for_server():
         multiprocessing.parent_process().join()
         os._exit(1)
 
     tqdm.set_lock(threading.RLock())
     threading.Thread(target=wait_for_server, daemon=True).start()
-    signal.signal(signal.SIGINT, signal.SIG_DFL)
+    signal.signal(signal.SIGINT, signal.SIG_IGN if server_ends_it else signal.SIG_DFL)
     if hasattr(signal, "pthread_sigmask"):
         signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGINT})
 
@@ -65,12 +68,15 @@ def run_in_training_process(function, *args):
         ) from error
 
 
-def end_on_ctrl_c():
-    """Let Ctrl-C end the training processes and then the server, which logs nothing from then on."""
-    def end(signal_number, frame):
-        logging.disable()
+def end_trainings(signal_number, frame):
+    """End the training processes, also one that is being started, and then the server, which logs nothing from then on."""
+    logging.disable()
+    with processes_lock:
         for process in multiprocessing.active_children():
             process.terminate()
-        signal.default_int_handler(signal_number, frame)
+    signal.default_int_handler(signal_number, frame)
 
-    signal.signal(signal.SIGINT, end)
+
+def end_on_ctrl_c():
+    """Let Ctrl-C end the training processes and then the server. Call this before the first training."""
+    signal.signal(signal.SIGINT, end_trainings)
