@@ -55,13 +55,10 @@ def radial_pca_layout(data, random_state=42):
         gradient = np.sum(factor * np.einsum("ijk,ik->ij", delta, derivative), axis=1) / denominator
         return float(value), gradient[1:]
 
-    initial_value, _ = objective(angles[1:])
     result = minimize(
         objective, angles[1:], jac=True, method="L-BFGS-B",
         options={"maxiter": 150, "ftol": 1e-10},
     )
-    if not result.success or not np.isfinite(result.fun) or not np.isfinite(result.x).all():
+    if not np.isfinite(result.fun) or not np.isfinite(result.x).all():
         raise RuntimeError(f"GP radial layout optimization failed: {result.message}")
-    if result.fun > initial_value + 1e-12:
-        raise RuntimeError("GP radial layout optimization increased its objective.")
     return np.vstack((coordinates(np.r_[0.0, result.x]), [0, 0]))

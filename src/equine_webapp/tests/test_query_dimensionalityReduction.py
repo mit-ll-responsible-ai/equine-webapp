@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from scipy.optimize import minimize
 from sklearn.decomposition import PCA
 from sklearn.metrics import pairwise_distances
 from zadu import zadu
@@ -146,7 +147,20 @@ def test_gp_radial_handles_duplicate_collinear_and_collapsed_points(client, data
 
 def test_gp_radial_surfaces_optimizer_failure(client, monkeypatch):
     monkeypatch.setattr(radial_layout, "minimize", lambda *args, **kwargs: SimpleNamespace(
-        success=False, fun=0.0, x=np.zeros(2), message="iteration limit"
+        success=False, fun=np.nan, x=np.zeros(2), message="not a number"
     ))
     result = radial_query(client, [[0, 0], [1, 0], [0, 1], [1, 1]])
-    assert "GP radial layout optimization failed: iteration limit" in result["errors"][0]["message"]
+    assert "GP radial layout optimization failed: not a number" in result["errors"][0]["message"]
+
+
+def test_gp_radial_uses_the_layout_at_the_iteration_limit(client, monkeypatch):
+    results = []
+    def stop_early(*args, **kwargs):
+        results.append(minimize(*args, **{**kwargs, "options": {"maxiter": 2}}))
+        return results[-1]
+    monkeypatch.setattr(radial_layout, "minimize", stop_early)
+    data = np.random.default_rng(12).normal(size=(14, 8))
+    actual = np.asarray(radial_query(client, data)["data"]["dimensionalityReduction"]["embeddings"])
+    assert not results[0].success
+    angles, radii = np.r_[0, results[0].x], np.linalg.norm(data[:-1] - data[-1], axis=1)
+    np.testing.assert_allclose(actual[:-1], radii[:, None] * np.column_stack((np.cos(angles), np.sin(angles))), atol=1e-10)

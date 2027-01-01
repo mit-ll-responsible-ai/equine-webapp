@@ -75,6 +75,8 @@ is a universally best dimensionality-reduction method.
 - Angular optimization can be underdetermined, especially for duplicate,
   collinear, or otherwise degenerate inputs. The implementation handles these
   cases deterministically or reports an optimization failure.
+- The optimization stops after 150 iterations at the latest. The plot then uses
+  the angles found so far. The distances from the query are exact in any case.
 - Adding, removing, or replacing displayed classes can change the optimized
   orientation. The layout should be compared after a slider transition with
   this in mind.
