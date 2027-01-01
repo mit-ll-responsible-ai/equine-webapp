@@ -34,7 +34,7 @@ const FILE: DemoFile = {
 test("a demo file shows each sample with the classes and weights of the dashboard", async () => {
   const example = readDemoFile(FILE)
   expect(example.inputDataType).toBe("Tabular")
-  expect(example.scatterUqData.map(row => row.prototypeSupportEmbeddings.getPrototypeSupportEmbeddings.map(entry => entry.label))).toEqual([["dog"], ["dog", "cat"], ["cat"]])
+  expect(example.scatterUqData.map(row => row.prototypeSupportEmbeddings.getPrototypeSupportEmbeddings.map(entry => entry.label))).toEqual([["dog"], ["dog", "cat"], ["cat", "dog"]])
   expect(example.scatterUqData.map(row => row.structuredEmbeddings)).toEqual([
     {labels: [{prototype: {weight: 1, x: 0, y: 1}, trainingExamples: [{weight: 0.7, x: 0, y: 2}]}], samples: [{x: 0, y: 3}]},
     {
@@ -44,7 +44,13 @@ test("a demo file shows each sample with the classes and weights of the dashboar
       ],
       samples: [{x: 10, y: 8}],
     },
-    {labels: [{prototype: {weight: 1, x: 20, y: 1}, trainingExamples: [{weight: 0.75, x: 20, y: 2}]}], samples: [{x: 20, y: 3}]},
+    {
+      labels: [
+        {prototype: {weight: 1, x: 20, y: 4}, trainingExamples: [{weight: 0.75, x: 20, y: 5}]},
+        {prototype: {weight: 1, x: 20, y: 6}, trainingExamples: [{weight: 0.5, x: 20, y: 7}]},
+      ],
+      samples: [{x: 20, y: 8}],
+    },
   ])
   expect(await example.getInferenceSampleTabularData(2).queryFn()).toEqual({columnHeaders: ["age"], featureData: [2]})
   expect(await example.getSupportExampleTabularData(1).queryFn()).toEqual({columnHeaders: ["age"], featureData: [4]})

@@ -3,6 +3,7 @@ import Verdict from "@/components/Verdict/Verdict"
 import { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition"
 import getMostLikelyClass from "@/utils/getMostLikelyClass"
 import getOutlierMeaning from "@/utils/getOutlierMeaning"
+import { isAboutSeveralClasses } from "@/utils/getRelevantPrototypeSupportEmbeddingsForSample"
 import getRunnerUp from "@/utils/getRunnerUp"
 
 export function SampleConditionText({
@@ -35,7 +36,7 @@ export function SampleConditionText({
     default: //SAMPLE_CONDITIONS.OOD
       return <>
         {heading}
-        <p>This sample is marked, because its outlier score, {score}, reaches your tolerance of {inDistributionThreshold}%. {getOutlierMeaning(modelType)} The best guess of the model is <b>{best.label}</b> with {best.confidence}. Check the class yourself before you use it.{modelType==="EquineProtonet" && " If you train the model, the sample may show a class that is missing in the training data."}</p>
+        <p>This sample is marked, because its outlier score, {score}, reaches your tolerance of {inDistributionThreshold}%. {getOutlierMeaning(modelType)} {isAboutSeveralClasses(condition, modelType) ? <>The best guesses of the model are <b>{best.label}</b> with {best.confidence} and <b>{second.label}</b> with {second.confidence}.</> : <>The best guess of the model is <b>{best.label}</b> with {best.confidence}.</>} Check the class yourself before you use it.{modelType==="EquineProtonet" && " If you train the model, the sample may show a class that is missing in the training data."}</p>
       </>
   }
 }

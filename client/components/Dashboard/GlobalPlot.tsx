@@ -27,7 +27,7 @@ const GlobalPlot = memo(function GlobalPlot({inDistributionThreshold, inputDataT
   //This is basically a set merging operation.
   const mergedPrototypeSupportEmbeddings = Object.values(
     rows.reduce((acc,d) => {
-      getRelevantPrototypeSupportEmbeddingsForSample(d.sample, d.sampleCondition, prototypeSupportEmbeddings).getPrototypeSupportEmbeddings.forEach(pse => {
+      getRelevantPrototypeSupportEmbeddingsForSample(d.sample, d.sampleCondition, prototypeSupportEmbeddings, modelType).getPrototypeSupportEmbeddings.forEach(pse => {
         acc[pse.label] = pse //add this relevant PSE to the set
       })
       return acc
