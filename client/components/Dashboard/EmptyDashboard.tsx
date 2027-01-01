@@ -1,19 +1,23 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
 import React from "react"
+import Alert from 'react-bootstrap/Alert'
 import Button from 'react-bootstrap/Button'
 import Link from "next/link"
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faHome, faUpload } from '@fortawesome/free-solid-svg-icons'
 
+import DocumentTitle from "@/components/DocumentTitle"
 import { ClassProbabilitiesType, SampleType, rawSampleSchema, setModelName, setRunId } from "@/redux/inferenceSettings"
 import { closeModal, showModal } from "@/redux/modal"
 import { useAppDispatch } from "@/redux/reduxHooks"
 
+import useAddress from "@/hooks/useAddress"
 import { useProcessAndSetSamples } from "@/hooks/useProcessAndSetSamples"
 
 import packageJson from "@/package.json"
 import ajvValidate from "@/utils/ajvValidate"
+import getSampleNumber from "@/utils/getSampleNumber"
 import { ROUTES } from "@/utils/routes"
 
 import styles from "./Dashboard.module.scss"
@@ -43,6 +47,7 @@ export type DashboardDataType = {
 export default function EmptyDashboard() {
   const dispatch = useAppDispatch()
   const processAndSetSamples = useProcessAndSetSamples()
+  const linkedSample = useAddress().get("sample")
 
   const uploadDataFile = async (e:React.ChangeEvent<HTMLInputElement>) => {
     dispatch(showModal({ //open the modal
@@ -59,12 +64,12 @@ export default function EmptyDashboard() {
             const data = JSON.parse(evt.target.result) as DashboardDataType //try to JSON parse the string
 
             ajvValidate([rawSampleSchema,dashboardDataSchema],data,"The uploaded file has an invalid schema.")
-            const indexWithoutClasses = data.samples.findIndex(s => Object.keys(s.classProbabilities).length === 0)
+            const sampleWithoutClasses = data.samples.find(s => Object.keys(s.classProbabilities).length === 0)
             if(data.samples.length === 0) {
               throw new Error("The uploaded file has no data")
             }
-            else if(indexWithoutClasses >= 0) {
-              throw new Error(`Sample ${indexWithoutClasses + 1} of the uploaded file has no class probabilities. Download the data again from the dashboard, or delete this sample from the file.`)
+            else if(sampleWithoutClasses) {
+              throw new Error(`Sample ${getSampleNumber(sampleWithoutClasses)} of the uploaded file has no class probabilities. Download the data again from the dashboard, or delete this sample from the file.`)
             }
             else { //parsed data successfully
               if(data.version !== packageJson.version) {
@@ -130,7 +135,9 @@ export default function EmptyDashboard() {
 
   return (
     <div id={styles.emptyDashboard}>
+      <DocumentTitle title="Dashboard"/>
       <div>
+        {linkedSample !== null && <Alert className="m-3 mx-auto" style={{maxWidth: "40rem"}} variant="warning">This link opens sample {linkedSample} of a run, but this browser tab has no results. They leave a tab when it is reloaded or closed. If you downloaded the data of the run, upload the JSON file below to open the sample. If not, analyze the files again and choose the sample in the table.</Alert>}
         <div><b>You don&apos;t have any data for the dashboard yet. You can:</b></div>
         <br/>
         <div style={{marginBottom: "0.5em"}}>Go to the home page to run the pipeline</div>

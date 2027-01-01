@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: MIT
 import { SampleType, setSamples } from "@/redux/inferenceSettings";
 import { showModal } from "@/redux/modal";
+import getSampleNumber from "@/utils/getSampleNumber";
 import { useDispatch } from "react-redux";
 
 type InvalidScoreTrackerType = {
-  index:number, 
+  number:number, 
   label:string, 
   score: number, 
   type: "negative OOD"|"greater than 1 OOD"|"negative class confidence"
@@ -25,14 +26,16 @@ export function useProcessAndSetSamples() {
     const invalidScores: InvalidScoreTrackerType[] = []
 
     //loop over all the samples to make sure the scores are valid
-    samples.forEach((s,index) => {
+    samples.forEach(s => {
+      const number = getSampleNumber(s)
+
       //check that the OOD values make sense
       if(s.ood < 0) {
-        invalidScores.push({index, label:"", score: s.ood, type: "negative OOD"})
+        invalidScores.push({number, label:"", score: s.ood, type: "negative OOD"})
         s.ood = 0 //force the OOD value to be 0
       }
       else if(s.ood > 1) {
-        invalidScores.push({index, label:"", score: s.ood, type: "greater than 1 OOD"})
+        invalidScores.push({number, label:"", score: s.ood, type: "greater than 1 OOD"})
         s.ood = 1 //force the OOD value to be 1
       }
 
@@ -42,18 +45,18 @@ export function useProcessAndSetSamples() {
         classConfidenceSum += value //sum the class confidence scores
 
         if(value < 0) {
-          invalidScores.push({index, label, score: value, type: "negative class confidence"})
+          invalidScores.push({number, label, score: value, type: "negative class confidence"})
           s.classProbabilities[label] = 0 //force the class score to be 0
         }
         else if(value > 1) {
-          invalidScores.push({index, label, score: value, type: "greater than 1 class confidence"})
+          invalidScores.push({number, label, score: value, type: "greater than 1 class confidence"})
           s.classProbabilities[label] = 1 //force the class score to be 1
         }
       })
 
       //if the class confidence scores don't sum close to 1, record an error
       if(classConfidenceSum<0.99 || classConfidenceSum>1.01) {
-        invalidScores.push({index, label:"", score: classConfidenceSum, type: "non 1 class confidence sum"})
+        invalidScores.push({number, label:"", score: classConfidenceSum, type: "non 1 class confidence sum"})
       }
     })
 
@@ -135,7 +138,7 @@ function RenderInvalidScoresError({
       <table style={{width:"100%"}}>
         <thead>
           <tr>
-            <th>Sample Index</th>
+            <th>Sample</th>
             {showLabel && <th>Label</th>}
             <th>{valueColumnHeading}</th>
             {newScore && <th>New Score</th>}
@@ -143,9 +146,9 @@ function RenderInvalidScoresError({
         </thead>
 
         <tbody>
-          {invalidScores.map(({index,label,score}, i) => (
+          {invalidScores.map(({number,label,score}, i) => (
             <tr key={i}>
-              <td>{index}</td>
+              <td>{number}</td>
               {showLabel && <td>{label}</td>}
               <td><code>{score}</code></td>
               {newScore && <td>{newScore}</td>}

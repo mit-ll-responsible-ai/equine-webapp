@@ -32,7 +32,7 @@ function Page({modelType}: {modelType?: string}) {
   return <>
     <ControlBar
       changeClassConfidenceThreshold={n => { thresholds[0] = n }} changeInDistributionThreshold={n => { thresholds[1] = n }}
-      chosen={chosen} classConfidenceThreshold={70} filters={filters} inDistributionThreshold={95} modelType={modelType} samples={SAMPLES} setChosen={setChosen}
+      chosen={chosen} classConfidenceThreshold={70} filters={filters} getUrl={() => ""} inDistributionThreshold={95} modelType={modelType} samples={SAMPLES} setChosen={setChosen}
     />
     <button onClick={() => setFilters(LABELS)}>Select All</button>
     <output>{SAMPLES.filter(sample => sampleMatchesFilters(filters, sample, determineSampleCondition(sample, 70, 95), chosen)).map(sample => sample.inputData.dataIndex).join()}</output>
@@ -161,7 +161,7 @@ test("the description of a mark stays inside the map, whatever its width", async
 
 test("the description of a mark names its three most frequent classes", async () => {
   const samples = [5, 4, 3, 2, 1].flatMap((count, i) => Array.from({length: count}, (_, j) => ({...CONFIDENT, classProbabilities: {[`C${i}`]: 0.9}, inputData: {dataIndex: 10*i + j}})))
-  const page = await render(<ControlBar chosen={new Set()} filters={getFilterLabels(samples)} samples={samples} setChosen={() => {}} classConfidenceThreshold={70} inDistributionThreshold={95} changeClassConfidenceThreshold={() => {}} changeInDistributionThreshold={() => {}}/>)
+  const page = await render(<ControlBar chosen={new Set()} filters={getFilterLabels(samples)} getUrl={() => ""} samples={samples} setChosen={() => {}} classConfidenceThreshold={70} inDistributionThreshold={95} changeClassConfidenceThreshold={() => {}} changeInDistributionThreshold={() => {}}/>)
   await press(map(page), "ArrowRight")
   expect(option(page)?.textContent).toBe("15 samples, Confident: C0 (5), C1 (4), C2 (3), other classes (3)")
 })
@@ -188,7 +188,7 @@ test("the demo shows its 40 samples and its fixed limits", async () => {
   }
   expect(counts).toStrictEqual({"Confident": 15, "Between classes": 6, "Unfamiliar": 19})
   expect(limits(page)).toStrictEqual([])
-  expect(page.textContent).toContain("Total Records: 40")
+  expect(page.textContent).toContain("40 of 40 samples")
   await press(map(page), "Home", "Enter")
-  expect(page.textContent).toMatch(/Total Records: \d(?!\d)/)
+  expect(page.textContent).toMatch(/\D\d of 40 samples/)
 })

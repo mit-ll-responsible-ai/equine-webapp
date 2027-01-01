@@ -11,7 +11,7 @@ import { render } from "@/utils/__tests__/render"
 
 test.each([false, true])("the sliders have names and reach every percentage, disabled: %s", async (disabled) => {
   const noop = () => {}
-  const page = await render(<ControlBar chosen={new Set()} filters={[]} samples={[]} setChosen={noop} disabled={disabled} classConfidenceThreshold={70} inDistributionThreshold={95} changeClassConfidenceThreshold={noop} changeInDistributionThreshold={noop}/>)
+  const page = await render(<ControlBar chosen={new Set()} filters={[]} getUrl={() => ""} samples={[]} setChosen={noop} disabled={disabled} classConfidenceThreshold={70} inDistributionThreshold={95} changeClassConfidenceThreshold={noop} changeInDistributionThreshold={noop}/>)
   const sliders = Array.from(page.querySelectorAll<HTMLInputElement>("input[type=range]"))
   expect(sliders.map(s => [s.getAttribute("aria-label"), s.min, s.max, s.disabled])).toStrictEqual([
     ["Outlier Tolerance", "0", "100", disabled], ["Class Confidence Threshold", "0", "99", disabled],
@@ -30,7 +30,7 @@ test("a help button shows its tooltip on focus until Escape", async () => {
 
 test("the help of the confidence threshold leaves out the samples beyond the outlier tolerance", async () => {
   const noop = () => {}
-  const page = await render(<ControlBar chosen={new Set()} filters={[]} samples={[]} setChosen={noop} classConfidenceThreshold={70} inDistributionThreshold={95} changeClassConfidenceThreshold={noop} changeInDistributionThreshold={noop}/>)
+  const page = await render(<ControlBar chosen={new Set()} filters={[]} getUrl={() => ""} samples={[]} setChosen={noop} classConfidenceThreshold={70} inDistributionThreshold={95} changeClassConfidenceThreshold={noop} changeInDistributionThreshold={noop}/>)
   await act(async () => page.querySelectorAll<HTMLButtonElement>("button[aria-label=Help]")[1].focus())
   await vi.waitFor(() => expect(document.querySelector("[role=tooltip]")?.textContent).toContain('Samples within your outlier tolerance are "Confident" if it is, and "Between classes" if not.'))
 })

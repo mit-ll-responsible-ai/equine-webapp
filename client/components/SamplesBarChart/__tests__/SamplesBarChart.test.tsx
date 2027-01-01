@@ -23,14 +23,14 @@ test("the demo counts each sample for its most likely class and its verdict", as
     ["All classes", "15", "6", "19"],
   ])
 
-  expect(Array.from(page.querySelectorAll("table th[scope=row]")).map(th => th.textContent)).toStrictEqual(rows(page).slice(1).map(([name]) => name))
+  expect(Array.from(page.querySelectorAll("table[class*=samplesBarChart] th[scope=row]")).map(th => th.textContent)).toStrictEqual(rows(page).slice(1).map(([name]) => name))
 
   //show only the unfamiliar sandals
   const label = (text: string) => Array.from(page.querySelectorAll("label")).find(l => l.textContent?.trim()===text)
   for(const text of ["Confident (15)", "Between classes (6)"]) await act(async () => label(text)?.click())
-  expect(page.textContent).toContain("Total Records: 19")
+  expect(page.textContent).toContain("19 of 40 samples")
   await act(async () => label("Sandal (19)")?.click())
-  expect(page.textContent).toContain("Total Records: 4")
+  expect(page.textContent).toMatch(/\D4 of 40 samples/)
 })
 
 test("the bars are as long as their counts", async () => {

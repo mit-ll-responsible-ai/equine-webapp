@@ -18,6 +18,7 @@ interface Props {
   classConfidenceThreshold: number,
   disabled?: boolean, //whether the sliders are fixed
   filters: string[],
+  getUrl: (sample: SampleType) => string, //the address of a sample
   inDistributionThreshold: number,
   modelType?: string,
   samples: SampleType[],
@@ -32,6 +33,7 @@ const ControlBar = (props: Props) => {
     classConfidenceThreshold: initialClassConfidenceThreshold,
     disabled,
     filters,
+    getUrl,
     inDistributionThreshold: initialInDistributionThreshold,
     modelType,
     samples,
@@ -110,6 +112,7 @@ const ControlBar = (props: Props) => {
         classConfidenceThreshold={classConfidenceThreshold}
         disabled={disabled}
         filters={filters}
+        getUrl={getUrl}
         inDistributionThreshold={inDistributionThreshold}
         modelType={modelType}
         samples={samples}

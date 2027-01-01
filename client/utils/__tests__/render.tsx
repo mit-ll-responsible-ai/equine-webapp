@@ -19,7 +19,9 @@ afterEach(async () => act(async () => root?.unmount()))
 /** Render an element in the page with the providers of _app.tsx, in place of the element before */
 export async function render(element: JSX.Element, queryClient = new QueryClient()) {
   await act(async () => root?.unmount())
-  const container = document.body.appendChild(document.createElement("div"))
+  const container = document.createElement("div")
+  container.id = "app"
+  document.body.replaceChildren(container)
   const newRoot = root = createRoot(container)
   await act(async () => newRoot.render(
     <QueryClientProvider client={queryClient}>
