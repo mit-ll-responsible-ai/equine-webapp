@@ -15,7 +15,7 @@ from equine_webapp.encoders import get_encoder_folder, read_encoder, save_encode
 from equine_webapp.media import get_classes, list_media, read_media
 from equine_webapp.training_processes import run_in_training_process
 from equine_webapp.utils import (
-    SERVER_CONFIG, combine_data_files, get_class_names, get_file_path, get_upload_path, index_classes, load_model, new_run_id, read_samples, save_run, save_upload
+    SERVER_CONFIG, combine_data_files, get_class_names, get_file_path, get_upload_path, index_classes, load_model, new_run_id, open_model, read_samples, save_run, save_upload
 )
 
 # What startTraining uses for each model type when the request does not say
@@ -35,7 +35,7 @@ MIN_DEFAULT_SUPPORT = 5 # of an EquineProtonet, if the smallest class is small
 def resolve_upload_model(_, info, model_file):
     if not model_file.filename.endswith(SERVER_CONFIG.MODEL_EXT):
         raise ValueError(f"'{model_file.filename}' is not a model file. Upload one whose name ends in {SERVER_CONFIG.MODEL_EXT}.")
-    save_upload(model_file, SERVER_CONFIG.MODEL_FOLDER_PATH)
+    save_upload(model_file, SERVER_CONFIG.MODEL_FOLDER_PATH, check=lambda path: open_model(path, model_file.filename))
     return {"success" : True}
 
 def resolve_upload_file(_, info, file):

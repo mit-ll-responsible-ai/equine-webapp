@@ -259,9 +259,12 @@ def get_sample_from_data_index(run_id, data_index, model_name:Optional[str]=None
     return sample_dataset.dataset[data_index][0], sample_dataset, feature_names
 
 def load_model(model_name:str):
-    model_path = get_model_path(model_name)
+    return model_manager.get_model(get_model_path(model_name), lambda path: open_model(path, model_name))
+
+def open_model(path, model_name):
+    """Load a model from a file. An error about the file calls it model_name."""
     try:
-        return model_manager.get_model(model_path, open_model)
+        model = eq.load_equine_model(path)
     except eq.LegacyFormatError as error:
         raise ValueError(
             f"Model file '{model_name}' was saved by EQUINE 0.1 and must be converted once. "
@@ -270,10 +273,7 @@ def load_model(model_name:str):
             "then upload the converted file. Convert only files you trust."
         ) from error
     except ValueError as error:
-        raise ValueError(str(error).replace(model_path, model_name)) from error
-
-def open_model(path):
-    model = eq.load_equine_model(path)
+        raise ValueError(str(error).replace(path, model_name)) from error
     if isinstance(model.embedding_model, TransformersEncoder):
         model.embedding_model.known = {} # an encoder takes long, and the pages ask for the same examples again
     return model
@@ -296,12 +296,14 @@ def get_file_path(folder:str, filename:str):
         raise ValueError(f"The name '{filename[:20]}...' takes {len(filename.encode())} bytes, and a file name holds at most 255. Use a shorter name.")
     return os.path.join(folder, filename)
 
-def save_upload(file, folder:str):
-    """Save an uploaded file under its name, replacing a file of that name once the upload is complete."""
+def save_upload(file, folder:str, check=None):
+    """Save an uploaded file under its name, replacing a file of that name once the upload is complete and check, which
+    gets the path of the new file, has not raised an error."""
     path = get_file_path(folder, file.filename)
     partial_path = os.path.join(folder, f".{uuid.uuid4().hex}.upload")
     try:
         file.save(partial_path)
+        if check: check(partial_path)
         os.replace(partial_path, path)
     finally:
         Path(partial_path).unlink(missing_ok=True)

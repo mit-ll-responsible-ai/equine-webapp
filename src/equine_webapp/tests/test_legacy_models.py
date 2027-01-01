@@ -30,6 +30,12 @@ def read(*path):
         return file.read()
 
 
+def store_model(name, content):
+    """Write a file where an earlier version of the server left its models."""
+    with open(os.path.join(SERVER_CONFIG.MODEL_FOLDER_PATH, name), "wb") as file:
+        file.write(content)
+
+
 def assert_model_is_accepted(client, name, content):
     """Upload a model and predict one example at the center of each class it was trained on."""
     assert upload(client, "uploadFile", "corners.csv", b"0,1\n3,0\n0,3\n-3,-3\n")["data"]["uploadFile"]["success"]
@@ -41,7 +47,7 @@ def assert_model_is_accepted(client, name, content):
 
 @pytest.mark.parametrize("name", ["protonet_0_1_8.eq", "gp_0_1_8.eq"])
 def test_a_model_from_equine_0_1_is_accepted_once_converted(client, name):
-    assert upload(client, "uploadModel", name, read(name))["data"]["uploadModel"]["success"]
+    store_model(name, read(name))
 
     message = post_graphql(client, RUN_INFERENCE, modelName=name)["errors"][0]["message"]
     assert message.startswith(f"Model file '{name}' was saved by EQUINE 0.1 and must be converted once.")
@@ -64,7 +70,7 @@ def test_the_conversion_of_the_readme(client, tmp_path, name):
 
 
 def test_a_file_that_is_no_model_is_named_without_its_path(client):
-    assert upload(client, "uploadModel", "text.eq", b"not a model")["data"]["uploadModel"]["success"]
+    store_model("text.eq", b"not a model")
 
     message = post_graphql(client, RUN_INFERENCE, modelName="text.eq")["errors"][0]["message"]
     assert "'text.eq' is not an EQUINE model file" in message
