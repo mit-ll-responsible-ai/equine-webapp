@@ -6,9 +6,10 @@ import { useMutation } from "@tanstack/react-query"
 
 import useRefresh from "@/hooks/useRefresh"
 import graphqlMultipartFormFetcher from "@/utils/graphqlMultipartFormFetcher"
-import uploadModelAndSampleFiles from "@/utils/uploadModelAndSampleFiles"
+import uploadModelAndSampleFiles, { uploadNewSampleFiles } from "@/utils/uploadModelAndSampleFiles"
 
 import {
+  InputType,
   StartTrainingDocument,
   StartTrainingMutation,
   StartTrainingMutationVariables
@@ -19,8 +20,10 @@ const INITIAL_FORM = {
   activation: "relu",
   embOutDim: "",
   embOutDimAutoDetect: true,
+  encoder: "", //empty is the first public one
   episodes: "", //empty uses the server's default for the model type
   hiddenSizesText: "64, 64",
+  inputType: InputType.Table,
   newModelName: "My New Model",
   sampleFiles: [] as File[],
   supportSize: "", //empty uses the server's default for the model type
@@ -50,7 +53,8 @@ function useTrainingState() {
   const {data:trainedModel, error, isLoading:isTraining, mutate:startTraining, reset, variables:request} = useMutation<TrainedModel, Error, TrainingRequest>({
     mutationFn: async ({files, start, variables}) => {
       setIsUploading(true)
-      await uploadModelAndSampleFiles(null, files).finally(() => setIsUploading(false))
+      //pictures, videos and recordings are uploaded when they are selected
+      await (variables.inputType === InputType.Table ? uploadModelAndSampleFiles(null, files) : uploadNewSampleFiles(files)).finally(() => setIsUploading(false))
 
       const data = await graphqlMultipartFormFetcher<StartTrainingMutation, StartTrainingMutationVariables>(
         StartTrainingDocument, variables

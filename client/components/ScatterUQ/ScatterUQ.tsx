@@ -3,6 +3,7 @@ import { extent, scaleLinear } from 'd3'
 
 import useWidth from '@/hooks/useWidth'
 import { SAMPLE_CONDITIONS } from '@/utils/determineSampleCondition'
+import getClassAverageName from '@/utils/getClassAverageName'
 import getMostLikelyClass from '@/utils/getMostLikelyClass'
 
 import Axes from './Axes'
@@ -71,7 +72,7 @@ export default function ScatterUQ({
     containerWidth,
     height,
     (domainX[1]-domainX[0]) / (domainY[1]-domainY[0]),
-    isOneSample && inputDataType === "Image",
+    isOneSample && (inputDataType === "Image" || inputDataType === "Video"),
   )
 
   /* Scales, Points */
@@ -167,7 +168,7 @@ export default function ScatterUQ({
         <div className={styles["uq-viz-plot"]}>
           <div style={{position: "relative"}}>
             <svg
-              aria-label={`Scatter plot of ${samples ? `${samples.length} inference sample(s) and ` : ""}the training examples and prototypes of ${prototypeSupportEmbeddings.getPrototypeSupportEmbeddings.map(l => l.label).join(", ")}`}
+              aria-label={`Scatter plot of ${samples ? `${samples.length} inference sample(s) and ` : ""}the training examples and ${getClassAverageName(modelType)}s of ${prototypeSupportEmbeddings.getPrototypeSupportEmbeddings.map(l => l.label).join(", ")}`}
               role="img"
               style={{ width: svgWidth, height: svgHeight }}
               // onClick={onClickInvertSvgPixelSpace}

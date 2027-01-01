@@ -6,6 +6,7 @@ import { ModelSummaryDocument, ModelSummaryQuery, ModelSummaryQueryVariables, fe
 import { InputDataType, SampleType, setKept, setResults } from "@/redux/inferenceSettings";
 import { showModal } from "@/redux/modal";
 import { useAppDispatch, useAppSelector } from "@/redux/reduxHooks";
+import { DATA_TYPE_OF_INPUTS } from "@/utils/dataTypeOfInputs";
 import getSampleNumber from "@/utils/getSampleNumber";
 import { keepResults } from "@/utils/keptResults";
 
@@ -29,7 +30,7 @@ export function useSetResults() {
   const selectedInputDataType = useAppSelector(state => state.inferenceSettings.selectedInputDataType)
   const serverUrl = useAppSelector(state => state.uiSettings.serverUrl)
 
-  return async ({inputDataType=selectedInputDataType, modelName, runId, samples}: {inputDataType?: InputDataType, modelName: string, runId: number, samples: SampleType[]}) => {
+  return async ({inputDataType, modelName, runId, samples}: {inputDataType?: InputDataType, modelName: string, runId: number, samples: SampleType[]}) => {
     const invalidScores: InvalidScoreTrackerType[] = []
 
     //loop over all the samples to make sure the scores are valid
@@ -123,7 +124,12 @@ export function useSetResults() {
       queryFn: fetcher<ModelSummaryQuery, ModelSummaryQueryVariables>(ModelSummaryDocument, {modelName}),
       staleTime: Infinity,
     }).catch(() => undefined)
-    const results = {dateTrained: summary?.modelSummary?.dateTrained, inputDataType, modelName, runId, samples, serverUrl}
+    const inputType = summary?.modelSummary?.inputType
+    const results = {
+      dateTrained: summary?.modelSummary?.dateTrained,
+      inputDataType: inputDataType ?? (inputType ? DATA_TYPE_OF_INPUTS[inputType] : selectedInputDataType),
+      modelName, runId, samples, serverUrl,
+    }
     dispatch(setResults(results))
     keepResults(results).then(kept => dispatch(setKept(kept)))
   }

@@ -13,6 +13,7 @@ from ariadne import combine_multipart_data, graphql_sync
 
 import torch
 from torchvision.transforms import ToPILImage
+from torchvision.utils import make_grid
 
 from equine_webapp.architectures import cut_padding
 from equine_webapp.training_processes import end_on_ctrl_c
@@ -77,8 +78,8 @@ def handle_render_support_image(model_name, data_index):
     return send_img_tensor_as_file(support_example, f"{model_name}_{data_index}")
 
 def send_img_tensor_as_file(img_tensor, filename):
-    if img_tensor.dim() == 4: # the frames of a video: the one in the middle unless the request names one
-        img_tensor = img_tensor[request.args.get("frame", len(img_tensor) // 2, type=int)]
+    if img_tensor.dim() == 4: # the frames of a video: the one in the middle, unless the request asks for all in one image
+        img_tensor = make_grid(img_tensor, nrow=4, padding=0) if request.args.get("frame") == "all" else img_tensor[len(img_tensor) // 2]
     img = ToPILImage()(img_tensor.to(torch.uint8))
     img_buf = io.BytesIO()
     img.save(img_buf, format="png")

@@ -33,15 +33,15 @@ export default function getPoints({
   structuredEmbeddings,
 }: Args) {
   const labels = prototypeSupportEmbeddings.getPrototypeSupportEmbeddings
-  const isImage = inputDataType === "Image"
+  const isImage = inputDataType === "Image" || inputDataType === "Video"
   const getPixels = ({x, y}: Coordinate2DType) => ({x: scaleX(x), y: scaleY(y)})
 
   return {
     prototypes: labels.map(({label}, labelIdx): Point => ({
       ...getPixels(structuredEmbeddings.labels[labelIdx].prototype),
       label,
-      msg: <PrototypeMessage label={label}/>,
-      name: `Prototype of ${label}`,
+      msg: <PrototypeMessage label={label} modelType={modelType}/>,
+      name: `${modelType === "EquineProtonet" ? "Prototype" : "Class average"} of ${label}`,
     })),
     samples: (sampleConditions && samples || []).map((sample, i): Point => ({
       ...getPixels(structuredEmbeddings.samples[i]),

@@ -3,6 +3,7 @@
 query ModelSummary($modelName: String!) {
   modelSummary(modelName: $modelName) {
     dateTrained
+    inputType
     lastModified
     modelType
     numTrainExamples {

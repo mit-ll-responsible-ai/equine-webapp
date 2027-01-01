@@ -15,8 +15,8 @@ type RenderInputProps = {
 }
 
 export default function RenderInput(props:RenderInputProps) {
-  if(props.inputDataType === "Image") {
-    return <RenderInputAsImage {...props}/>
+  if(props.inputDataType !== "Tabular") {
+    return <RenderInputAsMedia {...props}/>
   }
   //if you want to render other input types, create a new component to handle that
   const { dataIndex, getInferenceSampleTabularData, getSupportExampleTabularData } = props
@@ -32,31 +32,22 @@ export default function RenderInput(props:RenderInputProps) {
 
 
 
-function RenderInputAsImage({
+function RenderInputAsMedia({
   dataIndex,
   getInferenceSampleImageSrc,
   getSupportExampleImageSrc,
+  inputDataType,
 }:RenderInputProps) {
-  if(getInferenceSampleImageSrc && getSupportExampleImageSrc) {
-    const text = "The RenderInputAsImage component expects either getInferenceSampleImageSrc or getSupportExampleImageSrc props to be defined, but not both to be defined"
+  const getSrc = getInferenceSampleImageSrc || getSupportExampleImageSrc
+  if(!getSrc || (getInferenceSampleImageSrc && getSupportExampleImageSrc)) {
+    const text = "The RenderInputAsMedia component expects either getInferenceSampleImageSrc or getSupportExampleImageSrc props to be defined, and not both"
     console.warn(text)
     return <p>{text}</p>
   }
-  else if(getInferenceSampleImageSrc) {
-    return (
-      <img src={getInferenceSampleImageSrc(dataIndex)} alt="inference sample"/>
-    )
-  }
-  else if(getSupportExampleImageSrc) {
-    return (
-      <img src={getSupportExampleImageSrc(dataIndex)} alt="support example"/>
-    )
-  }
-  else {
-    const text = "The RenderInputAsImage component expects either getInferenceSampleImageSrc or getSupportExampleImageSrc props to be defined, but both are undefined"
-    console.warn(text)
-    return <p>{text}</p>
-  }
+  const name = getInferenceSampleImageSrc ? "inference sample" : "support example"
+  if(inputDataType === "Sound") return <audio aria-label={name} controls src={getSrc(dataIndex)} style={{width: "100%"}}/>
+  if(inputDataType === "Video") return <img src={`${getSrc(dataIndex)}?frame=all`} alt={`frames of the ${name}, from left to right and from top to bottom`}/>
+  return <img src={getSrc(dataIndex)} alt={name}/>
 }
 
 

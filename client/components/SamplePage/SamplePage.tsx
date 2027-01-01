@@ -50,9 +50,10 @@ export default function SamplePage({getUrl, linkProblem, number, renderPlot, row
       </nav>
 
       <TopHeading>Sample {number}</TopHeading>
-      <p>{index < 0 ? "Not in the table, because of the filters or your choice on the map." : `${index + 1} of ${table.rows.length} in the table, ${table.sortingText}.`}</p>
+      <p>{index < 0 ? "Not in the table, because of the filters or your choice on the map." : `${index + 1} of ${table.rows.length} in the table, ${table.sortingText}.`}{row.sample.inputData.file && ` From the file ${row.sample.inputData.file}.`}</p>
       <SampleConditionText {...props} condition={row.sampleCondition} sample={row.sample}/>
-      <HowToReadPlots/>
+      <p>The plot is flat, so distances in it are only approximate. The panel with a training example first shows the one that is really closest to the sample for the model.</p>
+      <HowToReadPlots modelType={props.modelType}/>
       {renderPlot(row)}
     </div>
   )

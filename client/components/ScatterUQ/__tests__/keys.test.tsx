@@ -26,7 +26,7 @@ const press = (page: Element, key: string) => act(async () => {
   page.querySelector("[role=listbox]")!.dispatchEvent(event)
   expect(event.defaultPrevented).toBe(key !== "Tab")
 })
-const panels = (page: Element) => Array.from(page.querySelectorAll("[class$=sidebar], [class*=sidebar_]")).map(panel => panel.querySelector("img")?.getAttribute("src") || panel.textContent!.match(/prototype for the label (\w+)/)![1])
+const panels = (page: Element) => Array.from(page.querySelectorAll("[class$=sidebar], [class*=sidebar_]")).map(panel => panel.querySelector("img")?.getAttribute("src") || panel.textContent!.match(/class average for the label (\w+)/)![1])
 const option = (page: Element) => {
   const list = page.querySelector("[role=listbox]")!
   const chosen = document.getElementById(list.getAttribute("aria-activedescendant")!)!
@@ -57,7 +57,7 @@ test("Enter shows a point in the first panel of a plot without a single sample",
   expect(panels(page)).toStrictEqual(["/example/0", "/example/2"])
   await press(page, "End")
   await press(page, "ArrowLeft")
-  expect(option(page)).toStrictEqual(["Prototype of Bag", "5", "6"])
+  expect(option(page)).toStrictEqual(["Class average of Bag", "5", "6"])
   await press(page, "Enter")
   await press(page, "Home")
   expect(panels(page)).toStrictEqual(["Bag", "/example/0"])

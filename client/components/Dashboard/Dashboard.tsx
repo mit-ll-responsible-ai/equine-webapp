@@ -250,6 +250,12 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
           inDistributionThreshold={inDistributionThreshold}
           modelType={modelType}
           numSamples={samples.length}
+          renderInput={inputDataType === "Tabular" ? undefined : ({inputData}) => (
+            <div className="align-items-center d-flex fw-normal gap-2 small text-break">
+              {inputDataType !== "Sound" && <img alt="" height={48} loading="lazy" src={`${serverUrl}${ROUTES.API_INFERENCE_IMAGE}/${runId}/${inputData.dataIndex}`}/>}
+              {inputData.file}
+            </div>
+          )}
         />
 
         <div className="box">
@@ -284,7 +290,7 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
       <h1>Results for model: {modelName}</h1>
       {uqVizError ? (
         <>
-          <p>Error getting the prototype and support example embeddings for model {modelName}:</p>
+          <p>Error getting the training examples of the model {modelName}:</p>
           <pre className="text-wrap">{(uqVizError as Error).message}</pre>
         </>
       ) : isModelReplaced ? (

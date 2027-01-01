@@ -25,6 +25,7 @@ import { useModelSummaryQuery, useGetPrototypeSupportEmbeddingsQuery } from '@/g
 
 import { useRouter } from 'next/router';
 import { INPUT_DATA_TYPES, setSelectedInputDataType } from '@/redux/inferenceSettings';
+import { DATA_TYPE_OF_INPUTS } from '@/utils/dataTypeOfInputs';
 import { isIn } from '@/utils/isIn';
 
 
@@ -36,7 +37,7 @@ const ModelSummaryPage = () => {
   const {
     runId,
     samples,
-    selectedInputDataType: inputDataType,
+    selectedInputDataType,
   } = useAppSelector(state => state.inferenceSettings)
   const darkMode = useDarkMode()
   const serverUrl = useAppSelector(state => state.uiSettings.serverUrl)
@@ -72,9 +73,11 @@ const ModelSummaryPage = () => {
     else if(data?.modelSummary) {
       const {
         dateTrained,
+        inputType,
         modelType,
         numTrainExamples
       } = data.modelSummary
+      const inputDataType = inputType ? DATA_TYPE_OF_INPUTS[inputType] : selectedInputDataType
 
       return (
         <div>
@@ -104,9 +107,9 @@ const ModelSummaryPage = () => {
 
           <div className="box">
             <h2>Uncertainty Quantification Visualization</h2>
-            <div className="mb-3" style={{maxWidth: "20rem"}}>
+            {!inputType && <div className="mb-3" style={{maxWidth: "20rem"}}>
               <SelectInputDataType title="Show the Training Examples as"/>
-            </div>
+            </div>}
             {(() => {
               if(prototypeSupportEmbeddingsIsLoading) {
                 return <p>Loading...</p>
@@ -114,7 +117,7 @@ const ModelSummaryPage = () => {
               else if(prototypeSupportEmbeddingsError) {
                 return (
                   <>
-                    <p>Error getting the prototype and support example embeddings for model {modelName}:</p>
+                    <p>Error getting the training examples of the model {modelName}:</p>
                     <pre>{(prototypeSupportEmbeddingsError as Error).message}</pre>
                   </>
                 )
@@ -129,7 +132,7 @@ const ModelSummaryPage = () => {
                     prototypeSupportEmbeddings={prototypeSupportEmbeddings}
                     serverUrl={serverUrl}
                   >
-                    {props => <ScatterUQ {...props}/>}
+                    {props => <ScatterUQ modelType={modelType} {...props}/>}
                   </ScatterUQDataWrapper>
                 )
               }
