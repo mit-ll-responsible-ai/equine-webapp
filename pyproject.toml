@@ -21,7 +21,7 @@ requires-python = ">=3.11"
 dependencies = [
     "ariadne",
     "av>=18.1",
-    "equine>=0.2.0",
+    "equine>=0.2.0rc1",
     "flask",
     "flask-cors",
     "numba>=0.60",
