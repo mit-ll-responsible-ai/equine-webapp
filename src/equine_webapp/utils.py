@@ -55,15 +55,14 @@ class SampleDataset:
 torch.serialization.add_safe_globals([SampleDataset, TensorDataset])
 
 
-def combine_data_files(filename_list, is_train=False):
+def combine_data_files(filename_list, is_train=False, column_names=None):
     """Read uploaded tables and tensors as one dataset. Returns it, and the name of the class of each example of training
-    files, else None."""
+    files, else None. The columns of each table are put in the order of column_names, or of the first table."""
     if len(filename_list) == 0:
         raise ValueError("There are no data files. Select at least one.")
 
     dataset_list = []
     dataset_filenames = []
-    column_headers = []
     labels = [] if is_train else None
 
     for filename in filename_list:
@@ -84,12 +83,12 @@ def combine_data_files(filename_list, is_train=False):
                     raise ValueError(f"Data file '{filename}' {problem}. Put the class of each row in one column with the heading 'label'.")
                 labels += read_label_column(file_path, dataframe.pop(label_columns[0]).name, filename)
 
+            if column_names is None: column_names = list(dataframe.columns)
+            dataframe = order_columns(dataframe, column_names, filename)
             text_columns = [str(name) for name in dataframe if not pd.api.types.is_numeric_dtype(dataframe[name])]
             if text_columns:
                 raise ValueError(f"Data file '{filename}' has columns that are not numbers: {', '.join(text_columns)}. Remove them or replace their values with numbers.")
             tensor_dataset = TensorDataset(torch.from_numpy(dataframe.to_numpy(dtype=float)))
-
-            column_headers = list(dataframe.columns)
 
         elif file_ext == ".pt":
             try:
@@ -129,10 +128,20 @@ def combine_data_files(filename_list, is_train=False):
         raise ValueError(f"The examples in the data files have different shapes: {', '.join(f'{shape} in {name!r}' for name, shape in zip(filename_list, shapes))}. Upload files with the same features.")
     tensor_dataset = TensorDataset(torch.concat([data.tensors[0] for data in dataset_list], dim=0)) #TODO Typechecking?
 
-    if len(column_headers) == 0:
-        column_headers = [x for x in range(0, tensor_dataset.tensors[0].shape[1])]
-    
-    return SampleDataset(tensor_dataset, dataset_filenames, column_headers), labels
+    return SampleDataset(tensor_dataset, dataset_filenames, column_names), labels
+
+
+def order_columns(dataframe, names, filename):
+    """Put the columns of a table in the order of these names. It must have exactly these columns."""
+    missing = [name for name in names if name not in dataframe]
+    others = [name for name in dataframe if name not in names]
+    if missing or others:
+        differences = " ".join(
+            f"{title}: {', '.join(map(repr, columns[:5]))}{f' and {len(columns) - 5} more' if len(columns) > 5 else ''}."
+            for title, columns in (("Missing", missing), ("Unknown", others)) if columns
+        )
+        raise ValueError(f"Data file '{filename}' has other columns than expected. {differences} Use the same column names in all files, as in the training data, and remove other columns.")
+    return dataframe[names]
 
 
 def read_label_column(path, heading, filename):
@@ -180,7 +189,7 @@ def read_samples(filenames, model, is_labeled=False):
     each if the files are labeled like training files, else None."""
     network = model.embedding_model
     if not isinstance(network, TransformersEncoder):
-        samples, classes = combine_data_files(filenames, is_train=is_labeled)
+        samples, classes = combine_data_files(filenames, is_labeled, model.get_feature_names())
         # transform the samples if necessary here
         return samples, samples.dataset.tensors[0].to(next(network.parameters()).dtype), classes
     if len(filenames) == 0:

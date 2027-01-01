@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Massachusetts Institute of Technology
 # SPDX-License-Identifier: MIT
+import itertools
 import os
 import warnings
 from unittest.mock import patch
@@ -12,7 +13,7 @@ import torch
 from equine_webapp.graphql import mutation_resolvers
 from equine_webapp.graphql.mutation_resolvers import explain_warning
 from equine_webapp.tests.utils import (
-    RUN_INFERENCE, assert_labels_are_consistent, get_summary, make_blobs, post_graphql, upload, upload_dataset
+    RUN_INFERENCE, TEST_MODEL, assert_labels_are_consistent, assert_most_are_right, get_summary, make_blobs, post_graphql, upload, upload_dataset
 )
 from equine_webapp.utils import SERVER_CONFIG, combine_data_files, index_classes, load_model, name_labels
 
@@ -26,6 +27,13 @@ START_TRAINING = """
         episodes: $episodes, hiddenSizes: $hiddenSizes, activation: $activation, embOutDim: $embOutDim,
         supportSize: $supportSize
       ) { success warnings }
+    }
+"""
+
+
+SAMPLE_FEATURES = """
+    query Test($runId: Int!, $dataIndex: Int!) {
+      renderInferenceFeatureData(runId: $runId, modelName: "trained", dataIndex: $dataIndex) { columnHeaders featureData }
     }
 """
 
@@ -192,6 +200,52 @@ def test_several_files_are_joined(client):
     upload_training_data(client, "second.pt", X[60:], Y[60:])
     start_training(client, "EquineGP", "", sampleFilenames=["first.csv", "second.pt"], episodes=1)
     assert [count["numExamples"] for count in get_summary(client, "trained.eq")["numTrainExamples"]] == [40, 40, 40]
+
+
+def upload_table(client, filename, table):
+    assert upload(client, "uploadFile", filename, table.to_csv(index=False).encode())["data"]["uploadFile"]["success"]
+
+
+@pytest.mark.parametrize("model_type", ["EquineProtonet", "EquineGP"])
+def test_columns_are_found_by_name_in_any_order(client, model_type):
+    X, Y = make_blobs([0, 1, 2], [40, 40, 40])
+    names = ["width", "height", "weight"]
+    table = pd.DataFrame(X.numpy(), columns=names).assign(label=Y.numpy())
+    upload_table(client, "first.csv", table[:60])
+    upload_table(client, "second.csv", table[60:][["weight", "label", "width", "height"]])
+    assert start_training(client, model_type, "", sampleFilenames=["first.csv", "second.csv"])["data"]["startTraining"]["success"]
+
+    answers = []
+    for order in itertools.permutations(names):
+        upload_table(client, "samples.csv", table[list(order)])
+        upload_table(client, "labeled.csv", table[[*order, "label"]])
+        samples = post_graphql(client, RUN_INFERENCE, modelName="trained", sampleFilenames=["samples.csv"])["data"]["runInference"]["samples"]
+        test = post_graphql(client, TEST_MODEL, modelName="trained", filenames=["labeled.csv"])["data"]["testModel"]
+        features = post_graphql(client, SAMPLE_FEATURES, runId=test.pop("runId"), dataIndex=70)["data"]["renderInferenceFeatureData"]
+        assert features == {"columnHeaders": names, "featureData": pytest.approx(X[70].tolist())}
+        answers.append((samples, test))
+    assert_most_are_right(answers[0][0], [str(label) for label in Y.tolist()])
+    assert all(answer == answers[0] for answer in answers)
+
+
+@pytest.mark.parametrize("columns, differences", [
+    (["width", "height"], "Missing: 'weight'."),
+    (["weight", "height", "width", " age"], "Unknown: ' age'."),
+    (["width", "height", "1", "2", "3", "4", "5", "6", "7"], "Missing: 'weight'. Unknown: '1', '2', '3', '4', '5' and 2 more."),
+])
+def test_a_table_with_other_columns_is_explained(client, columns, differences):
+    X, Y = make_blobs([0, 1], [40, 40])
+    upload_table(client, "train.csv", pd.DataFrame(X.numpy(), columns=["width", "height", "weight"]).assign(label=Y.numpy()))
+    start_training(client, "EquineGP", "train.csv", episodes=1)
+    other = pd.DataFrame(torch.ones(2, len(columns)).numpy(), columns=columns)
+    upload_table(client, "other.csv", other)
+    upload_table(client, "labeled.csv", other.assign(label=[0, 1]))
+
+    run = post_graphql(client, RUN_INFERENCE, modelName="trained", sampleFilenames=["other.csv"])["errors"][0]["message"]
+    test = post_graphql(client, TEST_MODEL, modelName="trained", filenames=["labeled.csv"])["errors"][0]["message"]
+    training = refusal(client, "EquineGP", "", sampleFilenames=["train.csv", "labeled.csv"])
+    for filename, message in (("other.csv", run), ("labeled.csv", test), ("labeled.csv", training)):
+        assert message.startswith(f"Data file '{filename}' has other columns than expected. {differences} Use the same column names in all files")
 
 
 def test_training_again_under_a_name_replaces_the_model(client):
