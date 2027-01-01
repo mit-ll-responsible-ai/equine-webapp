@@ -14,7 +14,7 @@ from equine_webapp.utils import SERVER_CONFIG, get_sample_from_data_index
 
 START_TRAINING = """
     mutation Test($type: String!) {
-      startTraining(newModelName: "tested", trainModelType: $type, sampleFilenames: ["blobs.pt"], hiddenSizes: [], episodes: 50, supportSize: 10) { success }
+      startTraining(replace: true, newModelName: "tested", trainModelType: $type, sampleFilenames: ["blobs.pt"], hiddenSizes: [], episodes: 50, supportSize: 10) { success }
     }
 """
 LABELS = [3, 1, 2]

@@ -5,6 +5,9 @@ import React, { createContext, useCallback, useContext, useRef, useState } from 
 import { useMutation } from "@tanstack/react-query"
 
 import useRefresh from "@/hooks/useRefresh"
+import { showModal } from "@/redux/modal"
+import { useAppDispatch } from "@/redux/reduxHooks"
+import getReplaceQuestion from "@/utils/getReplaceQuestion"
 import graphqlMultipartFormFetcher from "@/utils/graphqlMultipartFormFetcher"
 import uploadModelAndSampleFiles, { uploadNewSampleFiles } from "@/utils/uploadModelAndSampleFiles"
 
@@ -48,6 +51,7 @@ function useTrainingState() {
   const [hasNews, setHasNews] = useState<boolean>(false) //whether a training ended while another page was shown
   const [isUploading, setIsUploading] = useState<boolean>(false)
   const isPageShown = useRef<boolean>(false)
+  const dispatch = useAppDispatch()
   const refresh = useRefresh()
 
   const {data:trainedModel, error, isLoading:isTraining, mutate:startTraining, reset, variables:request} = useMutation<TrainedModel, Error, TrainingRequest>({
@@ -65,7 +69,15 @@ function useTrainingState() {
       refresh(variables.newModelName + ".eq")
       return {milliseconds: Date.now() - start, modelName: variables.newModelName, warnings: data.startTraining.warnings}
     },
-    onSettled: () => setHasNews(!isPageShown.current),
+    onError: (error, {files, variables}) => {
+      const question = getReplaceQuestion(
+        error, `${variables.newModelName}.eq`, () => startTraining({files, start: Date.now(), variables: {...variables, replace: true}}), "choose another name and start the training again",
+      )
+      if(!question) return setHasNews(!isPageShown.current)
+      reset()
+      dispatch(showModal(question))
+    },
+    onSuccess: () => setHasNews(!isPageShown.current),
   })
 
   //every change of the form removes the error of the last training, whichever field it is about

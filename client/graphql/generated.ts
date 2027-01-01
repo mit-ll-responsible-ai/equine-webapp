@@ -112,6 +112,7 @@ export type MutationStartTrainingArgs = {
   hiddenSizes?: Array<Scalars['Int']['input']>;
   inputType?: InputType;
   newModelName: Scalars['String']['input'];
+  replace?: Scalars['Boolean']['input'];
   sampleFilenames: Array<Scalars['String']['input']>;
   supportSize?: InputMaybe<Scalars['Int']['input']>;
   trainModelType: Scalars['String']['input'];
@@ -278,6 +279,7 @@ export type StartTrainingMutationVariables = Exact<{
   trainModelType: Scalars['String']['input'];
   embOutDim?: InputMaybe<Scalars['Int']['input']>;
   supportSize?: InputMaybe<Scalars['Int']['input']>;
+  replace: Scalars['Boolean']['input'];
 }>;
 
 
@@ -429,7 +431,7 @@ export const useTestModelMutation = <
       options
     );
 export const StartTrainingDocument = `
-    mutation StartTraining($activation: String!, $encoder: String, $episodes: Int, $hiddenSizes: [Int!]!, $inputType: InputType!, $newModelName: String!, $sampleFilenames: [String!]!, $trainModelType: String!, $embOutDim: Int, $supportSize: Int) {
+    mutation StartTraining($activation: String!, $encoder: String, $episodes: Int, $hiddenSizes: [Int!]!, $inputType: InputType!, $newModelName: String!, $sampleFilenames: [String!]!, $trainModelType: String!, $embOutDim: Int, $supportSize: Int, $replace: Boolean!) {
   startTraining(
     activation: $activation
     encoder: $encoder
@@ -441,6 +443,7 @@ export const StartTrainingDocument = `
     trainModelType: $trainModelType
     embOutDim: $embOutDim
     supportSize: $supportSize
+    replace: $replace
   ) {
     success
     warnings

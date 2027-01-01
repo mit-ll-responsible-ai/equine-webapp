@@ -106,6 +106,7 @@ const Training = () => {
       inputType,
       newModelName,
       embOutDim: isTable && !embOutDimAutoDetect ? Number(embOutDim) : 0,
+      replace: false,
       sampleFilenames: sampleFiles.map(s => s.name),
       supportSize: supportSize==="" ? undefined : Number(supportSize),
       trainModelType,

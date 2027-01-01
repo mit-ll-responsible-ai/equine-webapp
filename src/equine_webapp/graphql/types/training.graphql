@@ -16,7 +16,8 @@ extend type Mutation {
         embOutDim: Int! = 0, # the width of the embedding; 0 is the number of classes, or 3 if that is larger, and 64 with an encoder
         inputType: InputType! = table,
         encoder: String, # the name of the pretrained encoder that reads the training data, for all types but table; it takes the place of the hidden layers
-        supportSize: Int # the support examples per class; by default 25 for EquineProtonet and 10 for EquineGP
+        supportSize: Int, # the support examples per class; by default 25 for EquineProtonet and 10 for EquineGP
+        replace: Boolean! = false # whether the model takes the place of one with its name, which is refused without it
     ): StartTrainingResult!
 
 }

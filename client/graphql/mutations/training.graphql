@@ -11,6 +11,7 @@ mutation StartTraining(
   $trainModelType: String!,
   $embOutDim: Int,
   $supportSize: Int,
+  $replace: Boolean!,
 ) {
   startTraining(
     activation: $activation,
@@ -23,6 +24,7 @@ mutation StartTraining(
     trainModelType: $trainModelType,
     embOutDim: $embOutDim,
     supportSize: $supportSize,
+    replace: $replace,
   ) {
     success
     warnings

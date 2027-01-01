@@ -29,7 +29,7 @@ START_TRAINING = """
     mutation Test($type: InputType!, $encoder: String = "mine", $model: String! = "EquineGP", $files: [String!]! = ["data.zip"], $supportSize: Int) {
       startTraining(
         newModelName: "trained", trainModelType: $model, sampleFilenames: $files, inputType: $type, encoder: $encoder,
-        episodes: 5, supportSize: $supportSize
+        episodes: 5, supportSize: $supportSize, replace: true
       ) { success warnings }
     }
 """

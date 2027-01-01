@@ -3,6 +3,7 @@
 import itertools
 import os
 import warnings
+from pathlib import Path
 from unittest.mock import patch
 
 import equine as eq
@@ -17,15 +18,16 @@ from equine_webapp.tests.utils import (
 )
 from equine_webapp.utils import SERVER_CONFIG, combine_data_files, index_classes, load_model, name_labels
 
+SMALL_MODEL = Path(__file__).parent / "legacy_models/converted/protonet_0_1_8.eq"
 START_TRAINING = """
     mutation Test(
       $newModelName: String!, $trainModelType: String!, $sampleFilenames: [String!]!, $episodes: Int,
-      $hiddenSizes: [Int!]! = [16], $activation: String!, $embOutDim: Int! = 0, $supportSize: Int
+      $hiddenSizes: [Int!]! = [16], $activation: String!, $embOutDim: Int! = 0, $supportSize: Int, $replace: Boolean! = true
     ) {
       startTraining(
         newModelName: $newModelName, trainModelType: $trainModelType, sampleFilenames: $sampleFilenames,
         episodes: $episodes, hiddenSizes: $hiddenSizes, activation: $activation, embOutDim: $embOutDim,
-        supportSize: $supportSize
+        supportSize: $supportSize, replace: $replace
       ) { success warnings }
     }
 """
@@ -141,7 +143,7 @@ def test_the_defaults_of_training(client, model_type, defaults):
         response = post_graphql(client, """
             mutation Test($trainModelType: String!) {
               startTraining(
-                newModelName: "trained", trainModelType: $trainModelType, sampleFilenames: ["train.pt"]
+                newModelName: "trained", trainModelType: $trainModelType, sampleFilenames: ["train.pt"], replace: true
               ) { success }
             }
         """, trainModelType=model_type)
@@ -255,6 +257,39 @@ def test_training_again_under_a_name_replaces_the_model(client):
         start_training(client, "EquineGP", "train.pt", episodes=1)
         names = [count["label"] for count in get_summary(client, "trained.eq")["numTrainExamples"]]
         assert names == [str(label) for label in labels]
+
+
+def test_a_training_takes_the_place_of_a_model_only_if_asked(client):
+    upload_dataset(client, "train.pt", *make_blobs([0, 1], [40, 40]))
+    assert start_training(client, "EquineGP", "train.pt", episodes=1)["data"]["startTraining"]["success"]
+    file = Path(SERVER_CONFIG.MODEL_FOLDER_PATH, "trained.eq")
+    old = file.read_bytes()
+
+    error, = post_graphql(client, 'mutation { startTraining(newModelName: "trained", trainModelType: "EquineGP", sampleFilenames: ["train.pt"]) { success } }')["errors"]
+    assert error["message"].startswith("The server already has a model named 'trained.eq'. Choose another name")
+    assert error["extensions"]["argument"] == "replace"
+    assert file.read_bytes() == old
+
+    file.unlink()
+    assert start_training(client, "EquineGP", "train.pt", episodes=1, replace=False)["data"]["startTraining"]["success"]
+
+
+@pytest.mark.parametrize("name, same_file", [("trained", "trained"), ("trained", "TRAINED"), ("\u00e9", "e\u0301")])
+def test_a_training_keeps_its_name_until_it_ends(client, monkeypatch, name, same_file):
+    upload_dataset(client, "train.pt", *make_blobs([0, 1], [40, 40]))
+    refusals = []
+
+    def train_meanwhile(function, *args):
+        refusals.append(get_error(client, "EquineGP", "train.pt", newModelName=same_file))
+        refusals.append(upload(client, "uploadModel", f"{same_file}.eq", SMALL_MODEL.read_bytes(), "replace: true")["errors"][0])
+        raise ValueError("This training fails.")
+
+    monkeypatch.setattr(mutation_resolvers, "run_in_training_process", train_meanwhile)
+    assert refusal(client, "EquineGP", "train.pt", newModelName=name) == "This training fails."
+    assert refusals[0]["message"] == f"The server is training another model named '{same_file}.eq' now. Choose another name."
+    assert refusals[0]["extensions"]["argument"] == "newModelName"
+    assert refusals[1]["message"].startswith(f"The server is training a model named '{same_file}.eq' now. Rename your file")
+    assert upload(client, "uploadModel", f"{same_file}.eq", SMALL_MODEL.read_bytes(), "replace: true")["data"]["uploadModel"]["success"]
 
 
 @pytest.mark.parametrize("name", ["../escaped", "a/b", ""])

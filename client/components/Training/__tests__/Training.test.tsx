@@ -7,6 +7,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import getOutlierScoreText from "@/utils/getOutlierScoreText"
 import { change, render } from "@/utils/__tests__/render"
 
+import FeedbackModal from "@/components/FeedbackModal/FeedbackModal"
+
 import Training from "../Training"
 import TrainingNotice from "../TrainingNotice"
 
@@ -15,7 +17,7 @@ let setIsLeft: (isLeft: boolean) => void //leaves the training page or goes back
 function App() {
   const [isLeft, set] = useState(false)
   useEffect(() => { setIsLeft = set }, [])
-  return <>{isLeft ? "Another page" : <Training/>}<TrainingNotice/></>
+  return <>{isLeft ? "Another page" : <Training/>}<TrainingNotice/><FeedbackModal/></>
 }
 let sent: {[name: string]: unknown}[] //the variables of the training requests
 let answer: (response: object) => void //ends the training with the server's response
@@ -198,6 +200,27 @@ test("a trained model comes with its training time and EQUINE's remarks", async 
   await settle(() => answer({data: {startTraining: {success: true, warnings: ["The temperature stays at 1."]}}}))
   expect(page.textContent).toContain("The training took 2m 10s.")
   expect(Array.from(page.querySelectorAll("li")).map(li => li.textContent)).toStrictEqual(["The temperature stays at 1."])
+})
+
+test.each([["the training page", false], ["another page", true]])("on %s, a question comes before a training replaces a model", async (_, leaves) => {
+  const taken = {errors: [{message: "Taken", extensions: {argument: "replace"}}]}
+  const question = /already has another model named My New Model\.eq\..* choose another name and start the training again\./
+  await startTraining()
+  await settle(() => setIsLeft(leaves))
+  await settle(() => answer(taken))
+  expect(document.querySelector("[role=dialog]")!.textContent).toMatch(question)
+  await clickIn(document.querySelector("[role=dialog]"), "Keep the Old Model")
+  expect([sent.length, notice(), page.textContent!.includes("Taken")]).toStrictEqual([1, null, false])
+
+  await settle(() => setIsLeft(false))
+  await settle(() => start().click())
+  await settle(() => answer(taken))
+  await vi.waitFor(() => expect(document.querySelectorAll("[role=dialog]").length).toBe(1))
+  await clickIn(document.querySelector("[role=dialog]"), "Replace It")
+  expect(sent.map(({replace}) => replace)).toStrictEqual([false, false, true])
+  expect({...sent[2], replace: false}).toStrictEqual(sent[1])
+  await settle(() => answer({data: {startTraining: {success: true, warnings: []}}}))
+  expect(page.textContent).toContain("Trained Successfully!")
 })
 
 test("an error reaches another page, and the training page still has the form", async () => {

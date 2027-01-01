@@ -4,6 +4,7 @@ import filecmp
 import os
 import re
 import threading
+import unicodedata
 import warnings
 from collections import Counter
 from contextlib import contextmanager
@@ -35,7 +36,12 @@ TRAINING_MINIMUMS = {
 ENCODER_EMB_OUT_DIM = 64 # the default for the output of a pretrained encoder
 MIN_DEFAULT_SUPPORT = 5 # of an EquineProtonet, if the smallest class is small
 
-model_upload_lock = threading.Lock() # no model is stored between the check of an upload and its storage
+models_lock = threading.Lock() # no model is stored or reserved between the check of a name and the storage or reservation
+names_in_training = set() # of the models that are being trained now, as fold writes them
+
+def fold(name):
+    """Write a name the same way for all names that can be one file, such as A.eq and a.eq."""
+    return unicodedata.normalize("NFC", name.casefold())
 
 def resolve_upload_model(_, info, model_file, replace=False):
     if not model_file.filename.endswith(SERVER_CONFIG.MODEL_EXT):
@@ -44,11 +50,13 @@ def resolve_upload_model(_, info, model_file, replace=False):
     def check(path):
         open_model(path, model_file.filename)
         stored_path = get_file_path(SERVER_CONFIG.MODEL_FOLDER_PATH, model_file.filename)
+        if fold(model_file.filename) in names_in_training:
+            raise ValueError(f"The server is training a model named '{model_file.filename}' now. Rename your file, or upload it when the training has ended.")
         if not replace and os.path.isfile(stored_path) and not filecmp.cmp(path, stored_path, shallow=False):
             with refusals_about("replace"):
                 raise ValueError(f"The server already has another model named '{model_file.filename}'. Rename your file, or set replace to true to replace that model.")
 
-    with model_upload_lock:
+    with models_lock:
         save_upload(model_file, SERVER_CONFIG.MODEL_FOLDER_PATH, check)
     return {"success" : True}
 
@@ -135,7 +143,7 @@ def resolve_test_model(_, info, model_name, filenames):
     }
 
 
-def resolve_train_model(_, info, sample_filenames, new_model_name, train_model_type, hidden_sizes, activation, emb_out_dim, input_type="table", encoder=None, episodes=None, support_size=None):
+def resolve_train_model(_, info, sample_filenames, new_model_name, train_model_type, hidden_sizes, activation, emb_out_dim, input_type="table", encoder=None, episodes=None, support_size=None, replace=False):
     if train_model_type not in TRAINING_DEFAULTS:
         raise ValueError(f"Given train_model_type '{train_model_type}' is not valid. Use 'EquineProtonet' or 'EquineGP'.")
     if episodes is None: episodes = TRAINING_DEFAULTS[train_model_type]["episodes"]
@@ -162,8 +170,8 @@ def resolve_train_model(_, info, sample_filenames, new_model_name, train_model_t
             files = [(get_upload_path(name), name) for name in sample_filenames]
         return {
             "success": True,
-            "warnings": run_in_training_process(
-                train_on_media, save_path, train_model_type, input_type, files, folder, emb_out_dim or ENCODER_EMB_OUT_DIM, episodes, support_size,
+            "warnings": train_under_name(
+                save_path, replace, train_on_media, train_model_type, input_type, files, folder, emb_out_dim or ENCODER_EMB_OUT_DIM, episodes, support_size,
             ),
         }
 
@@ -179,11 +187,29 @@ def resolve_train_model(_, info, sample_filenames, new_model_name, train_model_t
     if emb_out_dim == 0: emb_out_dim = max(len(label_names), 3)
     return {
         "success": True,
-        "warnings": run_in_training_process(
-            train_on_table, save_path, train_model_type, X.detach().to(torch.float32).numpy(), Y.numpy(), label_names,
+        "warnings": train_under_name(
+            save_path, replace, train_on_table, train_model_type, X.detach().to(torch.float32).numpy(), Y.numpy(), label_names,
             sample_dataset.filenames, hidden_sizes, activation, emb_out_dim, episodes, support_size, sample_dataset.column_headers,
         ),
     }
+
+
+def train_under_name(save_path, replace, train, *args):
+    """Run a training that saves its model at save_path, and keep the name for it until it ends. A name that has a model is
+    refused unless replace is true."""
+    name = os.path.basename(save_path)
+    with models_lock:
+        if fold(name) in names_in_training:
+            with refusals_about("newModelName"):
+                raise ValueError(f"The server is training another model named '{name}' now. Choose another name.")
+        if not replace and os.path.isfile(save_path):
+            with refusals_about("replace"):
+                raise ValueError(f"The server already has a model named '{name}'. Choose another name, or set replace to true to replace that model.")
+        names_in_training.add(fold(name))
+    try:
+        return run_in_training_process(train, save_path, *args)
+    finally:
+        names_in_training.remove(fold(name))
 
 
 @contextmanager
