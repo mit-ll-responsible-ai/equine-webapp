@@ -104,3 +104,16 @@ test.each([0, 95])("the shading follows the outlier scores if all samples reach 
   const { labels } = restructureVectors([[0, 0], [1, 1], [2, 2]], [{label: "Boot", prototype: [], trainingExamples: [example]}], [sample], [SAMPLE_CONDITIONS.OOD], inDistributionThreshold)
   expect(labels[0].trainingExamples[0].weight).toBe(0.75)
 })
+
+test.each([[0, 0, "220", "190"], [0, 1, "220", "350"], [1, 0, "60", "190"]])("points that are equal in a direction are in the middle of it, steps %d and %d", async (x, y, cx, cy) => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
+  const points = [0, 1, 2].map(i => ({weight: 1, x: i*x, y: i*y}))
+  const example = {coordinates: [0], inputData: {dataIndex: 0}, labels: [{label: "Boot", confidence: 1}], ood: 0}
+  const page = await render(<ScatterUQ
+    continuity={1} getInferenceSampleImageSrc={() => ""} getInferenceSampleTabularData={vi.fn()} getSupportExampleImageSrc={() => ""} getSupportExampleTabularData={vi.fn()}
+    inputDataType="Image" prototypeSupportEmbeddings={{getPrototypeSupportEmbeddings: [{label: "Boot", prototype: [0], trainingExamples: [example]}]}}
+    sampleConditions={[SAMPLE_CONDITIONS.IN_DISTRO_CONFIDENT]} samples={[{classProbabilities: {Boot: 1}, coordinates: [0], inputData: {dataIndex: 0}, ood: 0}]}
+    srho={1} stress={0} structuredEmbeddings={{labels: [{prototype: points[0], trainingExamples: [points[1]]}], samples: [points[2]]}} trustworthiness={1}
+  />)
+  expect(["cx", "cy"].map(name => page.querySelector("circle")?.getAttribute(name))).toStrictEqual([cx, cy])
+})

@@ -28,6 +28,7 @@ dependencies = [
     "numpy>=2.0",
     "pandas",
     "scikit-learn>=1.8",
+    "scipy",
     "torch>=2.14.1",
     "torchvision",
     "tqdm",

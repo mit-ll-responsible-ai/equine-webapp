@@ -9,6 +9,7 @@ from sklearn.manifold import MDS, TSNE
 from sklearn.decomposition import PCA
 import umap
 
+from equine_webapp.graphql.radial_layout import radial_pca_layout
 
 import os
 from collections import Counter
@@ -104,7 +105,11 @@ def resolve_dimensionality_reduction(_, info, method, data, n_neighbors, random_
     high_dimensions = len(data[0])
     num_samples = len(data)
 
-    if method == "pca":
+    data = np.array(data).astype(float)
+    if method == "gp_radial":
+        technique = None
+        embeddings = radial_pca_layout(data, random_state=random_state)
+    elif method == "pca":
         # ideally we want to get up to 5 scree values
         # but that is not possible if the number of dimensions or samples is less than 5
         technique = PCA(n_components=min(high_dimensions, num_samples, 5)) # we have more than 2 components so we can get the scree values
@@ -114,8 +119,8 @@ def resolve_dimensionality_reduction(_, info, method, data, n_neighbors, random_
         technique = MDS(n_components=2, normalized_stress=True, metric_mds=False, random_state=random_state)
     else:
         technique = umap.UMAP(densmap=True, n_neighbors=min(high_dimensions, num_samples, n_neighbors), random_state=random_state, n_jobs=1) #densmap=True,
-    data = np.array(data).astype(float)
-    embeddings = technique.fit_transform(data)
+    if technique is not None:
+        embeddings = technique.fit_transform(data)
 
     scree = None
     if isinstance(technique, PCA):

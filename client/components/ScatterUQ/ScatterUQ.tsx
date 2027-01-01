@@ -62,10 +62,21 @@ export default function ScatterUQ({
       ...structuredEmbeddings.labels.flatMap(l => [l.prototype, ...l.trainingExamples]),
       ...structuredEmbeddings.samples,
     ]
-    return {
-      domainX: extent(coordinates, d => d.x) as [number, number],
-      domainY: extent(coordinates, d => d.y) as [number, number],
+    const domainX = extent(coordinates, d => d.x) as [number, number]
+    const domainY = extent(coordinates, d => d.y) as [number, number]
+
+    if(domainX[0] === domainX[1]) {
+      const padding = (domainY[1] - domainY[0] || 1) / 2
+      domainX[0] -= padding
+      domainX[1] += padding
     }
+    if(domainY[0] === domainY[1]) {
+      const padding = (domainX[1] - domainX[0] || 1) / 2
+      domainY[0] -= padding
+      domainY[1] += padding
+    }
+
+    return { domainX, domainY }
   }, [structuredEmbeddings])
 
   const { imageSize, isStacked, sidebarWidth, svgHeight, svgWidth, usedHeight, usedLeft, usedTop, usedWidth } = getPlotSize(

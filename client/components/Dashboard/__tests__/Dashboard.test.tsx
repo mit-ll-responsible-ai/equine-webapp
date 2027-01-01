@@ -18,6 +18,7 @@ let arePlotsSent: boolean
 let labels: string[]
 let modelType: string
 let plotted: number[][][] //the vectors of each requested plot of one sample
+let plotMethods: string[] //the method of each of these plots
 let globallyPlotted: number[][][] //the vectors of each requested global plot
 let summary: () => Promise<unknown> //the summary is sent after this
 beforeEach(() => {
@@ -25,6 +26,7 @@ beforeEach(() => {
   location.hash = ""
   labels = ["Boot", "Bag"]
   plotted = []
+  plotMethods = []
   globallyPlotted = []
   modelType = "EquineProtonet"
   summary = () => Promise.resolve()
@@ -34,7 +36,10 @@ beforeEach(() => {
     if(query.includes("GetPrototypeSupportEmbeddings")) return answer({getPrototypeSupportEmbeddings: labels.map((label, i) => ({label, prototype: [10 + i], trainingExamples: []}))})
     if(query.includes("ModelSummary")) return summary().then(() => answer({modelSummary: {modelType}}))
     if(variables.method === "umap") globallyPlotted.push(variables.data)
-    else plotted.push(variables.data)
+    else {
+      plotted.push(variables.data)
+      plotMethods.push(variables.method)
+    }
     if(!arePlotsSent) return new Promise(() => {}) //the plots keep loading
     return answer({dimensionalityReduction: {continuity: 1, embeddings: variables.data.map((_: number[], i: number) => [i, i]), srho: 1, stress: 0, trustworthiness: 1}})
   })
@@ -65,6 +70,18 @@ test.each([["EquineProtonet", "Unfamiliar"], ["EquineGP", "Spread over classes"]
   expect(label(page, `${name} (1)`)).toBeDefined()
   await open(page, 3)
   expect(page.querySelector("h2")?.textContent?.trim()).toBe(`${name}: Bag?`)
+})
+
+test.each([
+  ["EquineProtonet", "pca", "distances in it are only approximate", "with PCA"],
+  ["EquineGP", "gp_radial", "only the distances from the sample are exact", "at its true distance from the sample"],
+])("the plot of a sample of an %s is made and explained as %s", async (type, method, ...texts) => {
+  modelType = type
+  const page = await openDashboard()
+  await open(page, 1)
+  await vi.waitFor(() => expect(plotMethods).toStrictEqual([method]))
+  texts.forEach(text => expect(page.textContent).toContain(text))
+  expect(page.textContent?.includes("PCA")).toBe(method === "pca")
 })
 
 test("no verdict has a name before the type of the model is known", async () => {

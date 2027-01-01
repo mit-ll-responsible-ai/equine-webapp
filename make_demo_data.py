@@ -39,10 +39,11 @@ def get_image(path):
     return "data:image/png;base64," + base64.b64encode(response.data).decode()
 
 
-def get_plot(sample, classes):
+def get_plot(sample, classes, model_type):
     """Get the plot that the dashboard shows of a sample and some classes."""
     vectors = [vector for entry in classes for vector in (entry["prototype"], *(example["coordinates"] for example in entry["trainingExamples"]))]
-    return ask("queries/dimensionalityReduction", method="pca", data=[*vectors, sample["coordinates"]], nNeighbors=5)
+    method = "gp_radial" if model_type == "EquineGP" else "pca"
+    return ask("queries/dimensionalityReduction", method=method, data=[*vectors, sample["coordinates"]], nNeighbors=5)
 
 
 def get_answers(model_file, sample_files, folder):
@@ -58,11 +59,12 @@ def get_answers(model_file, sample_files, folder):
 
     run = ask("mutations/runInference", modelName=model, sampleFilenames=[file.name for file in sample_files])
     classes = ask("queries/getPrototypeSupportEmbeddings", modelName=model)
+    model_type = ask("queries/modelSummary", modelName=model)["modelType"]
     plots = []
     for sample in run["samples"]:
         sample["classProbabilities"] = {entry["label"]: entry["confidence"] for entry in sample.pop("labels")}
         likeliest = sorted(classes, key=lambda entry: -sample["classProbabilities"][entry["label"]])
-        plots.append([get_plot(sample, likeliest[:count]) for count in (1, 2)])
+        plots.append([get_plot(sample, likeliest[:count], model_type) for count in (1, 2)])
 
     run_id, sample_count, support_count = run["runId"], len(run["samples"]), sum(len(entry["trainingExamples"]) for entry in classes)
     if get_sample_from_data_index(run_id, 0)[0].dim() > 1: # an image
@@ -71,7 +73,6 @@ def get_answers(model_file, sample_files, folder):
     else:
         sample_inputs = [ask("queries/renderInferenceFeatureData", runId=run_id, modelName=model, dataIndex=i) for i in range(sample_count)]
         support_inputs = [ask("queries/renderSupportFeatureData", modelName=model, dataIndex=i) for i in range(support_count)]
-    model_type = ask("queries/modelSummary", modelName=model)["modelType"]
     return {"modelType": model_type, "samples": run["samples"], "classes": classes, "plots": plots, "sampleInputs": sample_inputs, "supportInputs": support_inputs}
 
 

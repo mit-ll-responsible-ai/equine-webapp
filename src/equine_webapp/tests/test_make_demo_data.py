@@ -82,7 +82,7 @@ def test_a_demo_file_holds_what_the_page_shows(tmp_path, model_type, support_siz
         likeliest = predicted.classes[i].argsort(descending=True)
         for count, plot in zip((1, 2), plots, strict=True):
             vectors = torch.vstack([*(embedded[index] for index in likeliest[:count]), predicted.embeddings[i]])
-            expected = resolve_dimensionality_reduction(None, None, "pca", vectors.tolist(), n_neighbors=5)
+            expected = resolve_dimensionality_reduction(None, None, "gp_radial" if model_type == "EquineGP" else "pca", vectors.tolist(), n_neighbors=5)
             assert torch.allclose(torch.tensor(plot.pop("embeddings")), torch.tensor(expected.pop("embeddings"), dtype=torch.float32), atol=1e-3)
             assert plot == {metric: pytest.approx(value, abs=1e-3) for metric, value in expected.items()}
 

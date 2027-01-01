@@ -175,6 +175,7 @@ function DashboardContent({linkedRun, linkedSample}: {linkedRun: string | null, 
             <ScatterUQDataWrapper
               inDistributionThreshold={inDistributionThreshold}
               inputDataType={inputDataType}
+              method={modelType === "EquineGP" ? "gp_radial" : "pca"}
               modelName={modelName}
               sampleConditions={[sampleCondition]}
               prototypeSupportEmbeddings={getRelevantPrototypeSupportEmbeddingsForSample(sample, sampleCondition, prototypeSupportEmbeddings, modelType)}
