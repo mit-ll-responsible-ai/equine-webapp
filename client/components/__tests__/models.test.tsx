@@ -135,6 +135,16 @@ test.each(["ModelSummary", "GetPrototypeSupportEmbeddings", "DimensionalityReduc
   await vi.waitFor(() => expect(page.textContent).toContain("This is refused."), 500)
 })
 
+test.each([["EquineProtonet", true], ["EquineGP", false]])("the help of the bar chart says of an %s whether examples are left out: %s", async (modelType, leavesOut) => {
+  answers.ModelSummary = {modelSummary: {...SUMMARY, modelType}}
+  router.query = {modelName: NAME}
+  const page = await render(<ModelSummaryPage/>)
+  await vi.waitFor(() => expect(page.querySelector("h2 [aria-label=Help]")).not.toBeNull())
+  await act(async () => page.querySelector<HTMLElement>("h2 [aria-label=Help]")!.focus())
+  await vi.waitFor(() => expect(document.querySelector("[role=tooltip]")?.textContent).toContain("how many examples per label the model was trained on."))
+  expect(document.querySelector("[role=tooltip]")!.textContent!.includes("set aside")).toBe(leavesOut)
+})
+
 test("the earlier addresses of the models page open it with their parameters", async () => {
   history.replaceState(null, "", "/model-summary-page?modelName=A%26B.eq&inputDataType=Image#top")
   await render(<MovedPage/>)

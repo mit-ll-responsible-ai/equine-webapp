@@ -91,7 +91,7 @@ const ModelSummaryPage = () => {
           <div className="box">
             <h2>
               Number of Training Examples per Label:&nbsp;
-              <InfoTooltip placement="top" tooltipContent="This graph shows how many examples per label were in the training files that were uploaded during training."/>
+              <InfoTooltip placement="top" tooltipContent={`This graph shows how many examples per label the model was trained on.${modelType === "EquineProtonet" ? " It does not count the examples that the training set aside to calibrate the model." : ""}`}/>
             </h2>
             <div aria-label={`Bar chart: ${numTrainExamples.map(e => `${e.label}: ${e.numExamples}`).join(", ")}`} role="img">
               <ColumnChart
