@@ -23,7 +23,7 @@ import styles from "./Training.module.scss"
 
 type Props = {
   modelName: string,
-  trainAnother: Function,
+  trainAnother: () => void,
 }
 
 const TrainingSuccess = ({
@@ -61,11 +61,11 @@ const TrainingSuccess = ({
           <br/><br/>
           <Link href={`${ROUTES.MODEL_SUMMARY_PAGE}?${modelQuery}`}><Button variant="primary">See Model Summary <FontAwesomeIcon icon={faNewspaper}/></Button></Link>
           <br/><br/>
-          <Button variant="primary" onClick={e => downloadModel()}>
+          <Button variant="primary" onClick={downloadModel}>
             Download Model <FontAwesomeIcon icon={faDownload}/>
           </Button>
           <br/><br/>
-          <Button variant="secondary" onClick={e => trainAnother()}>Train Another Model <FontAwesomeIcon icon={faRedo}/></Button>
+          <Button variant="secondary" onClick={trainAnother}>Train Another Model <FontAwesomeIcon icon={faRedo}/></Button>
           <br/><br/>
           <Link href={ROUTES.DOWNLOAD_PAGE}><Button variant="secondary">See All Models on Server <FontAwesomeIcon icon={faDatabase}/></Button></Link>
         </div>

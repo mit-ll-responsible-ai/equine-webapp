@@ -9,7 +9,7 @@ import { change, render } from "@/utils/__tests__/render"
 import Training from "../Training"
 
 let page: HTMLElement
-let sent: {[name: string]: any}[] //the variables of the training requests
+let sent: {[name: string]: unknown}[] //the variables of the training requests
 const start = () => page.querySelector<HTMLButtonElement>("#submitButtonContainer button, [id*=submitButtonContainer] button")!
 const field = (id: string) => page.querySelector("#" + id)
 

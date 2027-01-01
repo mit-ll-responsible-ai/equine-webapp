@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
 import React, { useEffect, useMemo, useState } from "react"
+import dynamic from "next/dynamic"
 
 import Alert from "react-bootstrap/Alert"
 import Button from "react-bootstrap/Button"
@@ -14,7 +15,6 @@ import useFilters, { getFilterLabels, sampleMatchesFilters } from "@/hooks/useFi
 import ControlBar from "@/components/ControlBar/ControlBar"
 import Filters from "@/components/Filters/Filters"
 import SamplesBarChart from "@/components/SamplesBarChart/SamplesBarChart"
-import ScatterUQ from "@/components/ScatterUQ/ScatterUQ"
 import { FeatureDataQuery, ScatterUQDataProps, StructuredDimRedOutputType } from "@/components/ScatterUQ/types"
 
 import determineSampleCondition, { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition"
@@ -42,6 +42,8 @@ import HowToReadPlots from "@/components/ScatterUQ/HowToReadPlots"
 import { SampleConditionText } from "@/components/ScatterUQ/SampleConditionText"
 import { PaginationControls } from "@/components/PaginationControls/PaginationControls"
 import { ColumnDef, flexRender, getCoreRowModel, getPaginationRowModel, useReactTable } from "@tanstack/react-table"
+
+const ScatterUQ = dynamic(() => import("@/components/ScatterUQ/ScatterUQ"), {ssr: false}) //the browser draws the plots, the build does not
 
 
 //these unpopulated data types have placeholders for the samples and prototypeSupportEmbeddings
@@ -142,12 +144,12 @@ export const DATA_OPTIONS = [
     inputDataType: "Tabular" as InputDataType,
     globalUmapData: vnatGlobalUmap,
     scatterUqData: vnatTableData,
-    getInferenceSampleImageSrc: (dataIndex: number) => "", //this doesn't do anything
+    getInferenceSampleImageSrc: () => "", //this doesn't do anything
     getInferenceSampleTabularData: (dataIndex: number): FeatureDataQuery => ({
       queryKey: ["VnatDemoSample", {dataIndex}],
       queryFn: async () => vnatInferenceSamplesInput[dataIndex],
     }),
-    getSupportExampleImageSrc:(dataIndex: number) => "", //this doesn't do anything
+    getSupportExampleImageSrc:() => "", //this doesn't do anything
     getSupportExampleTabularData: (dataIndex: number): FeatureDataQuery => ({
       queryKey: ["VnatDemoSupportExample", {dataIndex}],
       queryFn: async () => vnatSupportExamplesInput[dataIndex],
@@ -253,20 +255,6 @@ export default function ScatterUQDemoDashboard({ files }: { files: DemoFile[] })
   )
 }
 
-
-type TableRowType = {
-  id: number;
-  labels: string;
-  dim_red: React.JSX.Element;
-}
-
-const COLUMNS = [
-  {
-    name: '',
-    selector: (row:TableRowType) => row.dim_red,
-    sortable: false,
-  },
-];
 
 const FilteredTable = ({
   data,

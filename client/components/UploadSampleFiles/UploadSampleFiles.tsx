@@ -10,8 +10,6 @@ import copyArrayThenDelete from "@/utils/copyArrayThenDelete"
 import { showModal } from "@/redux/modal"
 import { useAppDispatch } from "@/redux/reduxHooks"
 
-import styles from "./UploadSampleFiles.module.scss"
-
 
 export default function UploadSampleFiles({
   sampleFiles,
@@ -70,7 +68,7 @@ export default function UploadSampleFiles({
 
 
   return (
-    <div className={styles.uploadSampleFiles}>
+    <div>
       <div>
         {/* btn-check hides the input and shows its focus on the label after it */}
         <input id="loadSampleFiles" className="btn-check" type="file" multiple onChange={selectSampleFiles}/>
@@ -81,7 +79,7 @@ export default function UploadSampleFiles({
         {sampleFiles && Array.from(sampleFiles).map((f,i) =>
           <div key={i}>
             {f.name}
-            &nbsp;<button type="button" aria-label={`Remove ${f.name}`} className="btn p-0 icon remove" onClick={e => deleteSampleFile(i)}>
+            &nbsp;<button type="button" aria-label={`Remove ${f.name}`} className="btn p-0 icon remove" onClick={() => deleteSampleFile(i)}>
               <FontAwesomeIcon icon={faTimes}/>
             </button>
           </div>

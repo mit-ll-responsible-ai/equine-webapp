@@ -1,5 +1,4 @@
 import 'bootstrap/dist/css/bootstrap.min.css'
-import 'react-bootstrap-typeahead/css/Typeahead.css'
 import "@/styles/app.scss"
 import "@/styles/icon.scss"
 import '@/styles/bootstrapOverrides.scss'

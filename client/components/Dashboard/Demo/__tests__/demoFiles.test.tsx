@@ -81,7 +81,7 @@ test("the demo page shows the files of its folder in order, each with its own in
   const images = (name: string, count: number) => Array.from({length: count}, (_, i) => `data:image/png;base64,${name}${i}`)
   writeFiles({
     "b.json": FILE,
-    "c.json": {...FILE, name: "Birds", sampleInputs: FILE.supportInputs.concat(FILE.supportInputs as any)},
+    "c.json": {...FILE, name: "Birds", sampleInputs: [...FILE.supportInputs, ...FILE.supportInputs]},
     "a.json": {...FILE, name: "Photos", modelType: "EquineProtonet", sampleInputs: images("sample", 3), supportInputs: images("support", 2)},
     "notes.txt": {},
   })

@@ -39,7 +39,6 @@ def train_model_for_testing(save_path):
     train_x = trainset.dataset.tensors[0][trainset.indices]
     train_y = trainset.dataset.tensors[1][trainset.indices]
     test_x  = testset.dataset.tensors[0][testset.indices]
-    test_y  = testset.dataset.tensors[1][testset.indices]
 
     embedding_model = eq.MLP(
         TEST_MODEL_CONFIG["tensor_dim"],
@@ -60,7 +59,7 @@ def train_model_for_testing(save_path):
     vanilla_nn.train()
     for epoch in range(TEST_MODEL_CONFIG["epochs"]):
         epoch_loss = 0.0
-        for i, (xs, labels) in enumerate(trainloader):
+        for xs, labels in trainloader:
             optimizer.zero_grad()
             yhats = vanilla_nn(xs)
             loss = loss_fn(yhats, labels)

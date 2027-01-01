@@ -6,10 +6,10 @@ import { fetcher } from "@/graphql/generated"
 import { downloadUrlAsFile } from "../downloadFile"
 import graphqlMultipartFormFetcher from "../graphqlMultipartFormFetcher"
 
-const upload = (readFile: () => Promise<any>) => graphqlMultipartFormFetcher("mutation { uploadFile }", {
+const upload = (readFile: () => Promise<unknown>) => graphqlMultipartFormFetcher("mutation { uploadFile }", {
   file: Object.assign(new File([], "a.csv"), {slice: () => ({arrayBuffer: readFile})}) //jsdom cannot read files
 })
-const REQUESTS:[string, () => Promise<any>][] = [
+const REQUESTS:[string, () => Promise<unknown>][] = [
   ["query", fetcher("query { models { name } }")],
   ["upload", upload(async () => {})],
 ]
@@ -31,7 +31,7 @@ test.each(REQUESTS)("a %s answered with a web page says what to check", async (_
 })
 
 test.each(REQUESTS)("a %s returns the data or the server's message", async (name, request) => {
-  const fetched = vi.fn(async (_url: string, _init: RequestInit) => new Response(JSON.stringify({data: 1})))
+  const fetched = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => new Response(JSON.stringify({data: 1})))
   vi.stubGlobal("fetch", fetched)
   expect(await request()).toBe(1)
   expect(fetched.mock.calls[0][1].headers).toStrictEqual(name === "query" ? {"Content-Type": "application/json"} : undefined)

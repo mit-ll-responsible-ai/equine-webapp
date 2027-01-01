@@ -11,7 +11,6 @@ import { faChartBar, faHome, faUndo } from '@fortawesome/free-solid-svg-icons'
 
 import { useAppDispatch, useAppSelector } from '@/redux/reduxHooks';
 
-// import ConfusionMatrix from "@/components/ConfusionMatrix/ConfusionMatrix"
 import InfoTooltip from "@/components/InfoTooltip/InfoTooltip"
 import ScatterUQ from '@/components/ScatterUQ/ScatterUQ';
 import ScatterUQDataWrapper from '@/components/ScatterUQ/ScatterUQDataWrapper';
@@ -82,10 +81,7 @@ const ModelSummaryPage = () => {
         <div>
           <div className="box">
             <div><b>Date Trained:</b> {formatTime(new Date(dateTrained))}</div>
-            {/* <div><b>Accuracy:</b> {Math.round(100*modelSummary.accuracy)}%</div> */}
-            {/* <div><b>Micro F1 Score:</b> {modelSummary.microF1Score.toFixed(2)}</div> */}
             <div><b>Model Type:</b> {modelType}</div>
-            {/* <div><b>Validation Strategy:</b> {modelSummary.validation}</div> */}
           </div>
 
           <div className="box">
@@ -137,41 +133,6 @@ const ModelSummaryPage = () => {
               }
             })()}
           </div>
-
-          {/* <div className="box">
-            <h4>
-              Training Files Used for Each Label: &nbsp;
-              <InfoTooltip placement="top" tooltipContent="These are the names of the files and labels that were used to train this model."/>
-            </h4>
-            <Row>
-              {modelSummary.trainingLabelFiles.map((t,i) => {
-                return (
-                  <Col key={t.label} xs={12} sm={6} lg={4} xl={3}>
-                    <div className={`${styles.trainingLabel} ${t.label==="OTHER" ? "other" : ""}`}>
-                      <div className="heading">{t.label}</div>
-
-                      <div className="content">
-                        {t.files.map(name =>
-                          <div key={name} className="fileName">{name}</div>
-                        )}
-                      </div>
-                    </div>
-                  </Col>
-                )
-              })}
-            </Row>
-          </div> */}
-
-          {/* <div className="box">
-            <ConfusionMatrix
-              data={modelSummary.confusionMatrix}
-              labels={modelSummary.numTestExamples.map(t => t.label)}
-              num_test_examples={modelSummary.numTestExamples.reduce((acc:{[label:string]: number}, t) => {
-                acc[t.label] = t.numExamples
-                return acc
-              }, {})}
-            />
-          </div> */}
         </div>
       )
     }

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
-import React, { useCallback, useEffect, useState } from "react"
+import React, { useEffect, useState } from "react"
 
 import InfoTooltip from "@/components/InfoTooltip/InfoTooltip"
 import { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition"
@@ -32,17 +32,8 @@ const ControlBar = (props: Props) => {
   const [inDistributionThreshold, setInDistributionThreshold] = useState<number>(initialInDistributionThreshold)
   
 
-  useDebouncedEffect(
-    () => classConfidenceThreshold !== initialClassConfidenceThreshold && changeClassConfidenceThreshold(classConfidenceThreshold),
-    250,
-    [classConfidenceThreshold]
-  )
-
-  useDebouncedEffect(
-    () => inDistributionThreshold !== initialInDistributionThreshold && changeInDistributionThreshold(inDistributionThreshold),
-    250,
-    [inDistributionThreshold]
-  )
+  useDebouncedChange(classConfidenceThreshold, initialClassConfidenceThreshold, changeClassConfidenceThreshold)
+  useDebouncedChange(inDistributionThreshold, initialInDistributionThreshold, changeInDistributionThreshold)
 
   
   return (
@@ -108,13 +99,16 @@ const ControlBar = (props: Props) => {
 export default ControlBar
 
 
-//https://stackoverflow.com/questions/54666401/how-to-use-throttle-or-debounce-with-react-hook/54666498
-const useDebouncedEffect = (effect:(...args: any[]) => any, delay: number, deps: any[]) => {
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const callback = useCallback(effect, deps)
-
+/**
+ * Pass a value on once it stays the same for 250 ms
+ * @param value       the value that the user changes
+ * @param knownValue  the value that was passed on last
+ * @param change      gets the new value
+ */
+const useDebouncedChange = (value: number, knownValue: number, change: (n: number) => void) => {
   useEffect(() => {
-    const timeout = setTimeout(callback, delay) //set the timeout
+    if(value === knownValue) return
+    const timeout = setTimeout(() => change(value), 250) //set the timeout
     return () => clearTimeout(timeout) //clear any previous timeout
-  }, [callback, delay])
+  }, [change, knownValue, value])
 }

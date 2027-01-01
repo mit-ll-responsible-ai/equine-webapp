@@ -11,7 +11,7 @@ export default async function uploadModelAndSampleFiles(
   uploadModelFile: File | null,
   sampleFiles: File[],
 ) {
-  const uploadPromises:Promise<any>[] = []
+  const uploadPromises:Promise<UploadModelMutation | UploadSampleFileMutation>[] = []
 
   /* Upload applicable model and sample files */
   const uploadingNewModel = uploadModelFile!==null

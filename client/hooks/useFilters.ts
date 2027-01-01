@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { SampleType } from "@/redux/inferenceSettings"
 import { SAMPLE_CONDITIONS } from "@/utils/determineSampleCondition"
 import getMostLikelyClass from "@/utils/getMostLikelyClass"
@@ -9,7 +9,11 @@ export default function useFilters(labels: string[]) {
   const [filters, setFilters] = useState<string[]>([])
 
   //if the labels change, select all the filters
-  useEffect(() => { setFilters([...labels]) }, [labels])
+  const [lastLabels, setLastLabels] = useState<string[]>([])
+  if(labels !== lastLabels) {
+    setLastLabels(labels)
+    setFilters([...labels])
+  }
 
   const toggleFilter = (label:string) => {
     if(label) {

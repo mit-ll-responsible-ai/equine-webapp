@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Button from 'react-bootstrap/Button'
 import Form from 'react-bootstrap/Form'
 
@@ -9,15 +9,14 @@ import { Table } from '@tanstack/react-table';
 
 import styles from "./PaginationControls.module.scss"
 
-type Props = {
+type Props<T> = {
   numRows: number,
-  table: Table<any>,
+  table: Table<T>,
 }
 
-export function PaginationControls({numRows,table}: Props) {
+export function PaginationControls<T>({numRows,table}: Props<T>) {
   const page = table.getState().pagination.pageIndex + 1
-  const [pageText, setPageText] = useState<string>("1") //the text of the page number box, empty while the user replaces it
-  useEffect(() => setPageText(page.toString()), [page])
+  const [isEmpty, setIsEmpty] = useState<boolean>(false) //whether the page number box is empty, while the user replaces the number
 
   return (
     <div id={styles["pagination-container"]}>
@@ -64,14 +63,14 @@ export function PaginationControls({numRows,table}: Props) {
         <Form.Control
           aria-label="Page number"
           type="number"
-          value={pageText}
+          value={isEmpty ? "" : page}
           min={1}
           max={table.getPageCount()}
-          onBlur={() => setPageText(page.toString())}
+          onBlur={() => setIsEmpty(false)}
           onChange={(e) => {
-            if(e.target.value === "") return setPageText("")
+            setIsEmpty(e.target.value === "")
+            if(e.target.value === "") return
             const newPage = Math.max(1, Math.min(table.getPageCount(), parseInt(e.target.value)))
-            setPageText(newPage.toString())
             table.setPageIndex(newPage - 1)
           }}
         />

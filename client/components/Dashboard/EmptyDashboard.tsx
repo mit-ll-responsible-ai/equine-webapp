@@ -6,7 +6,7 @@ import Link from "next/link"
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faHome, faUpload } from '@fortawesome/free-solid-svg-icons'
 
-import { SampleType, rawSampleSchema, setModelName, setRunId } from "@/redux/inferenceSettings"
+import { ClassProbabilitiesType, SampleType, rawSampleSchema, setModelName, setRunId } from "@/redux/inferenceSettings"
 import { closeModal, showModal } from "@/redux/modal"
 import { useAppDispatch } from "@/redux/reduxHooks"
 
@@ -59,9 +59,6 @@ export default function EmptyDashboard() {
             const data = JSON.parse(evt.target.result) as DashboardDataType //try to JSON parse the string
 
             ajvValidate([rawSampleSchema,dashboardDataSchema],data,"The uploaded file has an invalid schema.")
-            // else if(!isValidVersion(data.version, packageJson.version)) {
-            //   throw new Error(`The uploaded file has a version ${data.version} which is incompatible with the current app version ${packageJson.version}`)
-            // }
             const indexWithoutClasses = data.samples.findIndex(s => Object.keys(s.classProbabilities).length === 0)
             if(data.samples.length === 0) {
               throw new Error("The uploaded file has no data")
@@ -83,12 +80,9 @@ export default function EmptyDashboard() {
 
               //this bit of code is for backwards compatibility
               //originally I (Harry) had been using a field called original_app_class
-              data.samples.forEach(d => {
-                // @ts-ignore
+              data.samples.forEach((d: SampleType & {original_app_class?: ClassProbabilitiesType}) => {
                 if(d.original_app_class) { //if the field original_app_class exists
-                  // @ts-ignore
                   d.classProbabilities = d.original_app_class //rename it to classProbabilities
-                  // @ts-ignore
                   delete d.original_app_class //delete original_app_class
                 }
 
@@ -108,7 +102,7 @@ export default function EmptyDashboard() {
           }
         }
         catch(err) { //catch errors
-          err instanceof Error && dispatch(showModal({ //show the modal with the error message
+          if(err instanceof Error) dispatch(showModal({ //show the modal with the error message
             body: err.message,
             canClose: true,
             header: "Error Reading File",

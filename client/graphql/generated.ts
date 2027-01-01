@@ -14,7 +14,7 @@ export type Scalars = {
   Boolean: { input: boolean; output: boolean; }
   Int: { input: number; output: number; }
   Float: { input: number; output: number; }
-  Upload: { input: any; output: any; }
+  Upload: { input: File; output: File; }
 };
 
 export type DimensionalityReductionOutput = {
@@ -43,12 +43,6 @@ export type LabelExamplesType = {
   __typename?: 'LabelExamplesType';
   label: Scalars['String']['output'];
   numExamples: Scalars['Int']['output'];
-};
-
-export type LabelFilesType = {
-  __typename?: 'LabelFilesType';
-  files: Array<Scalars['String']['output']>;
-  label: Scalars['String']['output'];
 };
 
 export type LabelPoints = {
@@ -122,7 +116,6 @@ export type Query = {
   models: Array<Models>;
   renderInferenceFeatureData: FeatureData;
   renderSupportFeatureData: FeatureData;
-  trainingProgress?: Maybe<Scalars['Float']['output']>;
 };
 
 
@@ -156,11 +149,6 @@ export type QueryRenderSupportFeatureDataArgs = {
   modelName: Scalars['String']['input'];
 };
 
-
-export type QueryTrainingProgressArgs = {
-  modelName: Scalars['String']['input'];
-};
-
 export type RunPipelineResult = {
   __typename?: 'RunPipelineResult';
   runId: Scalars['Int']['output'];
@@ -174,11 +162,6 @@ export type Sample = {
   inputData: InputData;
   labels: Array<PredictiveConfidence>;
   ood: Scalars['Float']['output'];
-};
-
-export type StartRetrainingResult = {
-  __typename?: 'StartRetrainingResult';
-  success: Scalars['Boolean']['output'];
 };
 
 export type StartTrainingResult = {

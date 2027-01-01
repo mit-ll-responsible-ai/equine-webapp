@@ -5,8 +5,7 @@ import random
 
 import pytest
 
-from equine_webapp.tests.train_model_for_testing import TEST_MODEL_CONFIG
-from equine_webapp.tests.utils import assert_confidence_labels_are_valid, post_graphql
+from equine_webapp.tests.utils import post_graphql
 
 @pytest.mark.parametrize("method", ["pca", "tsne", "mds", "umap"])
 def test_query_dimensionalityReduction(client, method):
