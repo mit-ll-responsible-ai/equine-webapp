@@ -148,7 +148,7 @@ export default function SettingsForm() {
 
           <hr/>
 
-          {inputType ? <p className="mb-0">2) This model reads {FILES_OF_INPUTS[inputType]}. Select the files themselves, or .zip files of them.</p> : <SelectInputDataType/>}
+          {inputType ? <p className="mb-0">2) This model reads {FILES_OF_INPUTS[inputType]}. Select {inputType === InputType.Table ? ".csv or .pt files with the same columns as the training data" : "the files themselves, or .zip files of them"}.</p> : <SelectInputDataType/>}
 
           <hr/>
           

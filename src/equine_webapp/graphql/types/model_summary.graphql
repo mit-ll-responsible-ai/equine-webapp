@@ -7,7 +7,7 @@ type LabelExamplesType {
 
 type ModelSummaryType {
     dateTrained: String!
-    inputType: InputType # what a model with a pretrained encoder reads, null for other models
+    inputType: InputType # what the model reads, null if the server cannot tell
     lastModified: Float!
     modelType: String!
     numTrainExamples: [LabelExamplesType!]!

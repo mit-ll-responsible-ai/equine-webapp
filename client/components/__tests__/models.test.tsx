@@ -20,16 +20,19 @@ const SAMPLE = {classProbabilities: {}, coordinates: [], inputData: {dataIndex: 
 const router = {push: vi.fn(), query: {}, replace: vi.fn()}
 vi.mock("next/router", () => ({useRouter: () => router}))
 
+const SUMMARY = {dateTrained: "2026-12-29", modelType: "EquineProtonet", numTrainExamples: []}
 const ANSWERS: {[operation: string]: object} = {
   DimensionalityReduction: {dimensionalityReduction: {embeddings: [[0, 0]]}},
   StartTraining: {startTraining: {success: true, warnings: []}},
-  ModelSummary: {modelSummary: {dateTrained: "2026-12-29", modelType: "EquineProtonet", numTrainExamples: []}},
+  ModelSummary: {modelSummary: SUMMARY},
   UploadModel: {uploadModel: {success: true}},
   UploadSampleFile: {uploadFile: {success: true}},
 }
+let answers: typeof ANSWERS
 let models: string[]
 let requests: [string, unknown][] //the name and variables of each GraphQL request, or the URL of another request
 beforeEach(() => {
+  answers = {...ANSWERS}
   models = []
   requests = []
   router.push.mockClear()
@@ -43,7 +46,7 @@ beforeEach(() => {
     const operation = query.match(/(?:query|mutation) (\w+)/)[1]
     requests.push([operation, variables])
     if(operation === "Models") return new Response(JSON.stringify({data: {models: models.map(name => ({name, lastModified: 0}))}}))
-    return operation in ANSWERS ? new Response(JSON.stringify({data: ANSWERS[operation]})) : new Promise(() => {})
+    return operation in answers ? new Response(JSON.stringify({data: answers[operation]})) : new Promise(() => {})
   })
 })
 
@@ -104,6 +107,19 @@ test("the summary shows the examples as the address says until the user chooses 
   expect(page.querySelector("select")!.value).toBe("Tabular")
   await change(page.querySelector("select"), "Image")
   expect([page.querySelector("select")!.value, results()]).toStrictEqual(["Image", before])
+})
+
+test.each([
+  ["table", "2) This model reads tables. Select .csv or .pt files with the same columns as the training data."],
+  ["sound", "2) This model reads recordings. Select the files themselves, or .zip files of them."],
+  [null, undefined],
+])("the home page says which files a model takes that reads: %s, and asks for the type of the data only if it is not known", async (inputType, text) => {
+  models = [NAME]
+  answers.ModelSummary = {modelSummary: {...SUMMARY, inputType}}
+  const page = await render(<SettingsForm/>)
+  await vi.waitFor(() => expect([
+    Array.from(page.querySelectorAll("p")).find(p => p.textContent!.startsWith("2)"))?.textContent, page.querySelector("#inputDataType") === null,
+  ]).toStrictEqual([text, text !== undefined]))
 })
 
 test("the earlier addresses of the models page open it with their parameters", async () => {

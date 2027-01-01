@@ -200,6 +200,17 @@ def read_samples(filenames, model, is_labeled=False):
     return SampleDataset(TensorDataset(inputs), [name for _, _, name in found], [], get_sampling_rate(model)), inputs, classes
 
 
+def get_input_type(model):
+    """Get what a model reads: the modality of its encoder, "table" if its training examples are rows of numbers, or None
+    if they are something else or the model has none."""
+    if isinstance(model.embedding_model, TransformersEncoder):
+        return model.embedding_model.modality
+    try:
+        return "table" if all(examples.dim() == 2 for examples in model.get_support().values()) else None
+    except ValueError:
+        return None
+
+
 def get_sampling_rate(model):
     """Get the samples per second of the recordings that a model reads, None for a model that reads other data."""
     return getattr(model.embedding_model, "processor", {}).get("sampling_rate")
