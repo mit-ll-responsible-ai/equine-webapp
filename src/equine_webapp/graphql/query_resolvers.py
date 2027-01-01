@@ -15,7 +15,7 @@ from collections import Counter
 
 from equine_webapp.encoders import list_encoders
 from equine_webapp.media import get_classes, list_media
-from equine_webapp.utils import SERVER_CONFIG, get_support_example_from_data_index, get_sample_from_data_index, get_class_names, get_model_path, get_upload_path, index_classes, load_model
+from equine_webapp.utils import SERVER_CONFIG, get_support_example_from_data_index, get_sample_from_data_index, get_class_names, get_input_type, get_model_path, get_upload_path, index_classes, load_model
 
 def resolve_available_models(_, info):
     model_folder = SERVER_CONFIG.MODEL_FOLDER_PATH
@@ -44,7 +44,7 @@ def resolve_model_summary(_, info, model_name):
     class_names = get_class_names(model)
     return {
         "date_trained": model.train_summary["dateTrained"],
-        "input_type": getattr(model.embedding_model, "modality", None),
+        "input_type": get_input_type(model),
         "last_modified": os.path.getmtime(get_model_path(model_name)),
         "model_type": model.train_summary["modelType"],
         "num_train_examples": [{

@@ -10,6 +10,8 @@ from contextlib import nullcontext
 from pathlib import Path
 
 from equine_webapp.graphql.mutation_resolvers import resolve_upload_file, resolve_upload_model
+from equine_webapp.tests.train_model_for_testing import TEST_MODEL_CONFIG
+from equine_webapp.tests.utils import upload
 from equine_webapp.utils import SERVER_CONFIG
 
 
@@ -48,34 +50,56 @@ class PartialUpload:
     """An upload that writes half of its content, looks at the file it replaces, and may then fail."""
     filename = "replaced.eq"
 
-    def __init__(self, replaced_file, fails):
+    def __init__(self, replaced_file, content, fails):
         self.replaced_file = replaced_file
+        self.content = content
         self.fails = fails
 
     def save(self, path):
-        with open(path, "w") as file:
-            file.write("new ")
+        half = len(self.content) // 2
+        with open(path, "wb") as file:
+            file.write(self.content[:half])
             file.flush()
-            self.content_during_upload = self.replaced_file.read_text()
+            self.content_during_upload = self.replaced_file.read_bytes()
             if self.fails:
                 raise OSError("connection lost")
-            file.write("content")
+            file.write(self.content[half:])
 
 
 @pytest.mark.parametrize("resolve, folder", [
     (resolve_upload_file, SERVER_CONFIG.UPLOAD_FOLDER_PATH),
     (resolve_upload_model, SERVER_CONFIG.MODEL_FOLDER_PATH),
 ], ids=["uploadFile", "uploadModel"])
-@pytest.mark.parametrize("fails, content_after", [(False, "new content"), (True, "old content")])
-def test_a_file_is_replaced_once_its_upload_is_complete(resolve, folder, fails, content_after):
+@pytest.mark.parametrize("fails", [False, True])
+def test_a_file_is_replaced_once_its_upload_is_complete(resolve, folder, fails):
     stored_file = Path(folder) / PartialUpload.filename
-    stored_file.write_text("old content")
+    stored_file.write_bytes(b"old content")
     files_before = sorted(os.listdir(folder))
-    upload = PartialUpload(stored_file, fails)
+    model = Path(SERVER_CONFIG.MODEL_FOLDER_PATH, TEST_MODEL_CONFIG["model_name"]).read_bytes()
+    upload = PartialUpload(stored_file, model, fails)
 
     with pytest.raises(OSError) if fails else nullcontext():
         resolve(None, None, upload)
-    assert upload.content_during_upload == "old content"
-    assert stored_file.read_text() == content_after
+    assert upload.content_during_upload == b"old content"
+    assert stored_file.read_bytes() == (b"old content" if fails else model)
     assert sorted(os.listdir(folder)) == files_before
     stored_file.unlink()
+
+
+@pytest.mark.parametrize("change, reason", [
+    (lambda model: b"hello", "'good.eq' is not an EQUINE model file"),
+    (lambda model: model[:-1], "'good.eq' "),
+    (lambda model: (Path(__file__).parent / "legacy_models" / "gp_0_1_8.eq").read_bytes(), "'good.eq' was saved by EQUINE 0.1 and must be converted once"),
+], ids=["no model", "cut off", "EQUINE 0.1"])
+def test_a_file_that_is_no_usable_model_replaces_nothing(client, change, reason):
+    folder = Path(SERVER_CONFIG.MODEL_FOLDER_PATH)
+    model = (folder / TEST_MODEL_CONFIG["model_name"]).read_bytes()
+    (folder / "good.eq").write_bytes(model)
+    files_before = sorted(os.listdir(folder))
+
+    message = upload(client, "uploadModel", "good.eq", change(model))["errors"][0]["message"]
+    assert reason in message
+    assert SERVER_CONFIG.OUTPUT_FOLDER not in message and ".upload" not in message
+    assert (folder / "good.eq").read_bytes() == model
+    assert sorted(os.listdir(folder)) == files_before
+    (folder / "good.eq").unlink()

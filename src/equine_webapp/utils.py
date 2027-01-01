@@ -55,15 +55,14 @@ class SampleDataset:
 torch.serialization.add_safe_globals([SampleDataset, TensorDataset])
 
 
-def combine_data_files(filename_list, is_train=False):
+def combine_data_files(filename_list, is_train=False, column_names=None):
     """Read uploaded tables and tensors as one dataset. Returns it, and the name of the class of each example of training
-    files, else None."""
+    files, else None. The columns of each table are put in the order of column_names, or of the first table."""
     if len(filename_list) == 0:
         raise ValueError("There are no data files. Select at least one.")
 
     dataset_list = []
     dataset_filenames = []
-    column_headers = []
     labels = [] if is_train else None
 
     for filename in filename_list:
@@ -84,12 +83,12 @@ def combine_data_files(filename_list, is_train=False):
                     raise ValueError(f"Data file '{filename}' {problem}. Put the class of each row in one column with the heading 'label'.")
                 labels += read_label_column(file_path, dataframe.pop(label_columns[0]).name, filename)
 
+            if column_names is None: column_names = list(dataframe.columns)
+            dataframe = order_columns(dataframe, column_names, filename)
             text_columns = [str(name) for name in dataframe if not pd.api.types.is_numeric_dtype(dataframe[name])]
             if text_columns:
                 raise ValueError(f"Data file '{filename}' has columns that are not numbers: {', '.join(text_columns)}. Remove them or replace their values with numbers.")
             tensor_dataset = TensorDataset(torch.from_numpy(dataframe.to_numpy(dtype=float)))
-
-            column_headers = list(dataframe.columns)
 
         elif file_ext == ".pt":
             try:
@@ -129,10 +128,20 @@ def combine_data_files(filename_list, is_train=False):
         raise ValueError(f"The examples in the data files have different shapes: {', '.join(f'{shape} in {name!r}' for name, shape in zip(filename_list, shapes))}. Upload files with the same features.")
     tensor_dataset = TensorDataset(torch.concat([data.tensors[0] for data in dataset_list], dim=0)) #TODO Typechecking?
 
-    if len(column_headers) == 0:
-        column_headers = [x for x in range(0, tensor_dataset.tensors[0].shape[1])]
-    
-    return SampleDataset(tensor_dataset, dataset_filenames, column_headers), labels
+    return SampleDataset(tensor_dataset, dataset_filenames, column_names), labels
+
+
+def order_columns(dataframe, names, filename):
+    """Put the columns of a table in the order of these names. It must have exactly these columns."""
+    missing = [name for name in names if name not in dataframe]
+    others = [name for name in dataframe if name not in names]
+    if missing or others:
+        differences = " ".join(
+            f"{title}: {', '.join(map(repr, columns[:5]))}{f' and {len(columns) - 5} more' if len(columns) > 5 else ''}."
+            for title, columns in (("Missing", missing), ("Unknown", others)) if columns
+        )
+        raise ValueError(f"Data file '{filename}' has other columns than expected. {differences} Use the same column names in all files, as in the training data, and remove other columns.")
+    return dataframe[names]
 
 
 def read_label_column(path, heading, filename):
@@ -180,7 +189,7 @@ def read_samples(filenames, model, is_labeled=False):
     each if the files are labeled like training files, else None."""
     network = model.embedding_model
     if not isinstance(network, TransformersEncoder):
-        samples, classes = combine_data_files(filenames, is_train=is_labeled)
+        samples, classes = combine_data_files(filenames, is_labeled, model.get_feature_names())
         # transform the samples if necessary here
         return samples, samples.dataset.tensors[0].to(next(network.parameters()).dtype), classes
     if len(filenames) == 0:
@@ -189,6 +198,17 @@ def read_samples(filenames, model, is_labeled=False):
     classes = get_classes(found, network.modality) if is_labeled else None
     inputs = read_media(found, network.modality, network.get_reader(), network.shape)
     return SampleDataset(TensorDataset(inputs), [name for _, _, name in found], [], get_sampling_rate(model)), inputs, classes
+
+
+def get_input_type(model):
+    """Get what a model reads: the modality of its encoder, "table" if its training examples are rows of numbers, or None
+    if they are something else or the model has none."""
+    if isinstance(model.embedding_model, TransformersEncoder):
+        return model.embedding_model.modality
+    try:
+        return "table" if all(examples.dim() == 2 for examples in model.get_support().values()) else None
+    except ValueError:
+        return None
 
 
 def get_sampling_rate(model):
@@ -250,9 +270,12 @@ def get_sample_from_data_index(run_id, data_index, model_name:Optional[str]=None
     return sample_dataset.dataset[data_index][0], sample_dataset, feature_names
 
 def load_model(model_name:str):
-    model_path = get_model_path(model_name)
+    return model_manager.get_model(get_model_path(model_name), lambda path: open_model(path, model_name))
+
+def open_model(path, model_name):
+    """Load a model from a file. An error about the file calls it model_name."""
     try:
-        return model_manager.get_model(model_path, open_model)
+        model = eq.load_equine_model(path)
     except eq.LegacyFormatError as error:
         raise ValueError(
             f"Model file '{model_name}' was saved by EQUINE 0.1 and must be converted once. "
@@ -261,10 +284,7 @@ def load_model(model_name:str):
             "then upload the converted file. Convert only files you trust."
         ) from error
     except ValueError as error:
-        raise ValueError(str(error).replace(model_path, model_name)) from error
-
-def open_model(path):
-    model = eq.load_equine_model(path)
+        raise ValueError(str(error).replace(path, model_name)) from error
     if isinstance(model.embedding_model, TransformersEncoder):
         model.embedding_model.known = {} # an encoder takes long, and the pages ask for the same examples again
     return model
@@ -287,12 +307,14 @@ def get_file_path(folder:str, filename:str):
         raise ValueError(f"The name '{filename[:20]}...' takes {len(filename.encode())} bytes, and a file name holds at most 255. Use a shorter name.")
     return os.path.join(folder, filename)
 
-def save_upload(file, folder:str):
-    """Save an uploaded file under its name, replacing a file of that name once the upload is complete."""
+def save_upload(file, folder:str, check=None):
+    """Save an uploaded file under its name, replacing a file of that name once the upload is complete and check, which
+    gets the path of the new file, has not raised an error."""
     path = get_file_path(folder, file.filename)
     partial_path = os.path.join(folder, f".{uuid.uuid4().hex}.upload")
     try:
         file.save(partial_path)
+        if check: check(partial_path)
         os.replace(partial_path, path)
     finally:
         Path(partial_path).unlink(missing_ok=True)

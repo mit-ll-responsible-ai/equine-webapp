@@ -12,6 +12,7 @@ import ScatterUQDataWrapper from "@/components/ScatterUQ/ScatterUQDataWrapper"
 import Training from "@/components/Training/Training"
 import { setResults } from "@/redux/inferenceSettings"
 import store from "@/redux/store"
+import queryClient from "@/utils/queryClient"
 import { change, render } from "@/utils/__tests__/render"
 
 const NAME = "A&B #2 50%.eq"
@@ -20,16 +21,19 @@ const SAMPLE = {classProbabilities: {}, coordinates: [], inputData: {dataIndex: 
 const router = {push: vi.fn(), query: {}, replace: vi.fn()}
 vi.mock("next/router", () => ({useRouter: () => router}))
 
+const SUMMARY = {dateTrained: "2026-12-29", modelType: "EquineProtonet", numTrainExamples: []}
 const ANSWERS: {[operation: string]: object} = {
   DimensionalityReduction: {dimensionalityReduction: {embeddings: [[0, 0]]}},
   StartTraining: {startTraining: {success: true, warnings: []}},
-  ModelSummary: {modelSummary: {dateTrained: "2026-12-29", modelType: "EquineProtonet", numTrainExamples: []}},
+  ModelSummary: {modelSummary: SUMMARY},
   UploadModel: {uploadModel: {success: true}},
   UploadSampleFile: {uploadFile: {success: true}},
 }
+let answers: typeof ANSWERS
 let models: string[]
 let requests: [string, unknown][] //the name and variables of each GraphQL request, or the URL of another request
 beforeEach(() => {
+  answers = {...ANSWERS}
   models = []
   requests = []
   router.push.mockClear()
@@ -43,7 +47,7 @@ beforeEach(() => {
     const operation = query.match(/(?:query|mutation) (\w+)/)[1]
     requests.push([operation, variables])
     if(operation === "Models") return new Response(JSON.stringify({data: {models: models.map(name => ({name, lastModified: 0}))}}))
-    return operation in ANSWERS ? new Response(JSON.stringify({data: ANSWERS[operation]})) : new Promise(() => {})
+    return operation in answers ? new Response(JSON.stringify({data: answers[operation]})) : new Promise(() => {})
   })
 })
 
@@ -104,6 +108,41 @@ test("the summary shows the examples as the address says until the user chooses 
   expect(page.querySelector("select")!.value).toBe("Tabular")
   await change(page.querySelector("select"), "Image")
   expect([page.querySelector("select")!.value, results()]).toStrictEqual(["Image", before])
+})
+
+test.each([
+  ["table", "2) This model reads tables. Select .csv or .pt files with the same columns as the training data."],
+  ["sound", "2) This model reads recordings. Select the files themselves, or .zip files of them."],
+  [null, undefined],
+])("the home page says which files a model takes that reads: %s, and asks for the type of the data only if it is not known", async (inputType, text) => {
+  models = [NAME]
+  answers.ModelSummary = {modelSummary: {...SUMMARY, inputType}}
+  const page = await render(<SettingsForm/>)
+  await vi.waitFor(() => expect([
+    Array.from(page.querySelectorAll("p")).find(p => p.textContent!.startsWith("2)"))?.textContent, page.querySelector("#inputDataType") === null,
+  ]).toStrictEqual([text, text !== undefined]))
+})
+
+test.each(["ModelSummary", "GetPrototypeSupportEmbeddings", "DimensionalityReduction"])("the summary page says at once that the server refuses the request %s", async refused => {
+  answers.GetPrototypeSupportEmbeddings = {getPrototypeSupportEmbeddings: [{label: "C1", prototype: [0, 1], trainingExamples: []}]}
+  delete answers[refused]
+  const answer = globalThis.fetch
+  vi.stubGlobal("fetch", async (url: string, init: {body: string}) => (
+    init.body.includes(`query ${refused}`) ? new Response(JSON.stringify({errors: [{message: "This is refused."}]})) : answer(url, init)
+  ))
+  router.query = {modelName: `${refused}.eq`}
+  const page = await render(<ModelSummaryPage/>, queryClient)
+  await vi.waitFor(() => expect(page.textContent).toContain("This is refused."), 500)
+})
+
+test.each([["EquineProtonet", true], ["EquineGP", false]])("the help of the bar chart says of an %s whether examples are left out: %s", async (modelType, leavesOut) => {
+  answers.ModelSummary = {modelSummary: {...SUMMARY, modelType}}
+  router.query = {modelName: NAME}
+  const page = await render(<ModelSummaryPage/>)
+  await vi.waitFor(() => expect(page.querySelector("h2 [aria-label=Help]")).not.toBeNull())
+  await act(async () => page.querySelector<HTMLElement>("h2 [aria-label=Help]")!.focus())
+  await vi.waitFor(() => expect(document.querySelector("[role=tooltip]")?.textContent).toContain("how many examples per label the model was trained on."))
+  expect(document.querySelector("[role=tooltip]")!.textContent!.includes("set aside")).toBe(leavesOut)
 })
 
 test("the earlier addresses of the models page open it with their parameters", async () => {

@@ -15,7 +15,7 @@ from equine_webapp.encoders import get_encoder_folder, read_encoder, save_encode
 from equine_webapp.media import get_classes, list_media, read_media
 from equine_webapp.training_processes import run_in_training_process
 from equine_webapp.utils import (
-    SERVER_CONFIG, combine_data_files, get_class_names, get_file_path, get_upload_path, index_classes, load_model, new_run_id, read_samples, save_run, save_upload
+    SERVER_CONFIG, combine_data_files, get_class_names, get_file_path, get_upload_path, index_classes, load_model, new_run_id, open_model, read_samples, save_run, save_upload
 )
 
 # What startTraining uses for each model type when the request does not say
@@ -35,7 +35,7 @@ MIN_DEFAULT_SUPPORT = 5 # of an EquineProtonet, if the smallest class is small
 def resolve_upload_model(_, info, model_file):
     if not model_file.filename.endswith(SERVER_CONFIG.MODEL_EXT):
         raise ValueError(f"'{model_file.filename}' is not a model file. Upload one whose name ends in {SERVER_CONFIG.MODEL_EXT}.")
-    save_upload(model_file, SERVER_CONFIG.MODEL_FOLDER_PATH)
+    save_upload(model_file, SERVER_CONFIG.MODEL_FOLDER_PATH, check=lambda path: open_model(path, model_file.filename))
     return {"success" : True}
 
 def resolve_upload_file(_, info, file):
@@ -167,7 +167,7 @@ def resolve_train_model(_, info, sample_filenames, new_model_name, train_model_t
         "success": True,
         "warnings": run_in_training_process(
             train_on_table, save_path, train_model_type, X.detach().to(torch.float32).numpy(), Y.numpy(), label_names,
-            sample_dataset.filenames, hidden_sizes, activation, emb_out_dim, episodes, support_size,
+            sample_dataset.filenames, hidden_sizes, activation, emb_out_dim, episodes, support_size, sample_dataset.column_headers,
         ),
     }
 
@@ -185,13 +185,13 @@ def refusals_about(argument, explain=str):
         raise refusal from error
 
 
-def train_on_table(save_path, model_type, X, Y, label_names, filenames, hidden_sizes, activation, emb_out_dim, episodes, support_size):
+def train_on_table(save_path, model_type, X, Y, label_names, filenames, hidden_sizes, activation, emb_out_dim, episodes, support_size, feature_names):
     """Train a model whose embedding network is an equine.MLP on rows of numbers. See train_model."""
     def new_network():
         with refusals_about("hiddenSizes", explain_network_refusal):
             return eq.MLP(X.shape[1], hidden_sizes, emb_out_dim, activation)
 
-    return train_model(save_path, model_type, torch.from_numpy(X), torch.from_numpy(Y), label_names, filenames, new_network, emb_out_dim, episodes, support_size)
+    return train_model(save_path, model_type, torch.from_numpy(X), torch.from_numpy(Y), label_names, filenames, new_network, emb_out_dim, episodes, support_size, feature_names)
 
 
 def train_on_media(save_path, model_type, modality, files, encoder_folder, emb_out_dim, episodes, support_size):
@@ -220,7 +220,7 @@ def train_on_media(save_path, model_type, modality, files, encoder_folder, emb_o
     return train_model(save_path, model_type, X, Y, label_names, [name for _, _, name in found], new_network, emb_out_dim, episodes, support_size)
 
 
-def train_model(save_path, model_type, X, Y, label_names, filenames, new_network, emb_out_dim, episodes, support_size):
+def train_model(save_path, model_type, X, Y, label_names, filenames, new_network, emb_out_dim, episodes, support_size, feature_names=None):
     """Train a model on the examples X with the class indices Y, save it and return EQUINE's warnings about it. Its
     embedding network comes from new_network and has emb_out_dim outputs. Nothing else may run in the process meanwhile."""
     dataset = torch.utils.data.TensorDataset(X, Y)
@@ -230,7 +230,7 @@ def train_model(save_path, model_type, X, Y, label_names, filenames, new_network
         support_size = TRAINING_DEFAULTS[model_type]["support_size"]
 
     def train_gp(dataset, temperature=1.0):
-        model = eq.EquineGP(new_network(), emb_out_dim, num_classes, init_temperature=temperature, label_names=label_names)
+        model = eq.EquineGP(new_network(), emb_out_dim, num_classes, init_temperature=temperature, feature_names=feature_names, label_names=label_names)
         optimizer = torch.optim.SGD(
             model.parameters(),
             lr=0.001,
@@ -254,7 +254,7 @@ def train_model(save_path, model_type, X, Y, label_names, filenames, new_network
     ):
         warnings.filterwarnings("always", category=UserWarning, module=re.escape(__name__))
         if model_type == "EquineProtonet":
-            model = eq.EquineProtonet(new_network(), emb_out_dim, use_temperature=True, label_names=label_names)
+            model = eq.EquineProtonet(new_network(), emb_out_dim, use_temperature=True, feature_names=feature_names, label_names=label_names)
             model.train_model(
                 dataset,
                 num_episodes=episodes,

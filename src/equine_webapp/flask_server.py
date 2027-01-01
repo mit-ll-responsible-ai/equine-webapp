@@ -8,6 +8,7 @@ import wave
 
 from flask import Flask, request, jsonify, send_file, send_from_directory
 from flask_cors import CORS
+from werkzeug.exceptions import NotFound
 from ariadne.explorer import ExplorerGraphiQL
 from ariadne import combine_multipart_data, graphql_sync
 
@@ -120,6 +121,9 @@ def index():
 @app.route('/<path:path>')
 def route_client(path):
     path = os.path.normpath(path)
-    if not os.path.splitext(path)[1]:
-        path += ".html"
-    return send_from_directory('client', path)
+    if os.path.splitext(path)[1]:
+        return send_from_directory('client', path)
+    try:
+        return send_from_directory('client', path + ".html")
+    except NotFound:
+        return send_from_directory('client', '404.html'), 404

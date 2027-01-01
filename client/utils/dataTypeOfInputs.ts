@@ -3,7 +3,7 @@
 import { InputType } from "@/graphql/generated"
 import type { InputDataType } from "@/redux/inferenceSettings"
 
-//how the pages show what a model with a pretrained encoder reads
+//how the pages show what a model reads
 export const DATA_TYPE_OF_INPUTS: {[inputType in InputType]: InputDataType} = {
   [InputType.Picture]: "Image",
   [InputType.Sound]: "Sound",
