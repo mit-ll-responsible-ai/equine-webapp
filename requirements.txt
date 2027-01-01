@@ -1,5 +1,5 @@
 ariadne
-equine>=0.2.0
+equine>=0.2.0rc1
 flask
 flask-cors
 numba>=0.60
