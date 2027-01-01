@@ -136,7 +136,7 @@ def resolve_render_inference_feature_data(_, info, run_id, model_name, data_inde
     columnHeaders = feature_names if feature_names is not None else list(range(len(featureData)))
     assert len(featureData) == len(columnHeaders)
     
-    return {"featureData": featureData, "columnHeaders": columnHeaders}
+    return {"feature_data": featureData, "column_headers": columnHeaders}
 
 def resolve_render_support_feature_data(_, info, model_name, data_index):
     support_example, _, feature_names = get_support_example_from_data_index(model_name, data_index)
