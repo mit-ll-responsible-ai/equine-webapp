@@ -13,6 +13,7 @@ from ariadne import combine_multipart_data, graphql_sync
 import torch
 from torchvision.transforms import ToPILImage
 
+from equine_webapp.training_processes import end_on_ctrl_c
 from equine_webapp.utils import SERVER_CONFIG, get_support_example_from_data_index, get_sample_from_data_index
 from equine_webapp.graphql.graphql_config import schema
 
@@ -28,6 +29,7 @@ explorer_html = ExplorerGraphiQL().html(None)
 # Helper Functions ###############################
 def start_dev_server():
     debug_mode = os.getenv('FLASK_DEBUG', 'False').lower() in ['true', '1', 't']
+    end_on_ctrl_c()
     app.run(port=8080, debug=debug_mode)
 
 

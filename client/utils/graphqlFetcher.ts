@@ -5,6 +5,13 @@ import store from "@/redux/store"
 
 const getServerUrl = () => store.getState().uiSettings.serverUrl
 
+/** An error from the server's answer, with the argument of the request that it is about if the server names one */
+export class GraphqlError extends Error {
+  constructor(message: string, public argument?: string) {
+    super(message)
+  }
+}
+
 /**
  * Create a fetcher for a GraphQL query. The hooks in graphql/generated.ts use it.
  * @param query     query string
@@ -32,7 +39,8 @@ export async function fetchGraphql<TData>(init: RequestInit): Promise<TData> {
     throw new Error(`The server at ${serverUrl} answered with status ${res.status} and without data. If this is your equine-webapp server, look for the error in its terminal. If not, change the Server URL on the Settings page.`)
   })
   if(json.errors) {
-    throw new Error(json.errors[0].message)
+    const {extensions, message} = json.errors[0]
+    throw new GraphqlError(message, extensions?.argument)
   }
   return json.data
 }

@@ -6,11 +6,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { Provider } from "react-redux"
 import { afterEach, vi } from "vitest"
 
+import TrainingProvider from "@/components/Training/TrainingProvider"
 import store from "@/redux/store"
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
 
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } //elements keep their initial size
+Element.prototype.scrollIntoView = () => {} //jsdom has none
 
 let root: Root | undefined
 
@@ -25,7 +27,7 @@ export async function render(element: JSX.Element, queryClient = new QueryClient
   const newRoot = root = createRoot(container)
   await act(async () => newRoot.render(
     <QueryClientProvider client={queryClient}>
-      <Provider store={store}>{element}</Provider>
+      <Provider store={store}><TrainingProvider>{element}</TrainingProvider></Provider>
     </QueryClientProvider>
   ))
   return container

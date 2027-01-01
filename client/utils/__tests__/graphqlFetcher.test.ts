@@ -42,4 +42,6 @@ test.each(REQUESTS)("a %s returns the data or the server's message", async (name
   expect(fetched.mock.calls[0][1].headers).toStrictEqual(name === "query" ? {"Content-Type": "application/json"} : undefined)
   vi.stubGlobal("fetch", async () => new Response(JSON.stringify({errors: [{message: "No such model"}]}), {status: 400}))
   await expect(request()).rejects.toThrow("No such model")
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify({errors: [{message: "No such model", extensions: {argument: "modelName"}}]})))
+  await expect(request()).rejects.toMatchObject({message: "No such model", argument: "modelName"})
 })

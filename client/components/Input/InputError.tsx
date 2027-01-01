@@ -9,7 +9,7 @@ type Props = {
 
 const InputError = (props: Props) => (
   props.error
-  ? <div id={props.id} role="alert" style={{color: "#EC7063", fontSize: "0.9em"}}>{props.error}</div>
+  ? <div id={props.id} role="alert" className="text-danger" style={{fontSize: "0.9em"}}>{props.error}</div>
   : null
 )
 

@@ -167,6 +167,7 @@ export type Sample = {
 export type StartTrainingResult = {
   __typename?: 'StartTrainingResult';
   success: Scalars['Boolean']['output'];
+  warnings: Array<Scalars['String']['output']>;
 };
 
 export type UploadFileResult = {
@@ -199,7 +200,7 @@ export type StartTrainingMutationVariables = Exact<{
 }>;
 
 
-export type StartTrainingMutation = { __typename?: 'Mutation', startTraining: { __typename?: 'StartTrainingResult', success: boolean } };
+export type StartTrainingMutation = { __typename?: 'Mutation', startTraining: { __typename?: 'StartTrainingResult', success: boolean, warnings: Array<string> } };
 
 export type UploadModelMutationVariables = Exact<{
   modelFile: Scalars['Upload']['input'];
@@ -303,6 +304,7 @@ export const StartTrainingDocument = `
     supportSize: $supportSize
   ) {
     success
+    warnings
   }
 }
     `;

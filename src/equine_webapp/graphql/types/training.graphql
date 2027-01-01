@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 type StartTrainingResult {
     success: Boolean!
+    warnings: [String!]! # EQUINE's warnings about the trained model
 }
 
 extend type Mutation {
