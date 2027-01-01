@@ -12,6 +12,7 @@ import ScatterUQDataWrapper from "@/components/ScatterUQ/ScatterUQDataWrapper"
 import Training from "@/components/Training/Training"
 import { setResults } from "@/redux/inferenceSettings"
 import store from "@/redux/store"
+import queryClient from "@/utils/queryClient"
 import { change, render } from "@/utils/__tests__/render"
 
 const NAME = "A&B #2 50%.eq"
@@ -120,6 +121,18 @@ test.each([
   await vi.waitFor(() => expect([
     Array.from(page.querySelectorAll("p")).find(p => p.textContent!.startsWith("2)"))?.textContent, page.querySelector("#inputDataType") === null,
   ]).toStrictEqual([text, text !== undefined]))
+})
+
+test.each(["ModelSummary", "GetPrototypeSupportEmbeddings", "DimensionalityReduction"])("the summary page says at once that the server refuses the request %s", async refused => {
+  answers.GetPrototypeSupportEmbeddings = {getPrototypeSupportEmbeddings: [{label: "C1", prototype: [0, 1], trainingExamples: []}]}
+  delete answers[refused]
+  const answer = globalThis.fetch
+  vi.stubGlobal("fetch", async (url: string, init: {body: string}) => (
+    init.body.includes(`query ${refused}`) ? new Response(JSON.stringify({errors: [{message: "This is refused."}]})) : answer(url, init)
+  ))
+  router.query = {modelName: `${refused}.eq`}
+  const page = await render(<ModelSummaryPage/>, queryClient)
+  await vi.waitFor(() => expect(page.textContent).toContain("This is refused."), 500)
 })
 
 test("the earlier addresses of the models page open it with their parameters", async () => {

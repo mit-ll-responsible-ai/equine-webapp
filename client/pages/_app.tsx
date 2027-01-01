@@ -6,7 +6,7 @@ import '@/styles/bootstrapOverrides.scss'
 import { Provider } from "react-redux"
 import store from '@/redux/store'
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 
 import type { AppProps } from 'next/app'
 import FeedbackModal from '@/components/FeedbackModal/FeedbackModal'
@@ -15,11 +15,10 @@ import TrainingNotice from '@/components/Training/TrainingNotice'
 import TrainingProvider from '@/components/Training/TrainingProvider'
 import Typeface from '@/components/Typeface'
 import UiSettingsWrapper from '@/components/UiSettingsWrapper'
+import queryClient from '@/utils/queryClient'
 
 import 'chartkick/chart.js'
 import Head from 'next/head'
-
-const queryClient = new QueryClient()
 
 export default function App({ Component, pageProps }: AppProps) {
   return (
