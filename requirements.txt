@@ -1,10 +1,12 @@
 ariadne
-equine>=0.1.5
+equine>=0.2.0rc1
 flask
 flask-cors
-numpy
-scikit-learn
-torch
+numba>=0.60
+numpy>=2.0
+pandas
+scikit-learn>=1.8
+torch>=2.14.1
 torchvision
 umap-learn
 waitress

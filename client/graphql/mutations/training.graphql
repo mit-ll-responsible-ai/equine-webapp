@@ -1,16 +1,18 @@
 # Copyright (c) 2026 Massachusetts Institute of Technology
 # SPDX-License-Identifier: MIT
 mutation StartTraining(
-  $embedModelName: String!,
-  $episodes: Int!,
+  $activation: String!,
+  $episodes: Int,
+  $hiddenSizes: [Int!]!,
   $newModelName: String!,
-  $sampleFilenames: [Upload!]!,
+  $sampleFilenames: [String!]!,
   $trainModelType: String!,
   $embOutDim: Int,
 ) {
   startTraining(
-    embedModelName: $embedModelName,
+    activation: $activation,
     episodes: $episodes,
+    hiddenSizes: $hiddenSizes,
     newModelName: $newModelName,
     sampleFilenames: $sampleFilenames,
     trainModelType: $trainModelType,
