@@ -138,7 +138,7 @@ export default function EmptyDashboard() {
       <DocumentTitle title="Dashboard"/>
       <div>
         {linkedSample !== null && <Alert className="m-3 mx-auto" style={{maxWidth: "40rem"}} variant="warning">This link opens sample {linkedSample} of a run, but this browser has no results. If you downloaded the data of the run, upload the JSON file below to open the sample. If not, analyze the files again and choose the sample in the table.</Alert>}
-        <div><b>You don&apos;t have any data for the dashboard yet. You can:</b></div>
+        <h1 className="fs-6">You don&apos;t have any data for the dashboard yet. You can:</h1>
         <br/>
         <div style={{marginBottom: "0.5em"}}>Go to the home page to run the pipeline</div>
 

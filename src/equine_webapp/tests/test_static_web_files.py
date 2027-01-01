@@ -23,6 +23,10 @@ def test_static_web_files(client):
     is_html_str(response.text)
     assert ">EQUINE Webapp</title>" in response.text
 
+    response = client.get("/models")
+    is_html_str(response.text)
+    assert ">EQUINE Webapp</title>" in response.text
+
     response = client.get("/settings")
     is_html_str(response.text)
     assert ">EQUINE Webapp</title>" in response.text

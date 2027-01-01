@@ -3,15 +3,17 @@
 import React, { useEffect } from 'react'
 import Link from 'next/link';
 import { ColumnChart } from 'react-chartkick';
-import Button from 'react-bootstrap/Button'
 import { timeFormat } from 'd3'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faChartBar, faHome, faUndo } from '@fortawesome/free-solid-svg-icons'
+import { faChartBar, faHome } from '@fortawesome/free-solid-svg-icons'
 
 
 import { useAppDispatch, useAppSelector } from '@/redux/reduxHooks';
 
+import useDarkMode from "@/hooks/useDarkMode"
+
 import InfoTooltip from "@/components/InfoTooltip/InfoTooltip"
+import SelectInputDataType from "@/components/SelectInputDataType/SelectInputDataType"
 import ScatterUQ from '@/components/ScatterUQ/ScatterUQ';
 import ScatterUQDataWrapper from '@/components/ScatterUQ/ScatterUQDataWrapper';
 
@@ -21,7 +23,6 @@ import setDocumentTitle from "@/utils/setDocumentTitle"
 
 import { useModelSummaryQuery, useGetPrototypeSupportEmbeddingsQuery } from '@/graphql/generated'
 
-import styles from "./ModelSummaryPage.module.scss"
 import { useRouter } from 'next/router';
 import { INPUT_DATA_TYPES, setSelectedInputDataType } from '@/redux/inferenceSettings';
 import { isIn } from '@/utils/isIn';
@@ -37,17 +38,15 @@ const ModelSummaryPage = () => {
     samples,
     selectedInputDataType: inputDataType,
   } = useAppSelector(state => state.inferenceSettings)
-  const { darkMode, serverUrl } = useAppSelector(state => state.uiSettings)
+  const darkMode = useDarkMode()
+  const serverUrl = useAppSelector(state => state.uiSettings.serverUrl)
 
   const router = useRouter()
   const modelName = typeof router.query.modelName === "string" ? router.query.modelName : ""
   const queryInputDataType = typeof router.query.inputDataType === "string" ? router.query.inputDataType : ""
   useEffect(() => {
-    //if there is an input data type in the URL query AND it's different AND it's a valid input data type
-    if(queryInputDataType && queryInputDataType!==inputDataType && isIn(INPUT_DATA_TYPES,queryInputDataType)) {
-      dispatch(setSelectedInputDataType(queryInputDataType))
-    }
-  }, [dispatch, queryInputDataType, inputDataType])
+    if(isIn(INPUT_DATA_TYPES, queryInputDataType)) dispatch(setSelectedInputDataType(queryInputDataType))
+  }, [dispatch, queryInputDataType])
 
   useEffect(() => setDocumentTitle(`Model Summary - ${modelName}`), [modelName])
 
@@ -85,10 +84,10 @@ const ModelSummaryPage = () => {
           </div>
 
           <div className="box">
-            <h4>
+            <h2>
               Number of Training Examples per Label:&nbsp;
               <InfoTooltip placement="top" tooltipContent="This graph shows how many examples per label were in the training files that were uploaded during training."/>
-            </h4>
+            </h2>
             <div aria-label={`Bar chart: ${numTrainExamples.map(e => `${e.label}: ${e.numExamples}`).join(", ")}`} role="img">
               <ColumnChart
                 data={numTrainExamples.reduce((acc:{[label:string]: number}, {label, numExamples}) => {
@@ -104,7 +103,10 @@ const ModelSummaryPage = () => {
           </div>
 
           <div className="box">
-            <h4>Uncertainty Quantification Visualization</h4>
+            <h2>Uncertainty Quantification Visualization</h2>
+            <div className="mb-3" style={{maxWidth: "20rem"}}>
+              <SelectInputDataType title="Show the Training Examples as"/>
+            </div>
             {(() => {
               if(prototypeSupportEmbeddingsIsLoading) {
                 return <p>Loading...</p>
@@ -139,39 +141,26 @@ const ModelSummaryPage = () => {
   }
 
   return (
-    <div id={styles.modelSummaryPage}>
+    <>
       <div className="box">
-        <h2>Summary for {modelName}</h2>
+        <h1 className="text-break">Summary for {modelName}</h1>
 
-        <div>
-          <Link href={ROUTES.MODEL_SUMMARY_PAGE}>
-            <Button variant="secondary"><FontAwesomeIcon icon={faUndo}/> Upload a Different Model</Button>
-          </Link>&nbsp;
-
+        <div className="d-flex flex-wrap gap-2">
+          <Link className="btn btn-secondary" href={ROUTES.MODELS}>All Models</Link>
           {data && (
-            <React.Fragment>
-              <span>
-                {
-                  samples.length > 0 //if there are samples
-                  ? ( //offer to go back to the dashboard
-                    <Link href={`${ROUTES.DASHBOARD}`}>
-                      <Button variant="secondary">Go to Dashboard Page <FontAwesomeIcon icon={faChartBar}/></Button>
-                    </Link>
-                  )
-                  : ( //else offer to use this model to run the pipeline
-                    <Link href={`${ROUTES.LANDING}?${new URLSearchParams({modelName})}`}>
-                      <Button variant="secondary">Analyze files with this Model <FontAwesomeIcon icon={faHome}/></Button>
-                    </Link>
-                  )
-                }
-              </span>
-            </React.Fragment>
+            samples.length > 0 //if there are samples
+            ? ( //offer to go back to the dashboard
+              <Link className="btn btn-secondary" href={ROUTES.DASHBOARD}>Go to Dashboard Page <FontAwesomeIcon icon={faChartBar}/></Link>
+            )
+            : ( //else offer to use this model to run the pipeline
+              <Link className="btn btn-secondary" href={`${ROUTES.LANDING}?${new URLSearchParams({modelName})}`}>Analyze files with this Model <FontAwesomeIcon icon={faHome}/></Link>
+            )
           )}
         </div>
       </div>
       
       {getContent()}
-    </div>
+    </>
   )
 }
 

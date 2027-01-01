@@ -1,58 +1,38 @@
 // Copyright (c) 2026 Massachusetts Institute of Technology
 // SPDX-License-Identifier: MIT
-@use "../utils/variables" as *;
+:root {
+  --control-edge: #8b8095;
+  --focus-ring: 0 0 0 2px var(--bs-body-bg), 0 0 0 5px var(--bs-body-color);
+}
 
 #app {
-  --box-background: white;
+  --box-background: var(--bs-body-bg);
   --likeliest-class: #3972da;
   --other-class: #949494;
   --runner-up-class: #006b3a;
   --sample: #7f3f98;
 
+  accent-color: var(--sample);
   height: 100vh;
   overflow-y: auto;
   position: relative;
   width: 100vw;
   overflow-x: hidden;
 
-  #sidebarContainer {
-    position: fixed;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    width: $sidebar-width;
-    z-index: 99;
-  }
   #content {
-    margin-left: $sidebar-width;
-    height: 100%;
-  }
-
-  @media screen and (max-width: 768px) {
-    #sidebarContainer {
-      left: -$mobile-sidebar-offset;
-    }
-    #content {
-      margin-left: 0;
-      margin-top: $mobile-navbar-height;
-      height: calc(100% - #{$mobile-navbar-height});
-    }
+    outline: none;
   }
 }
-#app.dark {
-  --box-background: #{$box-dark-color};
+[data-bs-theme=dark] #app {
   --likeliest-class: #7dccf8;
   --runner-up-class: #3aa648;
   --sample: #c06ad9;
-
-  color: white;
-  background-color: #222;
 }
 
 .box {
   margin: 0.5rem;
   padding: 1rem;
-  box-shadow: 0 0 10px rgba(0,0,0,0.2);
+  border: 1px solid var(--bs-border-color);
   background: var(--box-background);
 }
 

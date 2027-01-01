@@ -63,18 +63,18 @@ const TrainingSuccess = ({
     <React.Fragment>
       <div id={styles.trainSuccess}>
         <div>
-          <h3 ref={title} tabIndex={-1}><pre style={{marginTop: "1rem"}}>{modelNameWithExtension}</pre> Trained Successfully!</h3>
+          <h1 ref={title} tabIndex={-1}><pre style={{marginTop: "1rem"}}>{modelNameWithExtension}</pre> Trained Successfully!</h1>
           <p>The training took {formatTime(milliseconds)}.</p>
           {warnings.length > 0 && (
             <section aria-labelledby="remarks" className="box">
-              <h4 id="remarks">EQUINE&apos;s remarks on the training</h4>
+              <h2 id="remarks">EQUINE&apos;s remarks on the training</h2>
               <ul>{warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
             </section>
           )}
           <br/>
           <Link href={`${ROUTES.LANDING}?${modelQuery}`}><Button variant="primary">Analyze files with this Model <FontAwesomeIcon icon={faHome}/></Button></Link>
           <br/><br/>
-          <Link href={`${ROUTES.MODEL_SUMMARY_PAGE}?${modelQuery}`}><Button variant="primary">See Model Summary <FontAwesomeIcon icon={faNewspaper}/></Button></Link>
+          <Link href={`${ROUTES.MODELS}?${modelQuery}`}><Button variant="primary">See Model Summary <FontAwesomeIcon icon={faNewspaper}/></Button></Link>
           <br/><br/>
           <Button variant="primary" onClick={downloadModel}>
             Download Model <FontAwesomeIcon icon={faDownload}/>
@@ -82,7 +82,7 @@ const TrainingSuccess = ({
           <br/><br/>
           <Button variant="secondary" onClick={trainAnother}>Train Another Model <FontAwesomeIcon icon={faRedo}/></Button>
           <br/><br/>
-          <Link href={ROUTES.DOWNLOAD_PAGE}><Button variant="secondary">See All Models on Server <FontAwesomeIcon icon={faDatabase}/></Button></Link>
+          <Link href={ROUTES.MODELS}><Button variant="secondary">See All Models on Server <FontAwesomeIcon icon={faDatabase}/></Button></Link>
         </div>
       </div>
     </React.Fragment>

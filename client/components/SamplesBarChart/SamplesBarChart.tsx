@@ -22,10 +22,10 @@ export default function SamplesBarChart({classCounts, modelType}: Props) {
 
   return (
     <>
-      <h3>
+      <h2>
         Number of Samples in Each Class &nbsp;
         <InfoTooltip placement="top" tooltipContent={<VerdictHelp modelType={modelType}/>}/>
-      </h3>
+      </h2>
 
       <table className={styles.samplesBarChart}>
         <thead>

@@ -46,12 +46,12 @@ const answer = (data: object) => new Response(JSON.stringify({data}))
 
 async function openDashboard() {
   const page = await render(<Dashboard/>)
-  await vi.waitFor(() => expect(page.querySelector("h2")).not.toBeNull())
+  await vi.waitFor(() => expect(page.querySelector("h1")).not.toBeNull())
   return page
 }
 const open = async (page: HTMLElement, number: number) => {
   await act(async () => { location.hash = `run=1&sample=${number}` })
-  await vi.waitFor(() => expect(page.querySelector("h2")?.textContent).toBe(`Sample ${number}`))
+  await vi.waitFor(() => expect(page.querySelector("h1")?.textContent).toBe(`Sample ${number}`))
 }
 const slider = (page: HTMLElement, name: string) => page.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)
 
@@ -64,7 +64,7 @@ test.each([["EquineProtonet", "Unfamiliar"], ["EquineGP", "Spread over classes"]
   const page = await openDashboard()
   expect(label(page, `${name} (1)`)).toBeDefined()
   await open(page, 3)
-  expect(page.querySelector("h3")?.textContent?.trim()).toBe(`${name}: Bag?`)
+  expect(page.querySelector("h2")?.textContent?.trim()).toBe(`${name}: Bag?`)
 })
 
 test("no verdict has a name before the type of the model is known", async () => {
@@ -95,7 +95,7 @@ test.each(["OOD", "CLASS_CONFUSION", "IN_DISTRO_CONFIDENT"])("a confident sample
   showSamples([{...CONFIDENT, classProbabilities: {Boot: 0.1, [name]: 0.9}}])
   const page = await openDashboard()
   await open(page, 1)
-  expect(page.querySelector("h3")?.textContent?.trim()).toBe(`Confident: ${name}`)
+  expect(page.querySelector("h2")?.textContent?.trim()).toBe(`Confident: ${name}`)
   expect(plotted).toContainEqual([[11], CONFIDENT.coordinates])
 })
 

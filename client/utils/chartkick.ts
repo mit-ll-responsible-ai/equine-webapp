@@ -15,10 +15,12 @@ export const darkModeLibraryOptions = {
     x: {
       grid: { borderColor: "#777", color: "#777" },
       ticks: { color: "white" },
+      title: { color: "white" },
     },
     y: {
       grid: { borderColor: "#777", color: "#777" },
       ticks: { color: "white" },
+      title: { color: "white" },
     },
   },
 }
