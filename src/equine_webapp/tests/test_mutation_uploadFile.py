@@ -6,13 +6,19 @@ import numpy as np
 import os
 import pandas as pd
 import pytest
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
+from functools import partial
 from pathlib import Path
 
+from equine_webapp.graphql import mutation_resolvers
 from equine_webapp.graphql.mutation_resolvers import resolve_upload_file, resolve_upload_model
 from equine_webapp.tests.train_model_for_testing import TEST_MODEL_CONFIG
 from equine_webapp.tests.utils import upload
-from equine_webapp.utils import SERVER_CONFIG
+from equine_webapp.utils import SERVER_CONFIG, open_model
+
+LEGACY_MODELS = Path(__file__).parent / "legacy_models"
 
 
 def test_mutation_uploadFile(client):
@@ -68,7 +74,7 @@ class PartialUpload:
 
 @pytest.mark.parametrize("resolve, folder", [
     (resolve_upload_file, SERVER_CONFIG.UPLOAD_FOLDER_PATH),
-    (resolve_upload_model, SERVER_CONFIG.MODEL_FOLDER_PATH),
+    (partial(resolve_upload_model, replace=True), SERVER_CONFIG.MODEL_FOLDER_PATH),
 ], ids=["uploadFile", "uploadModel"])
 @pytest.mark.parametrize("fails", [False, True])
 def test_a_file_is_replaced_once_its_upload_is_complete(resolve, folder, fails):
@@ -89,7 +95,7 @@ def test_a_file_is_replaced_once_its_upload_is_complete(resolve, folder, fails):
 @pytest.mark.parametrize("change, reason", [
     (lambda model: b"hello", "'good.eq' is not an EQUINE model file"),
     (lambda model: model[:-1], "'good.eq' "),
-    (lambda model: (Path(__file__).parent / "legacy_models" / "gp_0_1_8.eq").read_bytes(), "'good.eq' was saved by EQUINE 0.1 and must be converted once"),
+    (lambda model: (LEGACY_MODELS / "gp_0_1_8.eq").read_bytes(), "'good.eq' was saved by EQUINE 0.1 and must be converted once"),
 ], ids=["no model", "cut off", "EQUINE 0.1"])
 def test_a_file_that_is_no_usable_model_replaces_nothing(client, change, reason):
     folder = Path(SERVER_CONFIG.MODEL_FOLDER_PATH)
@@ -103,3 +109,40 @@ def test_a_file_that_is_no_usable_model_replaces_nothing(client, change, reason)
     assert (folder / "good.eq").read_bytes() == model
     assert sorted(os.listdir(folder)) == files_before
     (folder / "good.eq").unlink()
+
+
+def make_two_models():
+    """Two models whose files have the same size and differ in one byte of a weight."""
+    model = (LEGACY_MODELS / "converted" / "gp_0_1_8.eq").read_bytes()
+    return model, model[:-4] + bytes([model[-4] ^ 1]) + model[-3:]
+
+
+def test_a_model_takes_the_place_of_another_one_only_if_asked(client):
+    stored_file = Path(SERVER_CONFIG.MODEL_FOLDER_PATH, "taken.eq")
+    old, new = make_two_models()
+    assert upload(client, "uploadModel", "taken.eq", old)["data"]["uploadModel"]["success"]
+    assert upload(client, "uploadModel", "taken.eq", old)["data"]["uploadModel"]["success"] # the same model again
+
+    error, = upload(client, "uploadModel", "taken.eq", new)["errors"]
+    assert error["message"].startswith("The server already has another model named 'taken.eq'.")
+    assert error["extensions"]["argument"] == "replace"
+    assert stored_file.read_bytes() == old
+
+    assert upload(client, "uploadModel", "taken.eq", new, "replace: true")["data"]["uploadModel"]["success"]
+    assert stored_file.read_bytes() == new
+    stored_file.unlink()
+
+
+def test_models_are_opened_at_the_same_time_and_only_one_gets_their_name(app, monkeypatch):
+    both_opened = threading.Barrier(2)
+
+    def open_and_wait_for_the_other(path, name):
+        open_model(path, name)
+        both_opened.wait(timeout=10)
+
+    monkeypatch.setattr(mutation_resolvers, "open_model", open_and_wait_for_the_other)
+    with ThreadPoolExecutor() as threads:
+        answers = list(threads.map(lambda content: upload(app.test_client(), "uploadModel", "twins.eq", content), make_two_models()))
+    Path(SERVER_CONFIG.MODEL_FOLDER_PATH, "twins.eq").unlink()
+    refusals = [answer["errors"][0]["message"] for answer in answers if "errors" in answer]
+    assert len(refusals) == 1 and refusals[0].startswith("The server already has another model named 'twins.eq'.")

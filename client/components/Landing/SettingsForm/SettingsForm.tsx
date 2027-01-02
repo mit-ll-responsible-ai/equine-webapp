@@ -17,6 +17,7 @@ import { useAppDispatch, useAppSelector } from "@/redux/reduxHooks"
 import useRefresh from "@/hooks/useRefresh"
 import { useSetResults } from "@/hooks/useSetResults"
 
+import getReplaceQuestion from "@/utils/getReplaceQuestion"
 import { ROUTES } from "@/utils/routes"
 import uploadModelAndSampleFiles from "@/utils/uploadModelAndSampleFiles"
 
@@ -38,6 +39,13 @@ const FILES_OF_INPUTS = {
   [InputType.Video]: "videos",
 }
 
+type PipelineRequest = {
+  modelFile: File | null, //the model to upload, null for one that the server has
+  modelName: string,
+  replace: boolean, //whether the model takes the place of another one with its name
+  sampleFiles: File[],
+}
+
 export default function SettingsForm() {
   const router = useRouter()
 
@@ -54,17 +62,15 @@ export default function SettingsForm() {
   const inputType = useModelSummaryQuery({modelName: modelSelection}, {enabled: isOnServer, retry: false}).data?.modelSummary?.inputType
 
   const {mutate:runPipeline, isLoading: runPipelineIsLoading} = useMutation({
-    mutationFn: async () => {
-      const newModelFile = modelSelection===CUSTOM_MODEL_VALUE ? uploadModelFile : null
-      await uploadModelAndSampleFiles(newModelFile, sampleFiles) //first upload the model and sample files
-      refresh(newModelFile?.name)
+    mutationFn: async ({modelFile, modelName, replace, sampleFiles}: PipelineRequest) => {
+      await uploadModelAndSampleFiles(modelFile, sampleFiles, replace) //first upload the model and sample files
+      refresh(modelFile?.name)
 
       /* Run pipeline */
-      const runPipelineModelName = newModelFile?.name || modelSelection
       const data = await graphqlMultipartFormFetcher<RunInferenceMutation, RunInferenceMutationVariables>(
         RunInferenceDocument, 
         { 
-          modelName: runPipelineModelName,
+          modelName,
           sampleFilenames: sampleFiles.map(d => d.name),
         }
       )()
@@ -72,7 +78,7 @@ export default function SettingsForm() {
 
       /* Save data and go to dashboard */
       await setResults({
-        modelName: runPipelineModelName,
+        modelName,
         runId: data.runInference.runId,
         samples: data.runInference.samples.map(s => ({
           classProbabilities: s.labels.reduce((acc, l) => {
@@ -86,14 +92,19 @@ export default function SettingsForm() {
       })
       router.push(ROUTES.DASHBOARD) //redirect to dashboard
     },
-    onError: (error) => {
-      dispatch(showModal({
+    onError: (error, request) => {
+      dispatch(showModal(getReplaceQuestion(error, request.modelName, () => runPipeline({...request, replace: true})) ?? {
         body: (error as Error).message,
         canClose: true,
         header: "Error Running Pipeline",
       }))
     }
   })
+
+  const start = () => {
+    const modelFile = modelSelection===CUSTOM_MODEL_VALUE ? uploadModelFile : null
+    runPipeline({modelFile, modelName: modelFile?.name || modelSelection, replace: false, sampleFiles})
+  }
 
   const { disabled, text } = (():{
     text: string,
@@ -163,7 +174,7 @@ export default function SettingsForm() {
 
       <hr/>
 
-      <Button variant="primary" onClick={() => !disabled && runPipeline()} disabled={disabled}>{text}</Button>
+      <Button variant="primary" onClick={() => !disabled && start()} disabled={disabled}>{text}</Button>
       <br/>
     </div>
   )

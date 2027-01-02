@@ -307,15 +307,14 @@ def get_file_path(folder:str, filename:str):
         raise ValueError(f"The name '{filename[:20]}...' takes {len(filename.encode())} bytes, and a file name holds at most 255. Use a shorter name.")
     return os.path.join(folder, filename)
 
-def save_upload(file, folder:str, check=None):
-    """Save an uploaded file under its name, replacing a file of that name once the upload is complete and check, which
-    gets the path of the new file, has not raised an error."""
+def save_upload(file, folder:str, store=None):
+    """Save an uploaded file under its name. Once it is complete, store, by default os.replace, moves it from its first path
+    to its own, in place of a file that is there."""
     path = get_file_path(folder, file.filename)
     partial_path = os.path.join(folder, f".{uuid.uuid4().hex}.upload")
     try:
         file.save(partial_path)
-        if check: check(partial_path)
-        os.replace(partial_path, path)
+        (store or os.replace)(partial_path, path)
     finally:
         Path(partial_path).unlink(missing_ok=True)
 

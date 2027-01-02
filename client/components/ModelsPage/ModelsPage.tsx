@@ -16,6 +16,7 @@ import { timeFormat } from 'd3'
 import useRefresh from "@/hooks/useRefresh"
 
 import { downloadUrlAsFile } from "@/utils/downloadFile"
+import getReplaceQuestion from "@/utils/getReplaceQuestion"
 import graphqlMultipartFormFetcher from "@/utils/graphqlMultipartFormFetcher"
 import { ROUTES } from "@/utils/routes"
 import setDocumentTitle from "@/utils/setDocumentTitle"
@@ -48,16 +49,16 @@ function ModelsPage() {
   }, [dispatch, modelsError])
 
   const { isLoading: isUploading, mutate: uploadModel } = useMutation({
-    mutationFn: async (modelFile: File) => {
-      const data = await graphqlMultipartFormFetcher<UploadModelMutation, UploadModelMutationVariables>(UploadModelDocument, {modelFile})()
+    mutationFn: async ({modelFile, replace}: UploadModelMutationVariables) => {
+      const data = await graphqlMultipartFormFetcher<UploadModelMutation, UploadModelMutationVariables>(UploadModelDocument, {modelFile, replace})()
       if(!data.uploadModel?.success) {
         throw new Error("The server did not say that it stored the model. Reload this page, and upload the file again if the model is not in the list.")
       }
       refresh(modelFile.name)
       router.push(getSummaryUrl(modelFile.name))
     },
-    onError: (error: Error) => {
-      dispatch(showModal({
+    onError: (error: Error, {modelFile}) => {
+      dispatch(showModal(getReplaceQuestion(error, modelFile.name, () => uploadModel({modelFile, replace: true})) ?? {
         body: error.message,
         canClose: true,
         header: "There was an error uploading the model",
@@ -114,7 +115,7 @@ function ModelsPage() {
       <div className="d-flex flex-wrap gap-2">
         {/* btn-check hides the input and shows its focus on the label after it */}
         <input id="loadEquineModelFile" className="btn-check" type="file" accept=".eq" disabled={isUploading} onChange={e => {
-          if(e.target.files?.[0]) uploadModel(e.target.files[0])
+          if(e.target.files?.[0]) uploadModel({modelFile: e.target.files[0], replace: false})
           e.target.value = "" //clear the choice of the user
         }}/>
         <label htmlFor="loadEquineModelFile" className="btn btn-primary">{isUploading ? "Uploading..." : <>Upload My Own EQUI(NE)² Model <FontAwesomeIcon icon={faUpload}/></>}</label>
