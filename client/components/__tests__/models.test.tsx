@@ -128,6 +128,36 @@ test.each([
   await vi.waitFor(() => button ? expect(requests.at(-1)![0]).toBe("RunInference") : expect(router.push).toHaveBeenCalledOnce())
 })
 
+test("the home page asks about the files of the upload, also if the user chose others since, and replaces with them", async () => {
+  const sent: [string, boolean][] = [] //the file of each upload of a model, and whether it replaces another one
+  let refuse = () => {}
+  const answer = globalThis.fetch
+  vi.stubGlobal("fetch", async (url: string, init: {body: string | FormData}) => {
+    const response = await answer(url, init)
+    if(!(init.body instanceof FormData)) return response
+    const {modelFile, replace} = JSON.parse(init.body.get("operations") as string).variables
+    if(modelFile === undefined) return response
+    sent.push([Object.keys(JSON.parse(init.body.get("map") as string))[0], replace])
+    if(replace) return response
+    return new Promise(resolve => { refuse = () => resolve(new Response(JSON.stringify({errors: [{message: "Taken", extensions: {argument: "replace"}}]}))) })
+  })
+
+  const page = await render(<><SettingsForm/><FeedbackModal/></>)
+  await vi.waitFor(() => expect(page.querySelector("input[accept='.eq']")).not.toBeNull())
+  await chooseFile(page, "input[accept='.eq']", NAME)
+  await chooseFile(page, "input[multiple]", "data.csv")
+  await click(page, "Analyze Files")
+  await vi.waitFor(() => expect(sent.length).toBe(1))
+
+  await chooseFile(page, "input[accept='.eq']", "Later.eq")
+  await chooseFile(page, "input[multiple]", "later.csv")
+  await act(async () => refuse())
+  await vi.waitFor(() => expect(document.body.textContent).toContain(`The server already has another model named ${NAME}.`))
+  await click(document.body, "Replace It")
+  await vi.waitFor(() => expect(requests.at(-1)).toStrictEqual(["RunInference", {modelName: NAME, sampleFilenames: ["data.csv"]}]))
+  expect(sent).toStrictEqual([[NAME, false], [NAME, true]])
+})
+
 test("the models page says how to get a model if the server has none", async () => {
   const page = await render(<ModelsPage/>)
   await vi.waitFor(() => expect(page.textContent).toContain("The server has no models. Upload one, or train a new one."))

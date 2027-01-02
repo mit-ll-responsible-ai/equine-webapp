@@ -3,6 +3,7 @@
 import itertools
 import os
 import warnings
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 from unittest.mock import patch
 
@@ -290,6 +291,19 @@ def test_a_training_keeps_its_name_until_it_ends(client, monkeypatch, name, same
     assert refusals[0]["extensions"]["argument"] == "newModelName"
     assert refusals[1]["message"].startswith(f"The server is training a model named '{same_file}.eq' now. Rename your file")
     assert upload(client, "uploadModel", f"{same_file}.eq", SMALL_MODEL.read_bytes(), "replace: true")["data"]["uploadModel"]["success"]
+
+
+def test_a_training_that_starts_while_a_model_is_stored_does_not_replace_it(app):
+    upload_dataset(app.test_client(), "train.pt", *make_blobs([0, 1], [40, 40]))
+    file = Path(SERVER_CONFIG.MODEL_FOLDER_PATH, "stored.eq")
+    with ThreadPoolExecutor() as threads:
+        with mutation_resolvers.models_lock: # an upload holds it from the look for a model of its name to the storage
+            training = threads.submit(start_training, app.test_client(), "EquineGP", "train.pt", newModelName="stored", episodes=1, replace=False)
+            assert not wait([training], timeout=1).done
+            file.write_bytes(SMALL_MODEL.read_bytes())
+        error, = training.result()["errors"]
+    assert error["extensions"]["argument"] == "replace"
+    assert file.read_bytes() == SMALL_MODEL.read_bytes()
 
 
 @pytest.mark.parametrize("name", ["../escaped", "a/b", ""])

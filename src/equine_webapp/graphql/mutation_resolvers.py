@@ -47,17 +47,17 @@ def resolve_upload_model(_, info, model_file, replace=False):
     if not model_file.filename.endswith(SERVER_CONFIG.MODEL_EXT):
         raise ValueError(f"'{model_file.filename}' is not a model file. Upload one whose name ends in {SERVER_CONFIG.MODEL_EXT}.")
 
-    def check(path):
-        open_model(path, model_file.filename)
-        stored_path = get_file_path(SERVER_CONFIG.MODEL_FOLDER_PATH, model_file.filename)
-        if fold(model_file.filename) in names_in_training:
-            raise ValueError(f"The server is training a model named '{model_file.filename}' now. Rename your file, or upload it when the training has ended.")
-        if not replace and os.path.isfile(stored_path) and not filecmp.cmp(path, stored_path, shallow=False):
-            with refusals_about("replace"):
-                raise ValueError(f"The server already has another model named '{model_file.filename}'. Rename your file, or set replace to true to replace that model.")
+    def store(new_path, path):
+        open_model(new_path, model_file.filename)
+        with models_lock:
+            if fold(model_file.filename) in names_in_training:
+                raise ValueError(f"The server is training a model named '{model_file.filename}' now. Rename your file, or upload it when the training has ended.")
+            if not replace and os.path.isfile(path) and not filecmp.cmp(new_path, path, shallow=False):
+                with refusals_about("replace"):
+                    raise ValueError(f"The server already has another model named '{model_file.filename}'. Rename your file, or set replace to true to replace that model.")
+            os.replace(new_path, path)
 
-    with models_lock:
-        save_upload(model_file, SERVER_CONFIG.MODEL_FOLDER_PATH, check)
+    save_upload(model_file, SERVER_CONFIG.MODEL_FOLDER_PATH, store)
     return {"success" : True}
 
 def resolve_upload_file(_, info, file):

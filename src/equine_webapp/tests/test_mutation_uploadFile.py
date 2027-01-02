@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import nullcontext, suppress
+from contextlib import nullcontext
 from functools import partial
 from pathlib import Path
 
@@ -133,16 +133,16 @@ def test_a_model_takes_the_place_of_another_one_only_if_asked(client):
     stored_file.unlink()
 
 
-def test_one_of_two_models_that_are_uploaded_at_once_under_a_name_is_refused(app, monkeypatch):
+def test_models_are_opened_at_the_same_time_and_only_one_gets_their_name(app, monkeypatch):
     both_opened = threading.Barrier(2)
 
     def open_and_wait_for_the_other(path, name):
         open_model(path, name)
-        with suppress(threading.BrokenBarrierError):
-            both_opened.wait(timeout=0.5)
+        both_opened.wait(timeout=10)
 
     monkeypatch.setattr(mutation_resolvers, "open_model", open_and_wait_for_the_other)
     with ThreadPoolExecutor() as threads:
         answers = list(threads.map(lambda content: upload(app.test_client(), "uploadModel", "twins.eq", content), make_two_models()))
     Path(SERVER_CONFIG.MODEL_FOLDER_PATH, "twins.eq").unlink()
-    assert sorted("errors" in answer for answer in answers) == [False, True]
+    refusals = [answer["errors"][0]["message"] for answer in answers if "errors" in answer]
+    assert len(refusals) == 1 and refusals[0].startswith("The server already has another model named 'twins.eq'.")
